@@ -1,0 +1,83 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens — dark, minimal, Linear/Raycast-flavored.
+ * Exposed to Tailwind v4 via `@theme inline` so utilities like `bg-surface`,
+ * `text-muted`, `border-line` resolve to these variables. Naming follows the
+ * shadcn/ui convention so real shadcn components can be dropped in later.
+ */
+:root {
+  color-scheme: dark;
+
+  --color-canvas: #0b0c0e;
+  --color-background: #0e0f13;
+  --color-surface: #16181d;
+  --color-surface-hover: #1c1f26;
+  --color-elevated: #1a1d23;
+  --color-line: #24272e;
+  --color-line-strong: #2f333c;
+
+  --color-foreground: #e6e8ec;
+  --color-muted: #9aa0aa;
+  --color-subtle: #6b7280;
+
+  --color-accent: #6366f1;
+  --color-accent-foreground: #ffffff;
+  --color-accent-muted: rgba(99, 102, 241, 0.16);
+
+  --color-ring: rgba(99, 102, 241, 0.55);
+
+  --radius: 0.625rem;
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo,
+    Consolas, monospace;
+}
+
+@theme inline {
+  --color-canvas: var(--color-canvas);
+  --color-background: var(--color-background);
+  --color-surface: var(--color-surface);
+  --color-surface-hover: var(--color-surface-hover);
+  --color-elevated: var(--color-elevated);
+  --color-line: var(--color-line);
+  --color-line-strong: var(--color-line-strong);
+  --color-foreground: var(--color-foreground);
+  --color-muted: var(--color-muted);
+  --color-subtle: var(--color-subtle);
+  --color-accent: var(--color-accent);
+  --color-accent-foreground: var(--color-accent-foreground);
+  --color-accent-muted: var(--color-accent-muted);
+  --color-ring: var(--color-ring);
+
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Thin, unobtrusive scrollbars to match the dark shell. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
