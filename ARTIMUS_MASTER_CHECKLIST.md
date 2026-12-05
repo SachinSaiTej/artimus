@@ -1335,6 +1335,7 @@ Use this section to record meaningful progress over time.
 | Date | Milestone / task | What changed | Tests / evidence | Next step |
 |---|---|---|---|---|
 | 2026-12-06 | M0 Repository audit | Audited architecture-canvas; produced gap analysis + old-vs-new plan comparison; scaffolded `artimus/` monorepo (app → `apps/web`), git-initialized with snapshot; built React Flow vs tldraw editor spike at `/spike.html`. | `npm run verify:web` clean (boundaries + typecheck); `/` and `/spike.html` serve HTTP 200. | Product owner picks editor library → start M1 (AAL v1). |
+| 2026-12-06 | M1 AAL v1 (core) | Editor lib decided: **React Flow primary, tldraw parked** (drag fix landed). Built `@artimus/aal-spec`: v1 types + Zod schema, semantic component/connection catalogue (19 types, vendor-neutral), scenario model, structural+semantic validation (coded issues), parser/serializer, valid+invalid fixtures. npm workspaces activated. | `aal-spec` typecheck clean; **14/14 vitest pass**; `apps/web` still verifies clean post-hoist. | M1-docs (AAL_SPECIFICATION.md + exported JSON Schema + catalogue/validation docs), then confirm & tick M1 checkboxes. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step

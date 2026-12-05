@@ -1,0 +1,150 @@
+/**
+ * Semantic validation over a structurally-valid AAL document. Returns structured
+ * issues (severity + stable code + message + affected entity ids) — the contract
+ * the editor surfaces and the future AI explanation interface will consume.
+ *
+ * Errors block (model is incoherent); warnings inform without blocking creative
+ * designs (spec §3.5).
+ */
+import type { AalDocument } from './types'
+import { isSupportedAalVersion } from './version'
+import { isKnownComponentType } from './catalogue'
+
+export type IssueSeverity = 'error' | 'warning'
+
+export interface ValidationIssue {
+  severity: IssueSeverity
+  /** Stable, machine-readable code. */
+  code: string
+  message: string
+  /** Ids of components/connections/etc. the issue concerns. */
+  entityIds: string[]
+}
+
+export function validateAalDocument(doc: AalDocument): ValidationIssue[] {
+  const issues: ValidationIssue[] = []
+
+  if (!isSupportedAalVersion(doc.aalVersion)) {
+    issues.push({
+      severity: 'error',
+      code: 'AAL_UNSUPPORTED_VERSION',
+      message: `Unsupported aalVersion "${doc.aalVersion}". Supported: 1.0.`,
+      entityIds: [],
+    })
+  }
+
+  // Unique component ids.
+  const componentIds = new Set<string>()
+  const dupComponents = new Set<string>()
+  for (const c of doc.components) {
+    if (componentIds.has(c.id)) dupComponents.add(c.id)
+    componentIds.add(c.id)
+  }
+  for (const id of dupComponents) {
+    issues.push({
+      severity: 'error',
+      code: 'DUPLICATE_COMPONENT_ID',
+      message: `Duplicate component id "${id}".`,
+      entityIds: [id],
+    })
+  }
+
+  // Unique connection ids.
+  const connectionIds = new Set<string>()
+  const dupConnections = new Set<string>()
+  for (const k of doc.connections) {
+    if (connectionIds.has(k.id)) dupConnections.add(k.id)
+    connectionIds.add(k.id)
+  }
+  for (const id of dupConnections) {
+    issues.push({
+      severity: 'error',
+      code: 'DUPLICATE_CONNECTION_ID',
+      message: `Duplicate connection id "${id}".`,
+      entityIds: [id],
+    })
+  }
+
+  // Unknown component types degrade (warning, not error).
+  for (const c of doc.components) {
+    if (!isKnownComponentType(c.type)) {
+      issues.push({
+        severity: 'warning',
+        code: 'UNKNOWN_COMPONENT_TYPE',
+        message: `Unknown component type "${c.type}" on "${c.id}"; it will render as a neutral fallback.`,
+        entityIds: [c.id],
+      })
+    }
+  }
+
+  // Dangling connection endpoints (referential integrity → error).
+  for (const k of doc.connections) {
+    if (!componentIds.has(k.from)) {
+      issues.push({
+        severity: 'error',
+        code: 'DANGLING_CONNECTION_SOURCE',
+        message: `Connection "${k.id}" references missing source component "${k.from}".`,
+        entityIds: [k.id, k.from],
+      })
+    }
+    if (!componentIds.has(k.to)) {
+      issues.push({
+        severity: 'error',
+        code: 'DANGLING_CONNECTION_TARGET',
+        message: `Connection "${k.id}" references missing target component "${k.to}".`,
+        entityIds: [k.id, k.to],
+      })
+    }
+  }
+
+  // Group members must exist (warning — a stale reference shouldn't block editing).
+  for (const g of doc.groups) {
+    for (const cid of g.componentIds) {
+      if (!componentIds.has(cid)) {
+        issues.push({
+          severity: 'warning',
+          code: 'DANGLING_GROUP_MEMBER',
+          message: `Group "${g.id}" references missing component "${cid}".`,
+          entityIds: [g.id, cid],
+        })
+      }
+    }
+  }
+
+  // Isolated components (only meaningful once connections exist).
+  if (doc.connections.length > 0) {
+    const touched = new Set<string>()
+    for (const k of doc.connections) {
+      touched.add(k.from)
+      touched.add(k.to)
+    }
+    for (const c of doc.components) {
+      if (!touched.has(c.id)) {
+        issues.push({
+          severity: 'warning',
+          code: 'ISOLATED_COMPONENT',
+          message: `Component "${c.id}" is not connected to anything.`,
+          entityIds: [c.id],
+        })
+      }
+    }
+  }
+
+  // Scenario workload entry must be a real component.
+  for (const s of doc.scenarios) {
+    if (s.workload && !componentIds.has(s.workload.entryComponentId)) {
+      issues.push({
+        severity: 'error',
+        code: 'SCENARIO_BAD_ENTRY',
+        message: `Scenario "${s.id}" entry component "${s.workload.entryComponentId}" does not exist.`,
+        entityIds: [s.id, s.workload.entryComponentId],
+      })
+    }
+  }
+
+  return issues
+}
+
+export function hasErrors(issues: ValidationIssue[]): boolean {
+  return issues.some((i) => i.severity === 'error')
+}

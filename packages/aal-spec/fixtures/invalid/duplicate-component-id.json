@@ -1,0 +1,9 @@
+{
+  "aalVersion": "1.0",
+  "system": { "id": "dup", "name": "Duplicate IDs" },
+  "components": [
+    { "id": "svc", "type": "service", "name": "Service A", "position": { "x": 0, "y": 0 } },
+    { "id": "svc", "type": "service", "name": "Service B", "position": { "x": 200, "y": 0 } }
+  ],
+  "connections": []
+}

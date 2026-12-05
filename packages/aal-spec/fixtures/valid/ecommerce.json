@@ -1,0 +1,33 @@
+{
+  "aalVersion": "1.0",
+  "system": {
+    "id": "ecommerce",
+    "name": "E-Commerce Platform",
+    "description": "Example online shopping system"
+  },
+  "components": [
+    { "id": "client", "type": "client", "name": "Client", "position": { "x": 80, "y": 220 } },
+    { "id": "api-gateway", "type": "api_gateway", "name": "API Gateway", "position": { "x": 320, "y": 220 }, "config": { "capacityRps": 10000, "processingLatencyMs": 2 } },
+    { "id": "order-service", "type": "service", "name": "Order Service", "position": { "x": 600, "y": 120 }, "config": { "capacityRps": 2000, "processingLatencyMs": 25 } },
+    { "id": "product-service", "type": "service", "name": "Product Service", "position": { "x": 600, "y": 320 }, "config": { "capacityRps": 2500, "processingLatencyMs": 18 } },
+    { "id": "order-db", "type": "relational_database", "name": "Order Database", "position": { "x": 880, "y": 120 }, "config": { "capacityRps": 1000, "processingLatencyMs": 12 } },
+    { "id": "product-cache", "type": "cache", "name": "Product Cache", "position": { "x": 880, "y": 320 }, "config": { "capacityRps": 50000, "processingLatencyMs": 1 } }
+  ],
+  "connections": [
+    { "id": "client-gateway", "from": "client", "to": "api-gateway", "type": "synchronous", "protocol": "HTTPS", "config": { "latencyMs": 8 } },
+    { "id": "gateway-order", "from": "api-gateway", "to": "order-service", "type": "synchronous", "protocol": "HTTP", "config": { "latencyMs": 5 } },
+    { "id": "gateway-product", "from": "api-gateway", "to": "product-service", "type": "synchronous", "protocol": "HTTP", "config": { "latencyMs": 5 } },
+    { "id": "order-db-conn", "from": "order-service", "to": "order-db", "type": "synchronous", "protocol": "JDBC", "config": { "latencyMs": 2 } },
+    { "id": "product-cache-conn", "from": "product-service", "to": "product-cache", "type": "synchronous", "protocol": "tcp", "config": { "latencyMs": 1 } }
+  ],
+  "scenarios": [
+    {
+      "id": "baseline",
+      "name": "Baseline traffic",
+      "workload": { "entryComponentId": "client", "arrivalRatePerSec": 5000 },
+      "durationSeconds": 300,
+      "seed": 42
+    }
+  ],
+  "metadata": { "createdWith": "Artimus" }
+}

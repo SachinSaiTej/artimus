@@ -1,0 +1,18 @@
+/**
+ * AAL schema versioning.
+ *
+ * Policy (v1): `aalVersion` is a required string. The parser accepts a document
+ * structurally regardless of version, then semantic validation flags an
+ * unsupported version as an ERROR. Migrations (older → current) will be added as
+ * pure functions here when v1.x / v2 land, so an old document is upgraded on load
+ * rather than rejected. Unknown *fields* are always preserved (forward-compat).
+ */
+export const SUPPORTED_AAL_VERSIONS = ['1.0'] as const
+export type AalVersion = (typeof SUPPORTED_AAL_VERSIONS)[number]
+
+/** The version new documents are created with. */
+export const AAL_VERSION: AalVersion = '1.0'
+
+export function isSupportedAalVersion(version: string): version is AalVersion {
+  return (SUPPORTED_AAL_VERSIONS as readonly string[]).includes(version)
+}
