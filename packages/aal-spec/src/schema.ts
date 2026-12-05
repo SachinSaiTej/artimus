@@ -1,0 +1,101 @@
+/**
+ * Zod schema for AAL v1 — the structural gate from `unknown` to a typed document.
+ *
+ * Design choices:
+ * - Open maps (`config`, `metadata`) use `.catchall(z.unknown())` / `z.record` so
+ *   unknown future fields are preserved, not rejected.
+ * - `aalVersion` and `component.type` are plain strings here; whether they are
+ *   *supported* / *known* is a semantic concern handled in `validate.ts` (so we can
+ *   return friendly errors/warnings instead of opaque schema failures).
+ * - `.default(...)` lets minimal input (just `system`) parse into a full document.
+ */
+import { z } from 'zod'
+import { CONNECTION_TYPES } from './catalogue'
+
+const metadataSchema = z.record(z.string(), z.unknown()).default({})
+
+const positionSchema = z
+  .object({ x: z.number(), y: z.number() })
+  .default({ x: 0, y: 0 })
+
+const componentConfigSchema = z
+  .object({
+    capacityRps: z.number().nonnegative().optional(),
+    processingLatencyMs: z.number().nonnegative().optional(),
+  })
+  .catchall(z.unknown())
+  .default({})
+
+const componentSchema = z.object({
+  id: z.string().min(1),
+  type: z.string().min(1),
+  name: z.string().min(1),
+  position: positionSchema,
+  config: componentConfigSchema,
+  metadata: metadataSchema,
+})
+
+const connectionConfigSchema = z
+  .object({
+    latencyMs: z.number().nonnegative().optional(),
+    capacityRps: z.number().nonnegative().optional(),
+    requestRatePerSec: z.number().nonnegative().optional(),
+    payloadSizeBytes: z.number().nonnegative().optional(),
+    timeoutMs: z.number().nonnegative().optional(),
+    retries: z.number().int().nonnegative().optional(),
+  })
+  .catchall(z.unknown())
+  .default({})
+
+const connectionSchema = z.object({
+  id: z.string().min(1),
+  from: z.string().min(1),
+  to: z.string().min(1),
+  type: z.enum(CONNECTION_TYPES).default('synchronous'),
+  protocol: z.string().optional(),
+  config: connectionConfigSchema,
+  metadata: metadataSchema,
+})
+
+const systemSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().optional(),
+})
+
+const groupSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  componentIds: z.array(z.string()).default([]),
+  metadata: metadataSchema,
+})
+
+const workloadSchema = z.object({
+  entryComponentId: z.string().min(1),
+  arrivalRatePerSec: z.number().nonnegative(),
+})
+
+const faultSchema = z
+  .object({ kind: z.string().min(1), targetId: z.string().min(1) })
+  .catchall(z.unknown())
+
+const scenarioSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  workload: workloadSchema.optional(),
+  durationSeconds: z.number().positive().optional(),
+  seed: z.number().int().optional(),
+  faults: z.array(faultSchema).default([]),
+  overrides: z.record(z.string(), z.unknown()).default({}),
+  metadata: metadataSchema,
+})
+
+export const aalDocumentSchema = z.object({
+  aalVersion: z.string().min(1),
+  system: systemSchema,
+  components: z.array(componentSchema).default([]),
+  connections: z.array(connectionSchema).default([]),
+  groups: z.array(groupSchema).default([]),
+  scenarios: z.array(scenarioSchema).default([]),
+  metadata: metadataSchema,
+})

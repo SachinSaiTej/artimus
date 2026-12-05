@@ -1,0 +1,101 @@
+/**
+ * AAL v1 TypeScript contract. This is the canonical shape consumers program
+ * against; the Zod schema (`schema.ts`) validates `unknown` into it. Open
+ * `[key: string]: unknown` maps + optional fields keep documents forward-compatible.
+ */
+import type { AalVersion } from './version'
+import type { ConnectionType } from './catalogue'
+
+export interface Position {
+  x: number
+  y: number
+}
+
+export interface ComponentConfig {
+  /** Max requests/sec this component can serve before saturating. */
+  capacityRps?: number
+  /** Fixed per-request processing time, milliseconds. */
+  processingLatencyMs?: number
+  [key: string]: unknown
+}
+
+export interface AalComponent {
+  id: string
+  /** Vendor-neutral type id (see catalogue). Unknown types are allowed (degrade). */
+  type: string
+  name: string
+  position: Position
+  config: ComponentConfig
+  metadata: Record<string, unknown>
+}
+
+export interface ConnectionConfig {
+  latencyMs?: number
+  capacityRps?: number
+  requestRatePerSec?: number
+  payloadSizeBytes?: number
+  timeoutMs?: number
+  retries?: number
+  [key: string]: unknown
+}
+
+export interface AalConnection {
+  id: string
+  from: string
+  to: string
+  type: ConnectionType
+  protocol?: string
+  config: ConnectionConfig
+  metadata: Record<string, unknown>
+}
+
+export interface AalSystem {
+  id: string
+  name: string
+  description?: string
+}
+
+export interface AalGroup {
+  id: string
+  name: string
+  componentIds: string[]
+  metadata: Record<string, unknown>
+}
+
+export interface AalWorkload {
+  /** Component where traffic enters the system. */
+  entryComponentId: string
+  arrivalRatePerSec: number
+}
+
+/**
+ * A fault to inject during a scenario. Kept intentionally open for v1; the
+ * concrete fault catalogue (outage, degrade, added latency, …) is defined when
+ * the simulation engine lands (M4/M6).
+ */
+export interface AalFault {
+  kind: string
+  targetId: string
+  [key: string]: unknown
+}
+
+export interface AalScenario {
+  id: string
+  name: string
+  workload?: AalWorkload
+  durationSeconds?: number
+  seed?: number
+  faults: AalFault[]
+  overrides: Record<string, unknown>
+  metadata: Record<string, unknown>
+}
+
+export interface AalDocument {
+  aalVersion: AalVersion
+  system: AalSystem
+  components: AalComponent[]
+  connections: AalConnection[]
+  groups: AalGroup[]
+  scenarios: AalScenario[]
+  metadata: Record<string, unknown>
+}

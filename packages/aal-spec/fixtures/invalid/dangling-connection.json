@@ -1,0 +1,10 @@
+{
+  "aalVersion": "1.0",
+  "system": { "id": "dangling", "name": "Dangling Connection" },
+  "components": [
+    { "id": "api", "type": "api_gateway", "name": "API Gateway", "position": { "x": 0, "y": 0 } }
+  ],
+  "connections": [
+    { "id": "bad", "from": "api", "to": "ghost-service", "type": "synchronous" }
+  ]
+}
