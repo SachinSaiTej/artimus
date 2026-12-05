@@ -1010,6 +1010,22 @@ implementation.
 
 Update this table as decisions are approved. Preserve decision history.
 
+#### Decision addendum — 2026-12-06 (Session 1, repo audit)
+
+| Decision | Status | Notes |
+|---|---|---|
+| Frontend framework | **Decided** | **Keep Vite SPA** (not Next.js). No SSR/SEO need; it's an app, pairs with a separate API. Preserves working code. |
+| Backend strategy | **Decided** | **Local-first now** (editor + IndexedDB persistence behind a repository seam); **FastAPI + Postgres + Python at Milestone 2.** |
+| Database | Proposed (unchanged) | PostgreSQL + JSONB, lands with M2. |
+| Workspace layout | **Decided** | **Monorepo `artimus/`**; current app moved to `apps/web`; `packages/` (aal-spec, simulation-engine, shared-contracts) placeholders added; `services/api` at M2. |
+| Graph editor library | **In evaluation** | Spike built both ways (React Flow 12.3.5 vs tldraw 5.2.5) at `/spike.html`. Awaiting product-owner pick. Existing seam (`CanvasRenderer`) makes either swappable. |
+| Version control | **Decided** | Repo was unversioned; initialized git at monorepo root with a known-good snapshot commit. |
+
+Carried-over items from the pre-Artimus plan to revisit later: tldraw backend may
+be retired for React Flow (keep adapter behind the seam as fallback); node-deletion
+was blocked (Artimus requires deletion — lift it); vendor-ish node types
+(`redis`, `kafka`) remap to neutral `cache` / `event_stream` + provider metadata.
+
 ------------------------------------------------------------------------
 
 # PART I --- YOUR PERSONAL EXECUTION GUIDE
@@ -1315,6 +1331,10 @@ while progressing through the AI Engineering cohort.**
 ## 33. Progress log
 
 Use this section to record meaningful progress over time.
+
+| Date | Milestone / task | What changed | Tests / evidence | Next step |
+|---|---|---|---|---|
+| 2026-12-06 | M0 Repository audit | Audited architecture-canvas; produced gap analysis + old-vs-new plan comparison; scaffolded `artimus/` monorepo (app → `apps/web`), git-initialized with snapshot; built React Flow vs tldraw editor spike at `/spike.html`. | `npm run verify:web` clean (boundaries + typecheck); `/` and `/spike.html` serve HTTP 200. | Product owner picks editor library → start M1 (AAL v1). |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
