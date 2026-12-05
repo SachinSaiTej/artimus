@@ -35,10 +35,13 @@ export function TldrawSpikeCanvas({ onSelect }: { onSelect: (s: SpikeSelection |
   }
 
   const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault()
     const raw = e.dataTransfer.getData(SPIKE_DND_MIME)
     const editor = editorRef.current
+    // Not our drag (or editor not ready) — let tldraw handle it normally.
     if (!raw || !editor) return
+    // Our drop: claim it before tldraw's own container handlers do.
+    e.preventDefault()
+    e.stopPropagation()
     const item = JSON.parse(raw) as SpikeComponent
     const p = editor.screenToPage({ x: e.clientX, y: e.clientY })
     const id = createShapeId()
@@ -63,9 +66,14 @@ export function TldrawSpikeCanvas({ onSelect }: { onSelect: (s: SpikeSelection |
   return (
     <div
       style={{ position: 'absolute', inset: 0 }}
-      onDrop={handleDrop}
-      onDragOver={(e) => {
+      // Capture phase: tldraw stops these events on its own container, so we must
+      // intercept on this ancestor BEFORE they reach it.
+      onDropCapture={handleDrop}
+      onDragOverCapture={(e) => {
+        if (!e.dataTransfer.types.includes(SPIKE_DND_MIME)) return
+        // Prevent default on dragover is what makes the element a valid drop target.
         e.preventDefault()
+        e.stopPropagation()
         e.dataTransfer.dropEffect = 'move'
       }}
     >
