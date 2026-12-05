@@ -1,0 +1,223 @@
+{
+  "metadata": {
+    "name": "E-Commerce Platform",
+    "version": "1.0.0",
+    "description": "Reference architecture demonstrating the rendering engine."
+  },
+  "nodes": [
+    {
+      "id": "client",
+      "type": "client",
+      "label": "Web / Mobile Client",
+      "x": 40,
+      "y": 320,
+      "metadata": {
+        "technology": "React · React Native",
+        "environment": "production",
+        "description": "End-user applications.",
+        "status": "healthy",
+        "tags": ["frontend"]
+      }
+    },
+    {
+      "id": "cdn",
+      "type": "cdn",
+      "label": "Edge CDN",
+      "x": 320,
+      "y": 180,
+      "metadata": {
+        "technology": "Cloudflare",
+        "cloudProvider": "cloudflare",
+        "status": "healthy",
+        "tags": ["edge"]
+      }
+    },
+    {
+      "id": "gateway",
+      "type": "apiGateway",
+      "label": "API Gateway",
+      "x": 320,
+      "y": 380,
+      "metadata": {
+        "technology": "Kong",
+        "environment": "production",
+        "description": "Routing, rate limiting, auth offload.",
+        "status": "healthy"
+      }
+    },
+    {
+      "id": "lb",
+      "type": "loadBalancer",
+      "label": "Load Balancer",
+      "x": 600,
+      "y": 380,
+      "metadata": {
+        "technology": "AWS ALB",
+        "cloudProvider": "aws",
+        "status": "healthy"
+      }
+    },
+    {
+      "id": "auth",
+      "type": "authService",
+      "label": "Auth Service",
+      "x": 600,
+      "y": 200,
+      "metadata": {
+        "technology": "Node.js · OAuth2",
+        "environment": "production",
+        "status": "healthy",
+        "tags": ["security"]
+      }
+    },
+    {
+      "id": "userSvc",
+      "type": "service",
+      "label": "User Service",
+      "x": 880,
+      "y": 240,
+      "metadata": {
+        "technology": "Go",
+        "environment": "production",
+        "description": "Manages user profiles and accounts.",
+        "status": "healthy"
+      }
+    },
+    {
+      "id": "orderSvc",
+      "type": "service",
+      "label": "Order Service",
+      "x": 880,
+      "y": 460,
+      "metadata": {
+        "technology": "Java · Spring Boot",
+        "environment": "production",
+        "description": "Order lifecycle and checkout.",
+        "status": "degraded"
+      }
+    },
+    {
+      "id": "usersDb",
+      "type": "database",
+      "label": "Users DB",
+      "x": 1180,
+      "y": 140,
+      "metadata": {
+        "technology": "PostgreSQL",
+        "cloudProvider": "aws",
+        "status": "healthy",
+        "tags": ["primary"]
+      }
+    },
+    {
+      "id": "cache",
+      "type": "redis",
+      "label": "Session Cache",
+      "x": 1180,
+      "y": 300,
+      "metadata": {
+        "technology": "Redis",
+        "status": "healthy",
+        "tags": ["cache"]
+      }
+    },
+    {
+      "id": "ordersDb",
+      "type": "database",
+      "label": "Orders DB",
+      "x": 1180,
+      "y": 460,
+      "metadata": {
+        "technology": "PostgreSQL",
+        "cloudProvider": "aws",
+        "status": "healthy"
+      }
+    },
+    {
+      "id": "kafka",
+      "type": "kafka",
+      "label": "Event Bus",
+      "x": 1180,
+      "y": 620,
+      "metadata": {
+        "technology": "Apache Kafka",
+        "description": "order.created, order.paid topics.",
+        "status": "healthy",
+        "tags": ["async"]
+      }
+    },
+    {
+      "id": "fulfillment",
+      "type": "worker",
+      "label": "Fulfillment Worker",
+      "x": 1480,
+      "y": 620,
+      "metadata": {
+        "technology": "Python",
+        "environment": "production",
+        "status": "healthy"
+      }
+    },
+    {
+      "id": "invoices",
+      "type": "storageBucket",
+      "label": "Invoice Storage",
+      "x": 1480,
+      "y": 460,
+      "metadata": {
+        "technology": "S3",
+        "cloudProvider": "aws",
+        "status": "healthy"
+      }
+    },
+    {
+      "id": "payments",
+      "type": "externalApi",
+      "label": "Stripe Payments",
+      "x": 1480,
+      "y": 300,
+      "metadata": {
+        "technology": "Stripe API",
+        "description": "External payment processor.",
+        "status": "healthy",
+        "tags": ["third-party"]
+      }
+    },
+    {
+      "id": "reconcile",
+      "type": "cronJob",
+      "label": "Nightly Reconcile",
+      "x": 1480,
+      "y": 760,
+      "metadata": {
+        "technology": "Cron · 02:00 UTC",
+        "environment": "production",
+        "status": "planned"
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e_client_cdn", "from": "client", "to": "cdn", "label": "HTTPS", "metadata": { "protocol": "HTTPS" } },
+    { "id": "e_client_gw", "from": "client", "to": "gateway", "label": "REST", "metadata": { "protocol": "HTTPS" } },
+    { "id": "e_gw_auth", "from": "gateway", "to": "auth", "label": "verify token" },
+    { "id": "e_gw_lb", "from": "gateway", "to": "lb" },
+    { "id": "e_lb_user", "from": "lb", "to": "userSvc", "label": "gRPC", "metadata": { "protocol": "gRPC" } },
+    { "id": "e_lb_order", "from": "lb", "to": "orderSvc", "label": "gRPC", "metadata": { "protocol": "gRPC" } },
+    { "id": "e_user_db", "from": "userSvc", "to": "usersDb", "label": "SQL" },
+    { "id": "e_user_cache", "from": "userSvc", "to": "cache", "label": "sessions", "style": { "line": "dashed" } },
+    { "id": "e_order_db", "from": "orderSvc", "to": "ordersDb", "label": "SQL" },
+    { "id": "e_order_kafka", "from": "orderSvc", "to": "kafka", "label": "publish", "style": { "line": "dashed" }, "metadata": { "async": true } },
+    { "id": "e_order_pay", "from": "orderSvc", "to": "payments", "label": "charge", "metadata": { "protocol": "HTTPS" } },
+    { "id": "e_kafka_worker", "from": "kafka", "to": "fulfillment", "label": "consume", "style": { "line": "dashed" }, "metadata": { "async": true } },
+    { "id": "e_worker_invoices", "from": "fulfillment", "to": "invoices", "label": "write" },
+    { "id": "e_cron_orders", "from": "reconcile", "to": "ordersDb", "label": "reconcile", "style": { "line": "dashed" } }
+  ],
+  "groups": [
+    {
+      "id": "core-services",
+      "label": "Core Services",
+      "nodeIds": ["auth", "userSvc", "orderSvc"],
+      "metadata": { "description": "Internal application services." }
+    }
+  ]
+}

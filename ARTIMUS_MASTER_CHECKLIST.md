@@ -1,0 +1,1359 @@
+# ARTIMUS --- Product, Engineering & 90-Day Execution Checklist
+
+> **Purpose:** This is the single source of truth and progress tracker
+> for Artimus. Mark each item `[x]` only when it is genuinely complete,
+> tested, and documented. Keep this file updated as implementation
+> progresses.
+>
+> **Product strategy:** Build a useful non-AI Phase 1 while progressing
+> through the AI Engineering cohort. Integrate AI after the core product
+> and relevant learning foundations are ready.
+>
+> **Phase 1 rule:** Artimus must work without an LLM, AI API, agent,
+> embeddings, or paid AI service.
+
+------------------------------------------------------------------------
+
+## 0. How to use this checklist with Claude
+
+-   [ ] Upload this Markdown file to Claude with access to the Artimus
+    repository.
+-   [ ] Ask Claude to read the entire document before proposing changes.
+-   [ ] Ask Claude to inspect the existing repository before coding.
+-   [ ] Ask Claude to produce a gap analysis and milestone plan.
+-   [ ] Review and approve major architecture decisions before
+    implementation.
+-   [ ] Implement one milestone at a time.
+-   [ ] Ask Claude to update this checklist whenever a task is
+    completed.
+-   [ ] Ask Claude not to mark anything complete unless it is
+    implemented, tested, and documented.
+-   [ ] Commit or otherwise back up this file whenever meaningful
+    progress is made.
+
+### First prompt to Claude
+
+``` text
+Read ARTIMUS_MASTER_CHECKLIST.md completely and treat it as the source of truth for product requirements and execution tracking.
+
+Do not start coding yet.
+
+First inspect the existing repository and report:
+1. Current frontend, backend, database, tooling, and deployment setup.
+2. Existing features and code that can be reused.
+3. Gaps against this checklist.
+4. Risks, inconsistencies, and missing decisions.
+5. Recommended architecture and dependency order.
+6. A milestone-based backlog with acceptance criteria.
+7. Which decisions require my approval.
+
+Do not replace existing technologies without a clear reason. Preserve working code. Do not implement AI features in Phase 1. Wait for my approval before structural changes.
+
+After each approved implementation task, update this Markdown checklist. Only mark a checkbox complete when the implementation passes its acceptance criteria, tests, and documentation requirements.
+```
+
+------------------------------------------------------------------------
+
+# PART A --- PRODUCT REQUIREMENTS DOCUMENT
+
+## 1. Product vision
+
+Artimus is a **System Design and Architecture Engineering Platform**. It
+helps software engineers visually model software systems, represent them
+in a structured architecture language, and simulate how those systems
+behave under traffic, capacity constraints, and failures.
+
+### Long-term product phases
+
+-   [ ] **Phase 1 --- Visual Architecture Engineering:** Create and edit
+    architectures, validate them, simulate traffic and failures, and
+    inspect system behaviour.
+-   [ ] **Phase 2 --- Codebase Intelligence:** Ingest an existing
+    codebase and map components, dependencies, and end-to-end flows.
+-   [ ] **Phase 3 --- AI-assisted Architecture Engineering:** Generate,
+    explain, modify, compare, and improve architectures using AI.
+
+**Current scope: Phase 1 only.** Do not expand the implementation into
+Phase 2 or Phase 3.
+
+### Product principles
+
+-   [ ] Visual-first, structured underneath.
+-   [ ] Deterministic core; AI is optional and comes later.
+-   [ ] Explainable simulation results.
+-   [ ] Extensible, vendor-neutral component model.
+-   [ ] Portable, versioned architecture definitions.
+-   [ ] Useful before any AI integration exists.
+-   [ ] Clearly communicate that simplified simulations are
+    approximations, not exact production predictions.
+
+## 2. Target users and jobs to be done
+
+**Primary users:** Software engineers, backend engineers, system-design
+learners, and technical architects.
+
+Users should be able to:
+
+-   [ ] Create a system architecture from a blank canvas.
+-   [ ] Add application, infrastructure, data, and messaging components.
+-   [ ] Connect components and define communication relationships.
+-   [ ] Configure component properties, capacities, and latency.
+-   [ ] Save, reopen, version, import, and export architectures.
+-   [ ] Define traffic and failure scenarios.
+-   [ ] Run simulations and inspect throughput, latency, queues, errors,
+    utilization, and bottlenecks.
+-   [ ] Compare system behaviour under different scenarios.
+
+### Initial example systems
+
+-   [ ] E-commerce platform.
+-   [ ] URL shortener.
+-   [ ] Social media feed.
+-   [ ] Ride-hailing backend.
+-   [ ] Video streaming platform.
+-   [ ] Order management system.
+
+## 3. Phase 1 functional scope
+
+### 3.1 Workspace and project management
+
+-   [ ] Create a project.
+-   [ ] Rename a project.
+-   [ ] Duplicate a project.
+-   [ ] Open a project.
+-   [ ] Archive a project.
+-   [ ] Create architecture documents inside a project.
+-   [ ] Save architecture documents.
+-   [ ] Reopen saved architecture documents without data loss.
+-   [ ] Display clear save/sync status.
+-   [ ] Create named architecture snapshots.
+-   [ ] View basic version history.
+-   [ ] Restore a previous snapshot safely.
+-   [ ] Store simulation scenarios.
+-   [ ] Store simulation run history.
+
+### 3.2 Visual architecture editor
+
+-   [ ] Build the main architecture canvas.
+-   [ ] Implement pan and zoom.
+-   [ ] Implement component selection.
+-   [ ] Build a searchable component palette.
+-   [ ] Group components by category.
+-   [ ] Support drag-and-drop component creation.
+-   [ ] Support moving components.
+-   [ ] Support component configuration.
+-   [ ] Support component duplication.
+-   [ ] Support component deletion.
+-   [ ] Create directed connections between components.
+-   [ ] Edit connections.
+-   [ ] Delete connections.
+-   [ ] Build a properties inspector for selected components.
+-   [ ] Build a properties inspector for selected connections.
+-   [ ] Implement undo.
+-   [ ] Implement redo.
+-   [ ] Show invalid/incomplete model states clearly.
+-   [ ] Provide actionable validation messages.
+-   [ ] Separate canonical architecture state from transient UI state.
+-   [ ] Ensure canvas interactions remain usable as architecture size
+    grows.
+
+### 3.3 Initial component catalogue
+
+Use a registry-driven component model so new component types can be
+added without rewriting the editor.
+
+  -----------------------------------------------------------------------
+  Category                            Initial component types
+  ----------------------------------- -----------------------------------
+  Entry and networking                Client, DNS, Load Balancer, API
+                                      Gateway, CDN, logical Firewall
+
+  Application                         Generic Service, Worker, Scheduler,
+                                      Serverless Function
+
+  Data                                Relational Database, NoSQL
+                                      Database, Cache, Object Storage,
+                                      Search Index
+
+  Messaging                           Message Queue, Event Stream /
+                                      Pub-Sub Broker
+
+  Resilience/deployment               Replica Group, Availability Zone /
+                                      Region boundary; Circuit Breaker as
+                                      policy or component where
+                                      appropriate
+  -----------------------------------------------------------------------
+
+Checklist:
+
+-   [ ] Define component categories.
+-   [ ] Define component type identifiers.
+-   [ ] Define display names and icons.
+-   [ ] Define default configuration per component type.
+-   [ ] Define configuration schema per component type.
+-   [ ] Define component-specific validation.
+-   [ ] Define simulation behaviour identifiers.
+-   [ ] Define input/output ports if required by the connection model.
+-   [ ] Keep component types vendor-neutral initially.
+-   [ ] Allow optional provider metadata without making it mandatory.
+
+Do not attempt to support every cloud vendor product in v1.
+
+### 3.4 Connections
+
+A connection represents a directed relationship between components.
+
+-   [ ] Define connection IDs.
+-   [ ] Define source and target component IDs.
+-   [ ] Define connection type.
+-   [ ] Support protocol or interaction type such as HTTP, gRPC, JDBC,
+    event, queue, or replication.
+-   [ ] Support an optional label.
+-   [ ] Support optional estimated latency.
+-   [ ] Support optional capacity or bandwidth.
+-   [ ] Support optional request/event rate.
+-   [ ] Support optional payload size.
+-   [ ] Support timeout metadata where relevant.
+-   [ ] Support retry metadata where relevant.
+-   [ ] Validate connection endpoints.
+-   [ ] Validate type compatibility where rules exist.
+
+Do not require every connection field for every connection.
+
+### 3.5 Architecture validation
+
+-   [ ] Validate unique component IDs.
+-   [ ] Validate unique connection IDs.
+-   [ ] Validate known component types.
+-   [ ] Validate component configuration.
+-   [ ] Validate connection source endpoints.
+-   [ ] Validate connection target endpoints.
+-   [ ] Detect dangling connections.
+-   [ ] Validate type-compatible relationships where defined.
+-   [ ] Warn about suspicious topology such as isolated components.
+-   [ ] Avoid blocking valid creative designs with non-critical
+    warnings.
+-   [ ] Validate AAL schema version compatibility.
+-   [ ] Return structured validation issues.
+-   [ ] Include severity in each issue.
+-   [ ] Include stable error/warning code.
+-   [ ] Include human-readable message.
+-   [ ] Include affected entity IDs.
+
+### 3.6 Simulation engine
+
+Implement a deterministic, discrete-event simulation engine for a
+simplified model of request/event flow. Keep simulation logic separate
+from API and UI code.
+
+-   [ ] Define workload entry points.
+-   [ ] Configure arrival rate or request volume.
+-   [ ] Propagate requests through connected components.
+-   [ ] Model component processing latency.
+-   [ ] Model component service capacity.
+-   [ ] Model basic queueing.
+-   [ ] Model saturation.
+-   [ ] Calculate throughput.
+-   [ ] Calculate average latency.
+-   [ ] Calculate percentile latency where supported.
+-   [ ] Calculate error/drop rate.
+-   [ ] Calculate component utilization.
+-   [ ] Identify likely bottlenecks.
+-   [ ] Return time-series metrics.
+-   [ ] Return per-component metrics.
+-   [ ] Support a fixed random seed.
+-   [ ] Ensure identical inputs and seed produce equivalent results.
+-   [ ] Document simulation assumptions and limitations.
+
+**Simulation is an educational/design approximation.** Do not claim
+production-grade performance prediction. Clearly document queueing,
+routing, concurrency, retries, timeouts, and metric assumptions.
+
+### 3.7 Failure and resilience simulation
+
+-   [ ] Simulate a component becoming unavailable.
+-   [ ] Simulate reduced component capacity.
+-   [ ] Simulate increased processing latency.
+-   [ ] Simulate increased connection latency.
+-   [ ] Simulate a connection becoming unavailable.
+-   [ ] Simulate database unavailability.
+-   [ ] Simulate message broker unavailability.
+-   [ ] Configure recovery after a duration.
+-   [ ] Model basic retry/timeout effects only where supported by the
+    simulation model.
+-   [ ] Show affected components.
+-   [ ] Show degraded request paths.
+-   [ ] Model cascading failures only to the extent supported and
+    tested.
+
+### 3.8 Observability and simulation results
+
+-   [ ] Show simulation run configuration.
+-   [ ] Show simulation run status.
+-   [ ] Show overall throughput.
+-   [ ] Show overall latency.
+-   [ ] Show error/drop rate.
+-   [ ] Show component utilization.
+-   [ ] Show queue depth.
+-   [ ] Highlight bottlenecks.
+-   [ ] Allow component-level drill-down.
+-   [ ] Show time-series charts.
+-   [ ] Compare baseline and scenario results.
+-   [ ] Display metric definitions.
+-   [ ] Display units.
+-   [ ] Display simulation time window.
+-   [ ] Display assumptions behind computed metrics.
+
+### 3.9 Import and export
+
+-   [ ] Export canonical AAL JSON.
+-   [ ] Import AAL JSON.
+-   [ ] Validate before import.
+-   [ ] Show useful parse errors.
+-   [ ] Show useful validation errors.
+-   [ ] Preserve semantic model through export/import round-trip.
+-   [ ] Consider YAML only after JSON is stable.
+
+## 4. Explicitly out of scope for Phase 1
+
+Do not implement these in Phase 1:
+
+-   [ ] LLM-powered architecture generation.
+-   [ ] AI chatbot or architecture copilot.
+-   [ ] RAG, embeddings, vector database, agents, or MCP integrations.
+-   [ ] Repository/codebase ingestion.
+-   [ ] Automatic source-code dependency mapping.
+-   [ ] Live cloud account integration or infrastructure discovery.
+-   [ ] Actual infrastructure deployment.
+-   [ ] Production-grade performance prediction.
+-   [ ] Full packet-level network simulation.
+-   [ ] Kubernetes cluster emulation.
+-   [ ] Real-time multi-user collaboration.
+-   [ ] Billing, subscriptions, or enterprise access controls.
+-   [ ] Exhaustive vendor-specific component catalogue.
+
+Keep extension points clean, but do not build these features now.
+
+------------------------------------------------------------------------
+
+# PART B --- ARTIMUS ARCHITECTURE LANGUAGE (AAL)
+
+## 5. AAL v1 goals
+
+AAL is the canonical, versioned representation of a system architecture.
+The visual editor is an interface for editing AAL; it is not the source
+of truth.
+
+### AAL design requirements
+
+-   [ ] Use JSON as the canonical serialization for v1.
+-   [ ] Include an explicit schema version.
+-   [ ] Use stable IDs for systems, components, connections, scenarios,
+    and runs.
+-   [ ] Support extensible metadata.
+-   [ ] Make component types registry-driven.
+-   [ ] Make component configuration schemas registry-driven.
+-   [ ] Implement structural validation.
+-   [ ] Implement semantic validation.
+-   [ ] Define unknown-field compatibility policy.
+-   [ ] Define schema versioning policy.
+-   [ ] Define migration policy.
+-   [ ] Consider YAML as a later human-friendly import/export format.
+
+### Illustrative AAL document
+
+This is a conceptual example, not the final JSON Schema.
+
+``` json
+{
+  "aalVersion": "1.0",
+  "system": {
+    "id": "ecommerce",
+    "name": "E-Commerce Platform",
+    "description": "Example online shopping system"
+  },
+  "components": [
+    {
+      "id": "api-gateway",
+      "type": "api_gateway",
+      "name": "API Gateway",
+      "position": { "x": 400, "y": 100 },
+      "config": {
+        "capacityRps": 10000,
+        "processingLatencyMs": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "order-service",
+      "type": "service",
+      "name": "Order Service",
+      "position": { "x": 250, "y": 300 },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 25
+      },
+      "metadata": {}
+    },
+    {
+      "id": "order-db",
+      "type": "relational_database",
+      "name": "Order Database",
+      "position": { "x": 250, "y": 520 },
+      "config": {
+        "capacityRps": 1000,
+        "processingLatencyMs": 12
+      },
+      "metadata": {}
+    }
+  ],
+  "connections": [
+    {
+      "id": "gateway-to-order",
+      "from": "api-gateway",
+      "to": "order-service",
+      "type": "synchronous",
+      "protocol": "HTTP",
+      "config": {
+        "latencyMs": 5,
+        "capacityRps": 5000
+      }
+    },
+    {
+      "id": "order-to-db",
+      "from": "order-service",
+      "to": "order-db",
+      "type": "synchronous",
+      "protocol": "JDBC",
+      "config": {
+        "latencyMs": 2,
+        "capacityRps": 1000
+      }
+    }
+  ],
+  "scenarios": [],
+  "metadata": {
+    "createdWith": "Artimus"
+  }
+}
+```
+
+### AAL deliverables
+
+-   [ ] Formal JSON Schema for AAL v1.
+-   [ ] Component type catalogue.
+-   [ ] Component configuration schemas.
+-   [ ] Connection type catalogue.
+-   [ ] Semantic validation rules.
+-   [ ] Versioning and migration policy.
+-   [ ] Valid example documents.
+-   [ ] Invalid example documents.
+-   [ ] Parser/serializer implementation.
+-   [ ] Parser/serializer round-trip tests.
+
+### Proposed top-level structure
+
+-   [ ] `aalVersion`
+-   [ ] `system`
+-   [ ] `components`
+-   [ ] `connections`
+-   [ ] Optional `groups`
+-   [ ] Optional `scenarios`
+-   [ ] `metadata`
+
+### Proposed component model
+
+Each component should contain:
+
+-   [ ] `id`
+-   [ ] `type`
+-   [ ] `name`
+-   [ ] `position`
+-   [ ] `config`
+-   [ ] `metadata`
+
+### Proposed connection model
+
+Each connection should contain:
+
+-   [ ] `id`
+-   [ ] `from`
+-   [ ] `to`
+-   [ ] `type`
+-   [ ] `protocol`
+-   [ ] `config`
+-   [ ] `metadata`
+
+### Proposed simulation scenario model
+
+-   [ ] `id`
+-   [ ] `name`
+-   [ ] `workload`
+-   [ ] `durationSeconds`
+-   [ ] `seed`
+-   [ ] `faults`
+-   [ ] `overrides`
+-   [ ] `metadata`
+
+Keep architecture topology separate from a particular simulation run
+configuration.
+
+------------------------------------------------------------------------
+
+# PART C --- TECHNICAL DESIGN CHECKLIST
+
+## 6. Technology stack --- recommendations to verify against the existing repo
+
+These are defaults, not instructions to replace working technologies.
+
+-   [ ] Inspect existing frontend stack before making changes.
+-   [ ] Evaluate Next.js + TypeScript for the frontend.
+-   [ ] Evaluate React Flow / XYFlow for visual graph editing.
+-   [ ] Inspect existing backend before making changes.
+-   [ ] Evaluate Python + FastAPI for backend APIs.
+-   [ ] Evaluate Pydantic for contracts and validation.
+-   [ ] Evaluate PostgreSQL + JSONB for canonical AAL persistence.
+-   [ ] Use database migrations.
+-   [ ] Keep simulation engine in a separate Python domain
+    module/package.
+-   [ ] Use Docker for local development.
+-   [ ] Configure CI for lint, type checks, tests, and build.
+-   [ ] Choose deployment target after the local MVP is stable.
+-   [ ] Avoid microservices unless a concrete requirement justifies
+    them.
+-   [ ] Prefer a modular monolith initially.
+
+### Suggested repository structure
+
+``` text
+artimus/
+  apps/
+    web/
+  services/
+    api/
+  packages/
+    aal-spec/
+    simulation-engine/
+    shared-contracts/
+  docs/
+    product/
+    architecture/
+    decisions/
+    aal/
+    simulation/
+  infra/
+  scripts/
+```
+
+Adapt this structure to the current repository. Do not restructure just
+to match an example.
+
+## 7. Backend/API checklist
+
+Candidate API surface --- review and refine before implementation.
+
+### Projects
+
+-   [ ] `POST /api/v1/projects`
+-   [ ] `GET /api/v1/projects`
+-   [ ] `GET /api/v1/projects/{projectId}`
+-   [ ] `PATCH /api/v1/projects/{projectId}`
+-   [ ] Archive project endpoint/semantics.
+
+### Architectures
+
+-   [ ] `POST /api/v1/projects/{projectId}/architectures`
+-   [ ] `GET /api/v1/architectures/{architectureId}`
+-   [ ] `PUT /api/v1/architectures/{architectureId}`
+-   [ ] `POST /api/v1/architectures/{architectureId}/validate`
+-   [ ] Architecture import endpoint.
+-   [ ] Architecture export endpoint.
+
+### Versions
+
+-   [ ] Create architecture snapshot endpoint.
+-   [ ] List architecture versions endpoint.
+-   [ ] Restore version endpoint.
+-   [ ] Ensure restoring does not mutate the original snapshot.
+
+### Simulation
+
+-   [ ] Create simulation run endpoint.
+-   [ ] Get simulation run status endpoint.
+-   [ ] Get simulation results endpoint.
+
+### API quality
+
+-   [ ] Define request/response DTOs.
+-   [ ] Define consistent error response envelope.
+-   [ ] Add pagination where needed.
+-   [ ] Add API versioning.
+-   [ ] Do not expose internal domain objects directly.
+-   [ ] Add API tests.
+
+## 8. Data model checklist
+
+Potential entities:
+
+-   [ ] Project.
+-   [ ] Architecture.
+-   [ ] ArchitectureVersion.
+-   [ ] SimulationScenario.
+-   [ ] SimulationRun.
+-   [ ] SimulationResult or result artifact.
+-   [ ] User, only if authentication is included in v1.
+-   [ ] Component type registry, potentially code-defined initially.
+
+Data decisions:
+
+-   [ ] Store canonical AAL document as JSONB initially.
+-   [ ] Use relational tables for ownership, lifecycle, indexing, and
+    queryable relationships.
+-   [ ] Define simulation-result retention limits.
+-   [ ] Define migration strategy.
+-   [ ] Define backup/recovery approach appropriate for the MVP.
+
+## 9. Non-functional requirements
+
+### Reliability and correctness
+
+-   [ ] Validate before save.
+-   [ ] Validate before simulation.
+-   [ ] Never silently discard unknown or invalid data.
+-   [ ] Make simulation deterministic.
+-   [ ] Document simulation assumptions.
+-   [ ] Provide useful errors for malformed architecture documents.
+-   [ ] Test critical paths.
+
+### Performance
+
+-   [ ] Establish a baseline using a representative architecture.
+-   [ ] Set an initial editor responsiveness target.
+-   [ ] Candidate target: editor remains responsive around 100
+    components and 200 connections.
+-   [ ] Measure validation time.
+-   [ ] Measure simulation execution time.
+-   [ ] Add progress/status or clear timeout handling for long
+    simulations.
+-   [ ] Downsample chart data where appropriate.
+
+These are targets to measure, not guarantees.
+
+### Security
+
+-   [ ] Validate and sanitize all inputs.
+-   [ ] Enforce project ownership if authentication exists.
+-   [ ] Store secrets only in environment variables or a secret manager.
+-   [ ] Apply upload size limits.
+-   [ ] Validate imported files.
+-   [ ] Never execute user-supplied code.
+-   [ ] Never store credentials in architecture documents.
+
+### Accessibility and usability
+
+-   [ ] Make core actions keyboard-accessible where feasible.
+-   [ ] Provide visible focus states.
+-   [ ] Provide clear labels and error messages.
+-   [ ] Make canvas controls discoverable.
+-   [ ] Do not rely on colour alone to communicate status or errors.
+
+------------------------------------------------------------------------
+
+# PART D --- UX AND VISUAL REFERENCES
+
+## 10. Product UX direction
+
+Aim for a professional engineering workspace, not a generic admin
+dashboard.
+
+### Suggested layout
+
+-   [ ] Left panel: component palette and project navigation.
+-   [ ] Center: architecture canvas.
+-   [ ] Right panel: selected component/connection inspector.
+-   [ ] Top bar: project name, save status, undo/redo, validation,
+    simulation controls.
+-   [ ] Bottom or separate panel: simulation timeline, metrics, logs,
+    and results.
+-   [ ] Clear separation between design mode and simulation results.
+-   [ ] Helpful empty, loading, error, and success states.
+-   [ ] Readable diagrams and discoverable properties.
+-   [ ] Consistent Artimus visual identity.
+-   [ ] Avoid copying another product's exact design.
+
+### Generated visual references
+
+These are concept references for layout and interaction intent, not
+pixel-perfect requirements.
+
+![Artimus UI concept 1](artimus_md_assets/artimus-ui-reference-1.png)
+
+![Artimus UI concept 2](artimus_md_assets/artimus-ui-reference-2.png)
+
+When using this Markdown file outside the attached bundle, keep the
+`artimus_md_assets` folder beside it so the images resolve.
+
+------------------------------------------------------------------------
+
+# PART E --- ACCEPTANCE CRITERIA AND TESTING
+
+## 11. Functional acceptance checklist
+
+-   [ ] **FR-01 Create architecture:** A project and blank architecture
+    receive stable IDs and a valid initial AAL document.
+-   [ ] **FR-02 Add/configure components:** Canonical model updates;
+    invalid configuration receives actionable feedback.
+-   [ ] **FR-03 Connect components:** Directed relationship renders and
+    validates.
+-   [ ] **FR-04 Save/reload:** Round-trip preserves the semantic model.
+-   [ ] **FR-05 Import/export:** Exported JSON validates and re-imports
+    equivalently.
+-   [ ] **FR-06 Validate architecture:** Issues include severity, stable
+    code, message, and affected entity IDs.
+-   [ ] **FR-07 Configure simulation:** Invalid scenario configuration
+    is rejected before execution.
+-   [ ] **FR-08 Run simulation:** Same input and seed produce equivalent
+    results and metrics.
+-   [ ] **FR-09 Failure scenarios:** Supported failure impacts are
+    measurable and comparable to baseline.
+-   [ ] **FR-10 Inspect results:** Metrics include definitions, units,
+    time window, and assumptions.
+-   [ ] **FR-11 Version architecture:** Named snapshot can be restored
+    without mutating the original snapshot.
+
+## 12. Testing strategy
+
+### AAL tests
+
+-   [ ] Valid document tests.
+-   [ ] Invalid schema tests.
+-   [ ] Semantic validation tests.
+-   [ ] Unknown component type tests.
+-   [ ] Serialization/deserialization round-trip tests.
+-   [ ] Version compatibility tests.
+-   [ ] Migration tests.
+
+### Editor tests
+
+-   [ ] Add component.
+-   [ ] Edit component.
+-   [ ] Move component.
+-   [ ] Delete component.
+-   [ ] Create connection.
+-   [ ] Edit connection.
+-   [ ] Delete connection.
+-   [ ] Undo/redo.
+-   [ ] Save/reload.
+-   [ ] Import/export.
+-   [ ] Invalid model feedback.
+
+### Simulation tests
+
+-   [ ] Deterministic repeatability.
+-   [ ] Single-component throughput.
+-   [ ] Serial service-chain latency.
+-   [ ] Capacity saturation.
+-   [ ] Queue growth and drain.
+-   [ ] Component outage.
+-   [ ] Connection outage.
+-   [ ] Recovery.
+-   [ ] Baseline versus fault scenario.
+-   [ ] Disconnected graph.
+-   [ ] Cycles.
+-   [ ] Fan-out.
+-   [ ] Missing entry point.
+
+### API/integration tests
+
+-   [ ] Project lifecycle.
+-   [ ] Architecture persistence.
+-   [ ] Validation endpoint.
+-   [ ] Simulation lifecycle.
+-   [ ] Authorization if authentication is implemented.
+
+------------------------------------------------------------------------
+
+# PART F --- AI-READINESS (INTERFACES ONLY)
+
+## 13. Future integration boundaries
+
+Do not implement AI in Phase 1. Preserve these interfaces:
+
+-   [ ] **Architecture command interface:** validated add, update,
+    connect, disconnect, and remove operations.
+-   [ ] **Architecture query interface:** structured topology,
+    components, relationships, and configuration.
+-   [ ] **Validation interface:** structured validation results.
+-   [ ] **Simulation interface:** scenario execution and
+    machine-readable results.
+-   [ ] **Explanation interface:** metric definitions, assumptions, and
+    component-level evidence.
+-   [ ] **Version/diff interface:** structured architecture changes.
+
+Future AI must not write arbitrary database updates. It should propose
+structured operations that pass through the same domain validation as
+user edits.
+
+### Possible future AI workflows --- not Phase 1
+
+-   [ ] User describes an e-commerce system; AI proposes an
+    architecture.
+-   [ ] User asks to add caching; AI proposes a validated architecture
+    operation.
+-   [ ] User asks what happens at 100K RPS; Artimus configures and runs
+    a simulation.
+-   [ ] User asks why a database is overloaded; AI interprets simulation
+    metrics and evidence.
+-   [ ] User asks to improve availability; AI proposes changes for
+    validation and comparison.
+-   [ ] User asks to compare two architectures; Artimus runs comparable
+    simulations.
+
+------------------------------------------------------------------------
+
+# PART G --- IMPLEMENTATION ROADMAP
+
+## 14. Milestone 0 --- Repository audit and decisions
+
+-   [ ] Inspect repository structure.
+-   [ ] Identify current frontend stack.
+-   [ ] Identify current backend stack.
+-   [ ] Identify database and migrations.
+-   [ ] Identify existing tests and CI.
+-   [ ] Identify implemented features.
+-   [ ] Identify reusable code.
+-   [ ] Produce repository map.
+-   [ ] Produce current-state architecture.
+-   [ ] Produce gap analysis against this checklist.
+-   [ ] Identify risks and missing decisions.
+-   [ ] Propose milestone-based backlog.
+-   [ ] Confirm technology choices.
+-   [ ] Get product-owner approval before structural changes.
+
+**Exit criterion:** Product owner approves the implementation plan.
+
+## 15. Milestone 1 --- AAL v1 and domain model
+
+-   [ ] Formalize AAL v1.
+-   [ ] Create JSON Schema.
+-   [ ] Define component registry.
+-   [ ] Define component configuration schemas.
+-   [ ] Define connection model.
+-   [ ] Define semantic validation rules.
+-   [ ] Define scenario model.
+-   [ ] Define schema versioning and migration policy.
+-   [ ] Create valid examples.
+-   [ ] Create invalid examples.
+-   [ ] Implement parser.
+-   [ ] Implement serializer.
+-   [ ] Add round-trip tests.
+-   [ ] Document AAL specification.
+
+**Exit criterion:** AAL documents can be validated and round-tripped
+without losing semantic information.
+
+## 16. Milestone 2 --- Backend and persistence
+
+-   [ ] Implement project lifecycle.
+-   [ ] Implement architecture lifecycle.
+-   [ ] Implement persistence.
+-   [ ] Implement AAL validation endpoint.
+-   [ ] Implement import.
+-   [ ] Implement export.
+-   [ ] Implement API error contracts.
+-   [ ] Add database migrations.
+-   [ ] Add API tests.
+-   [ ] Document local setup and API contracts.
+
+**Exit criterion:** An architecture can be created, saved, retrieved,
+validated, exported, and imported.
+
+## 17. Milestone 3 --- Visual editor
+
+-   [ ] Build workspace shell.
+-   [ ] Build component palette.
+-   [ ] Build canvas.
+-   [ ] Add components.
+-   [ ] Move components.
+-   [ ] Configure components.
+-   [ ] Delete components.
+-   [ ] Create connections.
+-   [ ] Edit connections.
+-   [ ] Delete connections.
+-   [ ] Build properties inspector.
+-   [ ] Implement undo/redo.
+-   [ ] Integrate validation feedback.
+-   [ ] Integrate save/reload.
+-   [ ] Add editor tests.
+
+**Exit criterion:** A user can visually create and persist a valid
+architecture.
+
+## 18. Milestone 4 --- Simulation engine
+
+-   [ ] Define workload model.
+-   [ ] Define scenario model.
+-   [ ] Define simulation event model.
+-   [ ] Implement deterministic event loop.
+-   [ ] Implement capacity model.
+-   [ ] Implement latency model.
+-   [ ] Implement basic queueing approximation.
+-   [ ] Calculate summary metrics.
+-   [ ] Calculate component metrics.
+-   [ ] Add fixed-seed reproducibility.
+-   [ ] Add correctness tests.
+-   [ ] Document simulation assumptions and limitations.
+
+**Exit criterion:** A simple architecture can be simulated reproducibly.
+
+## 19. Milestone 5 --- Simulation dashboard
+
+-   [ ] Add simulation controls.
+-   [ ] Show run status.
+-   [ ] Show overall metrics.
+-   [ ] Show component-level metrics.
+-   [ ] Add time-series visualization.
+-   [ ] Highlight bottlenecks.
+-   [ ] Add component drill-down.
+-   [ ] Add baseline comparison.
+-   [ ] Label metric units and assumptions.
+-   [ ] Add UI tests.
+
+**Exit criterion:** A user can understand how the model behaves under a
+configured workload.
+
+## 20. Milestone 6 --- Failure and recovery
+
+-   [ ] Implement component outage.
+-   [ ] Implement connection outage.
+-   [ ] Implement capacity degradation.
+-   [ ] Implement latency degradation.
+-   [ ] Implement recovery configuration.
+-   [ ] Visualize impacted components.
+-   [ ] Compare baseline and failure runs.
+-   [ ] Add tests for supported failure modes.
+
+**Exit criterion:** A user can compare normal and degraded scenarios.
+
+## 21. Milestone 7 --- Hardening and public demo
+
+-   [ ] Improve UX and empty/error states.
+-   [ ] Establish performance baseline.
+-   [ ] Complete security review.
+-   [ ] Complete documentation.
+-   [ ] Add example architectures.
+-   [ ] Add demo data.
+-   [ ] Deploy a usable demo.
+-   [ ] Verify a new user can complete the core workflow.
+-   [ ] Publish a short product walkthrough.
+
+**Exit criterion:** A new user can complete the core Phase 1 workflow
+without developer assistance.
+
+------------------------------------------------------------------------
+
+# PART H --- DECISIONS TO MAKE
+
+## 22. Product and architecture decisions
+
+Do not silently decide these. Ask Claude to present options,
+recommendation, rationale, trade-offs, and whether the decision blocks
+implementation.
+
+-   [ ] Is authentication required for the first MVP, or can it be
+    single-user initially?
+-   [ ] Is Artimus initially web-only?
+-   [ ] Which graph library best fits the editor interactions?
+-   [ ] What is the smallest useful initial component catalogue?
+-   [ ] Which simulation semantics are feasible for v1 without
+    overstating accuracy?
+-   [ ] Should small simulations run synchronously, with background jobs
+    added only if necessary?
+-   [ ] What is the initial deployment target and budget?
+-   [ ] What architecture size should define the first performance
+    target?
+-   [ ] Which features are required for the first public demo versus
+    later Phase 1 releases?
+
+### Decision log
+
+  -----------------------------------------------------------------------
+  Decision                Current status          Notes
+  ----------------------- ----------------------- -----------------------
+  Phase 1 must work       Decided                 AI integration comes
+  without AI                                      later
+
+  Canonical architecture  Proposed                JSON-based AAL v1
+  format                                          
+
+  YAML support            Deferred                Consider after JSON
+                                                  stabilizes
+
+  Frontend                Proposed                Next.js + TypeScript;
+                                                  inspect repo
+
+  Backend                 Proposed                FastAPI; inspect repo
+
+  Database                Proposed                PostgreSQL + JSONB
+
+  Simulation              Proposed                Deterministic
+                                                  discrete-event model
+
+  Graph editor library    Open                    Evaluate React Flow /
+                                                  XYFlow and alternatives
+
+  Authentication          Open                    Decide based on first
+                                                  release
+
+  Deployment              Open                    Decide after local MVP
+  -----------------------------------------------------------------------
+
+Update this table as decisions are approved. Preserve decision history.
+
+------------------------------------------------------------------------
+
+# PART I --- YOUR PERSONAL EXECUTION GUIDE
+
+## 23. Current priorities
+
+Your current situation:
+
+-   AI Engineering cohort: active learning commitment.
+-   Artimus: active side project to build alongside the cohort.
+-   LeetDocs: abandoned; do not restart during this execution period.
+-   Walmart: you are planning to leave, but should maintain professional
+    performance while evaluating opportunities.
+-   Job search: waiting on existing processes.
+-   Fitness: consistent; preserve this habit.
+-   Technical learning: AI Engineering / FDE direction.
+
+### Priority checklist
+
+-   [ ] Make the AI Engineering cohort the primary structured learning
+    commitment.
+-   [ ] Make Artimus the only active side project.
+-   [ ] Keep LeetDocs archived.
+-   [ ] Avoid starting unrelated side projects.
+-   [ ] Maintain professional performance at Walmart.
+-   [ ] Keep interview preparation active.
+-   [ ] Evaluate opportunities based on role quality, technical
+    ownership, AI exposure, customer/problem ownership, compensation,
+    and long-term direction.
+-   [ ] Prefer a suitable written offer and clear expectations before
+    resigning.
+-   [ ] Preserve fitness consistency.
+
+## 24. What you personally need to focus on
+
+  -----------------------------------------------------------------------
+  Area                    Focus                   Avoid
+  ----------------------- ----------------------- -----------------------
+  AI cohort               Attend, complete        Collecting many extra
+                          assignments, keep       courses/frameworks
+                          notes, understand       
+                          concepts deeply         
+
+  Artimus                 Build small milestones, Building everything at
+                          review demos, make      once or adding AI early
+                          product decisions,      
+                          control scope           
+
+  Career                  Maintain work           Resigning without a
+                          performance, interview  suitable offer or
+                          readiness, evaluate     applying
+                          offers                  indiscriminately
+
+  Fitness                 Preserve the current    Extreme new routines
+                          consistent routine      that compete with
+                                                  work/cohort
+
+  Weekly execution        Review shipped          Measuring progress only
+                          outcomes, blockers, and by hours/tutorials
+                          next priority           
+  -----------------------------------------------------------------------
+
+## 25. Cohort learning and Artimus application map
+
+The cohort drives learning. Artimus provides a practical application
+target, but the product roadmap should not be forced to implement every
+lesson immediately.
+
+-   [ ] Maintain a learning log.
+-   [ ] Record the cohort module/topic.
+-   [ ] Record the core concept learned.
+-   [ ] Complete a small exercise.
+-   [ ] Note a possible Artimus application.
+-   [ ] Mark whether that application belongs to Phase 1 or a later AI
+    phase.
+
+  ------------------------------------------------------------------------
+  Cohort topic       What to           Possible Artimus  Timing
+                     understand        application       
+  ------------------ ----------------- ----------------- -----------------
+  LLM fundamentals   Tokens, context   Explain           Later
+                     windows,          architectures or  
+                     inference,        produce           
+                     structured        structured AAL    
+                     output, model     proposals         
+                     selection/cost                      
+
+  Embeddings and RAG Chunking,         Retrieve          Later
+                     retrieval, hybrid architecture      
+                     search,           patterns and      
+                     reranking,        design references 
+                     evaluation                          
+
+  Tool/function      Schemas, tool     Propose validated Later
+  calling            contracts,        architecture      
+                     validation, safe  commands          
+                     execution                           
+
+  Agents/workflows   State, planning,  Guided            Later
+                     tool use,         architecture      
+                     retries, human    workflows         
+                     approval                            
+
+  Evaluation         Test datasets,    Measure           Later
+                     quality metrics,  architecture      
+                     regression        generation        
+                     evaluation        quality           
+
+  Observability      Tracing, latency, Trace future AI   Later
+                     token usage,      requests and tool 
+                     failure analysis  executions        
+  ------------------------------------------------------------------------
+
+## 26. Suggested weekly operating rhythm
+
+Adjust this around cohort sessions, work demands, and personal
+commitments.
+
+-   [ ] Complete 2--3 focused Artimus build sessions each week where
+    practical.
+-   [ ] Attend cohort sessions.
+-   [ ] Complete cohort assignments.
+-   [ ] Hold one short weekly product review.
+-   [ ] Hold one short technical learning review.
+-   [ ] Choose one most important Artimus deliverable for the next week.
+-   [ ] Preserve fitness and recovery time.
+
+### Weekly review questions
+
+-   [ ] What did I actually ship or complete this week?
+-   [ ] Which cohort topics or assignments did I complete?
+-   [ ] What did I learn that I can explain without notes?
+-   [ ] What remains incomplete, and why?
+-   [ ] What blocked progress?
+-   [ ] Did I add scope unnecessarily?
+-   [ ] What is the single most important deliverable for next week?
+
+## 27. Scope-control rules
+
+-   [ ] No new side projects during this execution period.
+-   [ ] No AI implementation in Phase 1; interfaces only.
+-   [ ] Do not add features unless they support a Phase 1 workflow or
+    are an essential dependency.
+-   [ ] Label backlog items P0 (required), P1 (valuable enhancement), or
+    P2 (later phase).
+-   [ ] Do not change AAL casually; version it and document migrations.
+-   [ ] Claude must inspect existing code before modifying it.
+-   [ ] Every implementation task needs acceptance criteria and tests.
+-   [ ] A feature is not done until implemented, tested, and documented.
+-   [ ] Avoid unrelated refactoring during feature work.
+-   [ ] Do not sacrifice sleep, health, or core job performance for an
+    unrealistic side-project schedule.
+
+------------------------------------------------------------------------
+
+# PART J --- WORKING WITH CLAUDE
+
+## 28. Working agreement for every implementation task
+
+### Before coding
+
+-   [ ] Restate the task and acceptance criteria.
+-   [ ] Identify relevant files and modules.
+-   [ ] Explain the proposed approach.
+-   [ ] Identify API/schema changes.
+-   [ ] Identify risks and dependencies.
+-   [ ] Ask only essential clarification questions.
+
+### During coding
+
+-   [ ] Make the smallest coherent change.
+-   [ ] Follow existing project conventions.
+-   [ ] Avoid unrelated refactoring.
+-   [ ] Add or update tests.
+-   [ ] Update documentation when contracts or behaviour change.
+-   [ ] Avoid unnecessary libraries and infrastructure.
+
+### After coding
+
+-   [ ] Summarize implemented behaviour.
+-   [ ] List files created or changed.
+-   [ ] List API or schema changes.
+-   [ ] Report tests run and results.
+-   [ ] Report known limitations.
+-   [ ] Provide manual verification steps.
+-   [ ] Recommend the next task.
+-   [ ] Update this checklist accurately.
+
+### Reusable task prompt
+
+``` text
+Implement only this task: [TASK NAME]
+
+Context:
+[WHY THIS TASK IS NEEDED]
+
+Acceptance criteria:
+- [CRITERION 1]
+- [CRITERION 2]
+- [CRITERION 3]
+
+Before coding, inspect relevant files and summarize the approach, dependencies, and risks. Preserve existing behaviour and avoid unrelated refactoring. Add/update tests and documentation.
+
+After implementation, report changed files, tests run and results, known limitations, manual verification steps, and the next recommended task.
+
+Update ARTIMUS_MASTER_CHECKLIST.md. Only mark items complete when they pass their acceptance criteria, tests, and documentation requirements.
+```
+
+## 29. Suggested repository documentation
+
+-   [ ] `docs/product/PRD.md`
+-   [ ] `docs/product/USER_FLOWS.md`
+-   [ ] `docs/product/SCOPE_AND_NON_GOALS.md`
+-   [ ] `docs/architecture/SYSTEM_ARCHITECTURE.md`
+-   [ ] `docs/architecture/DATA_MODEL.md`
+-   [ ] `docs/architecture/API_CONTRACTS.md`
+-   [ ] `docs/architecture/ADR/`
+-   [ ] `docs/aal/AAL_SPECIFICATION.md`
+-   [ ] `docs/aal/AAL_JSON_SCHEMA.json`
+-   [ ] `docs/aal/COMPONENT_CATALOGUE.md`
+-   [ ] `docs/aal/VALIDATION_RULES.md`
+-   [ ] `docs/simulation/SIMULATION_MODEL.md`
+-   [ ] `docs/simulation/METRIC_DEFINITIONS.md`
+-   [ ] `docs/simulation/ASSUMPTIONS_AND_LIMITATIONS.md`
+-   [ ] `docs/delivery/ROADMAP.md`
+-   [ ] `docs/delivery/BACKLOG.md`
+-   [ ] `docs/delivery/MILESTONE_STATUS.md`
+-   [ ] `docs/delivery/TEST_STRATEGY.md`
+-   [ ] `docs/delivery/LOCAL_SETUP.md`
+
+Avoid multiple competing copies of the same specification. This
+checklist remains the top-level progress tracker.
+
+## 30. Git and change management
+
+-   [ ] Use main plus short-lived feature branches.
+-   [ ] Make small, descriptive commits.
+-   [ ] Never commit secrets, tokens, private datasets, or employer
+    code.
+-   [ ] Run tests before merging.
+-   [ ] Keep migrations version-controlled.
+-   [ ] Record significant technical decisions as ADRs.
+-   [ ] Avoid broad refactors during feature implementation.
+-   [ ] Keep a known-working state that can be restored.
+
+Suggested commit messages:
+
+``` text
+feat(aal): define component schema
+feat(editor): add component palette
+feat(simulation): implement deterministic event loop
+test(aal): add semantic validation cases
+docs(simulation): document latency assumptions
+```
+
+------------------------------------------------------------------------
+
+# PART K --- DEFINITION OF DONE
+
+## 31. Phase 1 completion checklist
+
+Phase 1 is complete only when a user can:
+
+-   [ ] Create a project.
+-   [ ] Create an architecture.
+-   [ ] Add and configure components.
+-   [ ] Connect components.
+-   [ ] Validate the architecture.
+-   [ ] Save and reload it.
+-   [ ] Export and import AAL JSON.
+-   [ ] Configure a workload scenario.
+-   [ ] Run a deterministic simulation.
+-   [ ] Inspect global metrics.
+-   [ ] Inspect component-level metrics.
+-   [ ] Introduce supported failure scenarios.
+-   [ ] Compare baseline and failure results.
+-   [ ] Read documentation explaining AAL.
+-   [ ] Read documentation explaining simulation assumptions and
+    limitations.
+
+## 32. 90-day outcome checklist
+
+-   [ ] AI Engineering cohort progress is consistent.
+-   [ ] Core AI concepts are understood, not merely watched.
+-   [ ] Artimus has a stable AAL specification.
+-   [ ] Artimus has a functional visual editor.
+-   [ ] Artimus can save, load, validate, import, and export
+    architectures.
+-   [ ] Artimus has a useful first deterministic simulation workflow.
+-   [ ] Failure simulation is implemented if time and scope allow.
+-   [ ] Artimus has tests and documentation.
+-   [ ] AI integration boundaries are documented for the next phase.
+-   [ ] A working demo can be shown.
+-   [ ] Career opportunities are evaluated deliberately.
+-   [ ] Fitness consistency is preserved.
+
+**The goal is not to promise that every ambitious feature will be
+complete in 90 days. The goal is to finish a coherent, tested foundation
+while progressing through the AI Engineering cohort.**
+
+------------------------------------------------------------------------
+
+## 33. Progress log
+
+Use this section to record meaningful progress over time.
+
+  --------------------------------------------------------------------------
+  Date           Milestone /    What changed   Tests /        Next step
+                 task                          evidence       
+  -------------- -------------- -------------- -------------- --------------
+  YYYY-MM-DD     Repository                                   
+                 audit                                        
+
+  YYYY-MM-DD     AAL v1                                       
+
+  YYYY-MM-DD     Backend                                      
+                 foundation                                   
+
+  YYYY-MM-DD     Visual editor                                
+
+  YYYY-MM-DD     Simulation                                   
+                 engine                                       
+
+  YYYY-MM-DD     Failure                                      
+                 simulation                                   
+
+  YYYY-MM-DD     Public demo                                  
+  --------------------------------------------------------------------------
+
+------------------------------------------------------------------------
+
+## Final instruction
+
+Build Artimus as a coherent engineering product, not as disconnected
+features.
+
+Priority order:
+
+1.  Correct domain model.
+2.  Stable AAL specification.
+3.  Reliable architecture editing.
+4.  Explainable deterministic simulation.
+5.  Useful visual experience.
+6.  Clean future AI integration boundaries.
+
+**Start by auditing the existing repository. Do not start by generating
+the entire application.**
