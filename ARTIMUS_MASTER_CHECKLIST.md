@@ -14,6 +14,30 @@
 
 ------------------------------------------------------------------------
 
+## Milestone status at a glance
+
+> Visual tracker (added 2026-12-06). The numbered milestones **M0–M7** already
+> live in **PART G — Implementation Roadmap** (§14–§21) with their full task
+> lists; this table just mirrors their status so progress is visible at the top.
+> The functional scope in §3 is delivered *across* these milestones, not 1:1.
+
+| Milestone | Status | Summary | Branch |
+|---|---|---|---|
+| **M0** — Repository audit & decisions (§14) | ✅ Done | Audit, gap analysis, monorepo scaffold, git, editor-lib spike, decisions | `main` |
+| **M1** — AAL v1 & domain model (§15) | ✅ Done | `@artimus/aal-spec`: types, Zod schema, catalogue, validation, parser, docs, 14 tests | `main` |
+| **M2** — Backend & persistence (§16) | 🚧 In progress | Local-first (IndexedDB behind a repository seam): projects, architectures, save/reload, versions, import/export | `feat/m2-persistence` |
+| **M3** — Visual editor (§17) | ⬜ Not started | React Flow canvas, palette, create/edit/delete, connections, inspector, undo/redo, icons | — |
+| **M4** — Simulation engine (§18) | ⬜ Not started | Deterministic discrete-event sim: capacity, latency, queueing, metrics | — |
+| **M5** — Simulation dashboard (§19) | ⬜ Not started | Run controls, metrics tables, time-series charts, bottlenecks, compare | — |
+| **M6** — Failure & recovery (§20) | ⬜ Not started | Fault injection (outage/degrade/latency), recovery, baseline-vs-fault | — |
+| **M7** — Hardening & public demo (§21) | ⬜ Not started | Tests, perf baseline, security review, docs, deploy demo | — |
+
+**Legend:** ✅ done · 🚧 in progress · ⬜ not started.
+**Workflow:** each milestone is built on a `feat/mN-…` branch off `main`, then
+merged back when done, so `main` stays a known-good restore point.
+
+------------------------------------------------------------------------
+
 ## 0. How to use this checklist with Claude
 
 -   [ ] Upload this Markdown file to Claude with access to the Artimus
@@ -815,20 +839,20 @@ user edits.
 
 ## 14. Milestone 0 --- Repository audit and decisions
 
--   [ ] Inspect repository structure.
--   [ ] Identify current frontend stack.
--   [ ] Identify current backend stack.
--   [ ] Identify database and migrations.
--   [ ] Identify existing tests and CI.
--   [ ] Identify implemented features.
--   [ ] Identify reusable code.
--   [ ] Produce repository map.
--   [ ] Produce current-state architecture.
--   [ ] Produce gap analysis against this checklist.
--   [ ] Identify risks and missing decisions.
--   [ ] Propose milestone-based backlog.
--   [ ] Confirm technology choices.
--   [ ] Get product-owner approval before structural changes.
+-   [x] Inspect repository structure.
+-   [x] Identify current frontend stack.
+-   [x] Identify current backend stack.
+-   [x] Identify database and migrations.
+-   [x] Identify existing tests and CI.
+-   [x] Identify implemented features.
+-   [x] Identify reusable code.
+-   [x] Produce repository map.
+-   [x] Produce current-state architecture.
+-   [x] Produce gap analysis against this checklist.
+-   [x] Identify risks and missing decisions.
+-   [x] Propose milestone-based backlog.
+-   [x] Confirm technology choices.
+-   [x] Get product-owner approval before structural changes.
 
 **Exit criterion:** Product owner approves the implementation plan.
 
