@@ -346,18 +346,18 @@ of truth.
 
 ### AAL design requirements
 
--   [ ] Use JSON as the canonical serialization for v1.
--   [ ] Include an explicit schema version.
--   [ ] Use stable IDs for systems, components, connections, scenarios,
+-   [x] Use JSON as the canonical serialization for v1.
+-   [x] Include an explicit schema version.
+-   [x] Use stable IDs for systems, components, connections, scenarios,
     and runs.
--   [ ] Support extensible metadata.
--   [ ] Make component types registry-driven.
--   [ ] Make component configuration schemas registry-driven.
--   [ ] Implement structural validation.
--   [ ] Implement semantic validation.
--   [ ] Define unknown-field compatibility policy.
--   [ ] Define schema versioning policy.
--   [ ] Define migration policy.
+-   [x] Support extensible metadata.
+-   [x] Make component types registry-driven.
+-   [x] Make component configuration schemas registry-driven.
+-   [x] Implement structural validation.
+-   [x] Implement semantic validation.
+-   [x] Define unknown-field compatibility policy.
+-   [x] Define schema versioning policy.
+-   [x] Define migration policy.
 -   [ ] Consider YAML as a later human-friendly import/export format.
 
 ### Illustrative AAL document
@@ -440,60 +440,60 @@ This is a conceptual example, not the final JSON Schema.
 
 ### AAL deliverables
 
--   [ ] Formal JSON Schema for AAL v1.
--   [ ] Component type catalogue.
--   [ ] Component configuration schemas.
--   [ ] Connection type catalogue.
--   [ ] Semantic validation rules.
--   [ ] Versioning and migration policy.
--   [ ] Valid example documents.
--   [ ] Invalid example documents.
--   [ ] Parser/serializer implementation.
--   [ ] Parser/serializer round-trip tests.
+-   [x] Formal JSON Schema for AAL v1.
+-   [x] Component type catalogue.
+-   [x] Component configuration schemas.
+-   [x] Connection type catalogue.
+-   [x] Semantic validation rules.
+-   [x] Versioning and migration policy.
+-   [x] Valid example documents.
+-   [x] Invalid example documents.
+-   [x] Parser/serializer implementation.
+-   [x] Parser/serializer round-trip tests.
 
 ### Proposed top-level structure
 
--   [ ] `aalVersion`
--   [ ] `system`
--   [ ] `components`
--   [ ] `connections`
--   [ ] Optional `groups`
--   [ ] Optional `scenarios`
--   [ ] `metadata`
+-   [x] `aalVersion`
+-   [x] `system`
+-   [x] `components`
+-   [x] `connections`
+-   [x] Optional `groups`
+-   [x] Optional `scenarios`
+-   [x] `metadata`
 
 ### Proposed component model
 
 Each component should contain:
 
--   [ ] `id`
--   [ ] `type`
--   [ ] `name`
--   [ ] `position`
--   [ ] `config`
--   [ ] `metadata`
+-   [x] `id`
+-   [x] `type`
+-   [x] `name`
+-   [x] `position`
+-   [x] `config`
+-   [x] `metadata`
 
 ### Proposed connection model
 
 Each connection should contain:
 
--   [ ] `id`
--   [ ] `from`
--   [ ] `to`
--   [ ] `type`
--   [ ] `protocol`
--   [ ] `config`
--   [ ] `metadata`
+-   [x] `id`
+-   [x] `from`
+-   [x] `to`
+-   [x] `type`
+-   [x] `protocol`
+-   [x] `config`
+-   [x] `metadata`
 
 ### Proposed simulation scenario model
 
--   [ ] `id`
--   [ ] `name`
--   [ ] `workload`
--   [ ] `durationSeconds`
--   [ ] `seed`
--   [ ] `faults`
--   [ ] `overrides`
--   [ ] `metadata`
+-   [x] `id`
+-   [x] `name`
+-   [x] `workload`
+-   [x] `durationSeconds`
+-   [x] `seed`
+-   [x] `faults`
+-   [x] `overrides`
+-   [x] `metadata`
 
 Keep architecture topology separate from a particular simulation run
 configuration.
@@ -834,20 +834,20 @@ user edits.
 
 ## 15. Milestone 1 --- AAL v1 and domain model
 
--   [ ] Formalize AAL v1.
--   [ ] Create JSON Schema.
--   [ ] Define component registry.
--   [ ] Define component configuration schemas.
--   [ ] Define connection model.
--   [ ] Define semantic validation rules.
--   [ ] Define scenario model.
--   [ ] Define schema versioning and migration policy.
--   [ ] Create valid examples.
--   [ ] Create invalid examples.
--   [ ] Implement parser.
--   [ ] Implement serializer.
--   [ ] Add round-trip tests.
--   [ ] Document AAL specification.
+-   [x] Formalize AAL v1.
+-   [x] Create JSON Schema.
+-   [x] Define component registry.
+-   [x] Define component configuration schemas.
+-   [x] Define connection model.
+-   [x] Define semantic validation rules.
+-   [x] Define scenario model.
+-   [x] Define schema versioning and migration policy.
+-   [x] Create valid examples.
+-   [x] Create invalid examples.
+-   [x] Implement parser.
+-   [x] Implement serializer.
+-   [x] Add round-trip tests.
+-   [x] Document AAL specification.
 
 **Exit criterion:** AAL documents can be validated and round-tripped
 without losing semantic information.
