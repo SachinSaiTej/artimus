@@ -12,12 +12,14 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "emit:schema": "tsx scripts/emit-json-schema.ts"
   },
   "dependencies": {
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "tsx": "^4.19.2",
     "typescript": "~6.0.2",
     "vitest": "^3.2.4"
   }

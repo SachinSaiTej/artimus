@@ -1,0 +1,125 @@
+# AAL — Artimus Architecture Language, v1
+
+AAL is the **canonical, versioned representation of a system architecture**. The
+visual editor is an *interface* for editing AAL; AAL — not the diagram — is the
+source of truth. AAL is deliberately **vendor-neutral and presentation-free**: it
+carries meaning (types, capacities, relationships), never icons, colors, or
+layout styling. Any renderer or provider mapping sits on top of it.
+
+- **Implementation:** [`@artimus/aal-spec`](../../packages/aal-spec) — TypeScript types, Zod schema, catalogue, validation, parser/serializer.
+- **Machine schema:** [`AAL_JSON_SCHEMA.json`](./AAL_JSON_SCHEMA.json) (JSON Schema draft 2020-12, generated from the Zod schema — do not hand-edit; run `npm run emit:schema -w packages/aal-spec`).
+- **Related:** [Component catalogue](./COMPONENT_CATALOGUE.md) · [Validation rules](./VALIDATION_RULES.md)
+
+---
+
+## Serialization & versioning
+
+- Canonical serialization is **JSON** (YAML deferred until JSON stabilizes).
+- Every document carries `aalVersion` (current: **`"1.0"`**).
+- **Unknown-field policy:** unknown keys inside `config` and `metadata` are
+  **preserved**, not rejected — documents are forward-compatible.
+- **Unsupported version policy:** a document with an unknown `aalVersion` parses
+  structurally but fails semantic validation (`AAL_UNSUPPORTED_VERSION`).
+  Migrations (older → current) will be added as pure functions in
+  `packages/aal-spec/src/version.ts` as new versions land, so old documents are
+  upgraded on load rather than rejected.
+- **Round-trip guarantee:** `parse(serialize(doc))` yields a document deep-equal
+  to `doc`. Export → import never loses information (covered by tests).
+
+## Top-level structure
+
+```jsonc
+{
+  "aalVersion": "1.0",
+  "system":      { /* AalSystem */ },
+  "components":  [ /* AalComponent[] */ ],
+  "connections": [ /* AalConnection[] */ ],
+  "groups":      [ /* AalGroup[]  (optional) */ ],
+  "scenarios":   [ /* AalScenario[] (optional) */ ],
+  "metadata":    { /* open */ }
+}
+```
+
+`components`, `connections`, `groups`, `scenarios`, and `metadata` all default to
+empty when omitted, so the minimal valid document is just `aalVersion` + `system`.
+
+## Entities
+
+### `system`
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | ✓ | stable id |
+| `name` | string | ✓ | |
+| `description` | string | | |
+
+### `component` (`AalComponent`)
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | string | ✓ | | unique within the document |
+| `type` | string | ✓ | | vendor-neutral type id (see catalogue); unknown types **degrade** (warning) |
+| `name` | string | ✓ | | display name |
+| `position` | `{x,y}` | | `{0,0}` | canvas coordinates (kept in AAL per spec) |
+| `config` | object | | `{}` | see below; open (`additionalProperties`) |
+| `metadata` | object | | `{}` | open |
+
+**`config`** (all optional, open to extra keys):
+`capacityRps` (max requests/sec before saturation), `processingLatencyMs` (fixed
+per-request processing time).
+
+### `connection` (`AalConnection`)
+A **directed** relationship between two components.
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | string | ✓ | | unique within the document |
+| `from` | string | ✓ | | source component id |
+| `to` | string | ✓ | | target component id |
+| `type` | enum | | `synchronous` | `synchronous` \| `asynchronous` \| `replication` |
+| `protocol` | string | | | open string; well-known: HTTP, HTTPS, gRPC, JDBC, SQL, event, queue, stream, replication, tcp |
+| `config` | object | | `{}` | see below; open |
+| `metadata` | object | | `{}` | open |
+
+**`config`** (all optional, open): `latencyMs`, `capacityRps`,
+`requestRatePerSec`, `payloadSizeBytes`, `timeoutMs`, `retries`.
+
+### `group` (`AalGroup`, optional)
+Logical grouping of components (e.g. a bounded context or deployment boundary).
+
+| Field | Type | Required | Default |
+|---|---|---|---|
+| `id` | string | ✓ | |
+| `name` | string | ✓ | |
+| `componentIds` | string[] | | `[]` |
+| `metadata` | object | | `{}` |
+
+### `scenario` (`AalScenario`, optional)
+A simulation run configuration, kept **separate** from the architecture topology.
+
+| Field | Type | Required | Default | Notes |
+|---|---|---|---|---|
+| `id` | string | ✓ | | |
+| `name` | string | ✓ | | |
+| `workload` | `{entryComponentId, arrivalRatePerSec}` | | | entry component must exist |
+| `durationSeconds` | number > 0 | | | |
+| `seed` | integer | | | fixed seed → reproducible runs |
+| `faults` | array | | `[]` | shape intentionally open in v1; concrete fault catalogue lands with the simulation engine (M4/M6) |
+| `overrides` | object | | `{}` | per-run config overrides |
+| `metadata` | object | | `{}` | |
+
+## Example
+
+See [`packages/aal-spec/fixtures/valid/ecommerce.json`](../../packages/aal-spec/fixtures/valid/ecommerce.json)
+for a complete, valid document (the e-commerce reference system).
+
+## Parsing contract
+
+`parseAalDocument(input: unknown)` returns a discriminated union:
+
+```ts
+| { ok: true;  document: AalDocument; warnings: ValidationIssue[] }
+| { ok: false; document: null;        errors: ValidationIssue[]; warnings: ValidationIssue[] }
+```
+
+Structural validation (Zod) runs first; if it passes, semantic validation runs.
+Any `error`-severity issue makes the result `ok: false`. Warnings never block.
+See [Validation rules](./VALIDATION_RULES.md) for every code.

@@ -1,0 +1,335 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://artimus.dev/schema/aal/v1.json",
+  "title": "Artimus Architecture Language (AAL) v1",
+  "type": "object",
+  "properties": {
+    "aalVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "system": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "components": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "position": {
+            "default": {
+              "x": 0,
+              "y": 0
+            },
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          },
+          "config": {
+            "default": {},
+            "type": "object",
+            "properties": {
+              "capacityRps": {
+                "type": "number",
+                "minimum": 0
+              },
+              "processingLatencyMs": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": {}
+          },
+          "metadata": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name",
+          "position",
+          "config",
+          "metadata"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "connections": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "to": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "default": "synchronous",
+            "type": "string",
+            "enum": [
+              "synchronous",
+              "asynchronous",
+              "replication"
+            ]
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "config": {
+            "default": {},
+            "type": "object",
+            "properties": {
+              "latencyMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "capacityRps": {
+                "type": "number",
+                "minimum": 0
+              },
+              "requestRatePerSec": {
+                "type": "number",
+                "minimum": 0
+              },
+              "payloadSizeBytes": {
+                "type": "number",
+                "minimum": 0
+              },
+              "timeoutMs": {
+                "type": "number",
+                "minimum": 0
+              },
+              "retries": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "additionalProperties": {}
+          },
+          "metadata": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to",
+          "type",
+          "config",
+          "metadata"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "groups": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "componentIds": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "metadata": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "componentIds",
+          "metadata"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "scenarios": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "workload": {
+            "type": "object",
+            "properties": {
+              "entryComponentId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "arrivalRatePerSec": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "entryComponentId",
+              "arrivalRatePerSec"
+            ],
+            "additionalProperties": false
+          },
+          "durationSeconds": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "faults": {
+            "default": [],
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "targetId": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "kind",
+                "targetId"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "overrides": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "metadata": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "faults",
+          "overrides",
+          "metadata"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "metadata": {
+      "default": {},
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    }
+  },
+  "required": [
+    "aalVersion",
+    "system",
+    "components",
+    "connections",
+    "groups",
+    "scenarios",
+    "metadata"
+  ],
+  "additionalProperties": false
+}
