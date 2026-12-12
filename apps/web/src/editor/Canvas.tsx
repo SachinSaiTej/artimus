@@ -1,8 +1,8 @@
 /**
- * The React Flow canvas. Kept deliberately thin: it renders the graph view and
- * translates a palette drop into a flow-space position, delegating the actual
- * model mutation to the parent (which owns the AAL document). Node creation,
- * connection, and deletion semantics are added in later M3 slices.
+ * The React Flow canvas. Renders the graph view and translates a palette drop
+ * into a flow-space position; the parent owns the AAL document and performs the
+ * model mutations. Node move/create/connect/delete are handled here as view
+ * events and reflected into the AAL doc by the parent's callbacks.
  */
 import { useCallback } from 'react'
 import {
@@ -10,9 +10,11 @@ import {
   Background,
   BackgroundVariant,
   Controls,
+  MarkerType,
   MiniMap,
   useReactFlow,
   type Edge,
+  type OnConnect,
   type OnNodesChange,
   type OnEdgesChange,
 } from '@xyflow/react'
@@ -23,17 +25,28 @@ import type { ComponentNode as ComponentNodeType } from './aal-mapping'
 
 const nodeTypes = { component: ComponentNode }
 
+const defaultEdgeOptions = {
+  markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
+  style: { stroke: 'var(--color-line-strong)', strokeWidth: 1.5 },
+}
+
 export function Canvas({
   nodes,
   edges,
   onNodesChange,
   onEdgesChange,
+  onConnect,
+  onNodesDelete,
+  onEdgesDelete,
   onAddComponent,
 }: {
   nodes: ComponentNodeType[]
   edges: Edge[]
   onNodesChange: OnNodesChange<ComponentNodeType>
   onEdgesChange: OnEdgesChange
+  onConnect: OnConnect
+  onNodesDelete: (deleted: ComponentNodeType[]) => void
+  onEdgesDelete: (deleted: Edge[]) => void
   onAddComponent: (type: string, position: { x: number; y: number }) => void
 }) {
   const { screenToFlowPosition } = useReactFlow()
@@ -70,9 +83,13 @@ export function Canvas({
         edges={edges}
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        onNodesDelete={onNodesDelete}
+        onEdgesDelete={onEdgesDelete}
         nodeTypes={nodeTypes}
+        defaultEdgeOptions={defaultEdgeOptions}
         colorMode="dark"
-        deleteKeyCode={null}
+        deleteKeyCode={['Backspace', 'Delete']}
         fitView
         fitViewOptions={{ padding: 0.3, maxZoom: 1 }}
         proOptions={{ hideAttribution: true }}
