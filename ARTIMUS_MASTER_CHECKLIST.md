@@ -25,7 +25,7 @@
 |---|---|---|---|
 | **M0** — Repository audit & decisions (§14) | ✅ Done | Audit, gap analysis, monorepo scaffold, git, editor-lib spike, decisions | `main` |
 | **M1** — AAL v1 & domain model (§15) | ✅ Done | `@artimus/aal-spec`: types, Zod schema, catalogue, validation, parser, docs, 14 tests | `main` |
-| **M2** — Backend & persistence (§16) | 🚧 In progress | Local-first (IndexedDB behind a repository seam): projects, architectures, save/reload, versions, import/export | `feat/m2-persistence` |
+| **M2** — Backend & persistence (§16) | ✅ Done (local-first) | IndexedDB behind `ArtimusRepository` seam: projects, architectures, save/reload, versions, import/export — owner-verified persisting. FastAPI+Postgres cloud slice deferred behind the same seam. | merged to `main` |
 | **M3** — Visual editor (§17) | ⬜ Not started | React Flow canvas, palette, create/edit/delete, connections, inspector, undo/redo, icons | — |
 | **M4** — Simulation engine (§18) | ⬜ Not started | Deterministic discrete-event sim: capacity, latency, queueing, metrics | — |
 | **M5** — Simulation dashboard (§19) | ⬜ Not started | Run controls, metrics tables, time-series charts, bottlenecks, compare | — |
@@ -878,19 +878,22 @@ without losing semantic information.
 
 ## 16. Milestone 2 --- Backend and persistence
 
--   [ ] Implement project lifecycle.
--   [ ] Implement architecture lifecycle.
--   [ ] Implement persistence.
--   [ ] Implement AAL validation endpoint.
--   [ ] Implement import.
--   [ ] Implement export.
--   [ ] Implement API error contracts.
--   [ ] Add database migrations.
--   [ ] Add API tests.
--   [ ] Document local setup and API contracts.
+-   [x] Implement project lifecycle. *(local-first: `ArtimusRepository` seam)*
+-   [x] Implement architecture lifecycle. *(create / save / reload / delete / rename / duplicate)*
+-   [x] Implement persistence. *(IndexedDB via `idb`, confirmed persisting across reloads)*
+-   [x] Implement AAL validation. *(integrated on save/import via `@artimus/aal-spec`; HTTP endpoint lands with FastAPI)*
+-   [x] Implement import. *(`parseAalText` → validated new architecture)*
+-   [x] Implement export. *(`exportArchitectureJson`, canonical pretty JSON)*
+-   [ ] Implement API error contracts. *(pending FastAPI slice)*
+-   [ ] Add database migrations. *(pending Postgres; IndexedDB uses versioned `upgrade`)*
+-   [ ] Add API tests. *(repository-contract + IO tests done; HTTP API tests pending)*
+-   [ ] Document local setup and API contracts. *(API contracts pending FastAPI)*
 
 **Exit criterion:** An architecture can be created, saved, retrieved,
-validated, exported, and imported.
+validated, exported, and imported. ✅ **Met (local-first)** — verified in the
+`/persistence.html` harness. The remaining unticked items are the deferred
+**FastAPI + Postgres** backend slice (cloud sync), to be built behind the same
+`ArtimusRepository` seam when needed.
 
 ## 17. Milestone 3 --- Visual editor
 
@@ -1361,6 +1364,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-06 | M0 Repository audit | Audited architecture-canvas; produced gap analysis + old-vs-new plan comparison; scaffolded `artimus/` monorepo (app → `apps/web`), git-initialized with snapshot; built React Flow vs tldraw editor spike at `/spike.html`. | `npm run verify:web` clean (boundaries + typecheck); `/` and `/spike.html` serve HTTP 200. | Product owner picks editor library → start M1 (AAL v1). |
 | 2026-12-06 | M1 AAL v1 (core) | Editor lib decided: **React Flow primary, tldraw parked** (drag fix landed). Built `@artimus/aal-spec`: v1 types + Zod schema, semantic component/connection catalogue (19 types, vendor-neutral), scenario model, structural+semantic validation (coded issues), parser/serializer, valid+invalid fixtures. npm workspaces activated. | `aal-spec` typecheck clean; **14/14 vitest pass**; `apps/web` still verifies clean post-hoist. | M1-docs. |
 | 2026-12-06 | M1 AAL v1 (docs) | Added `docs/aal/`: `AAL_SPECIFICATION.md`, `COMPONENT_CATALOGUE.md`, `VALIDATION_RULES.md`, and `AAL_JSON_SCHEMA.json` (generated from Zod via `npm run emit:schema`, draft 2020-12). Resumed in VS Code plugin; GitHub remote configured (not pushed). | Schema is valid JSON (7.8 KB) & regenerates from source; typecheck + 14/14 tests still pass. | **Awaiting owner confirm to tick M1 boxes**, then M2 (local-first persistence). |
+| 2026-12-12 | M2 Backend & persistence (local-first) | Built persistence core behind `ArtimusRepository` seam: `InMemoryRepository` + `IndexedDbRepository` (via `idb`), projects/architectures/versions lifecycle, `io.ts` import/export validated through `@artimus/aal-spec`. Minimal test UI at `/persistence.html`. FastAPI+Postgres cloud slice deferred behind the same seam. | **22/22 vitest pass** (shared repository-contract against both impls + IO); typecheck + boundary clean; owner-verified data persists across reloads in the browser. | Merge `feat/m2-persistence` → `main`, push; start **M3 (visual editor, React Flow)** incl. lucide component icons. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
