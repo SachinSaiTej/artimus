@@ -1,0 +1,86 @@
+/**
+ * The persistence seam. Everything above persistence talks to this interface,
+ * never to IndexedDB or (later) the HTTP API directly. Swapping the local-first
+ * IndexedDB implementation for a FastAPI-backed one at the backend milestone
+ * means writing one new class that implements `ArtimusRepository` — no caller
+ * changes. This is the same decoupling discipline as the canvas adapter.
+ */
+import type { AalDocument } from '@artimus/aal-spec'
+
+export interface Project {
+  id: string
+  name: string
+  archived: boolean
+  /** ISO-8601 timestamps. */
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Architecture {
+  id: string
+  projectId: string
+  name: string
+  /** The canonical AAL document — the source of truth for this architecture. */
+  aal: AalDocument
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ArchitectureVersion {
+  id: string
+  architectureId: string
+  label: string
+  /** Immutable snapshot of the AAL document at capture time. */
+  aal: AalDocument
+  createdAt: string
+}
+
+export interface CreateProjectInput {
+  name: string
+}
+
+export interface CreateArchitectureInput {
+  projectId: string
+  name: string
+  /** Optional initial document; when omitted a valid empty AAL document is created. */
+  aal?: AalDocument
+}
+
+export interface ListProjectsOptions {
+  includeArchived?: boolean
+}
+
+/** Thrown when an operation targets an entity that does not exist. */
+export class NotFoundError extends Error {
+  constructor(entity: string, id: string) {
+    super(`${entity} not found: ${id}`)
+    this.name = 'NotFoundError'
+  }
+}
+
+export interface ArtimusRepository {
+  // --- Projects ---
+  createProject(input: CreateProjectInput): Promise<Project>
+  getProject(id: string): Promise<Project | null>
+  listProjects(options?: ListProjectsOptions): Promise<Project[]>
+  renameProject(id: string, name: string): Promise<Project>
+  /** Deep-copies the project and its architectures (latest state) under new ids. */
+  duplicateProject(id: string): Promise<Project>
+  setProjectArchived(id: string, archived: boolean): Promise<Project>
+
+  // --- Architectures ---
+  createArchitecture(input: CreateArchitectureInput): Promise<Architecture>
+  getArchitecture(id: string): Promise<Architecture | null>
+  listArchitectures(projectId: string): Promise<Architecture[]>
+  /** Persists a new AAL document for the architecture and bumps `updatedAt`. */
+  saveArchitecture(id: string, aal: AalDocument): Promise<Architecture>
+  renameArchitecture(id: string, name: string): Promise<Architecture>
+  deleteArchitecture(id: string): Promise<void>
+
+  // --- Versions (named snapshots) ---
+  /** Captures the architecture's current AAL document as an immutable snapshot. */
+  createVersion(architectureId: string, label: string): Promise<ArchitectureVersion>
+  listVersions(architectureId: string): Promise<ArchitectureVersion[]>
+  /** Copies a snapshot back onto its architecture. The snapshot is left unchanged. */
+  restoreVersion(versionId: string): Promise<Architecture>
+}

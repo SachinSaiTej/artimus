@@ -1,0 +1,140 @@
+/**
+ * One behavioural contract, run against every ArtimusRepository implementation
+ * (in-memory + IndexedDB). If an implementation diverges, these fail — which is
+ * the point of the seam: callers can rely on identical semantics.
+ */
+import { describe, expect, it } from 'vitest'
+import { createEmptyAalDocument, type AalDocument } from '@artimus/aal-spec'
+import { NotFoundError, type ArtimusRepository } from '@/persistence'
+
+type Factory = () => ArtimusRepository | Promise<ArtimusRepository>
+
+function sampleAal(name: string, componentIds: string[] = ['svc']): AalDocument {
+  const doc = createEmptyAalDocument({ id: 'sys', name })
+  for (const id of componentIds) {
+    doc.components.push({
+      id,
+      type: 'service',
+      name: id,
+      position: { x: 0, y: 0 },
+      config: {},
+      metadata: {},
+    })
+  }
+  return doc
+}
+
+export function repositoryContract(label: string, makeRepo: Factory): void {
+  describe(label, () => {
+    it('creates and lists projects, hiding archived by default', async () => {
+      const repo = await makeRepo()
+      const alpha = await repo.createProject({ name: 'Alpha' })
+      await repo.createProject({ name: 'Beta' })
+
+      expect(await repo.listProjects()).toHaveLength(2)
+      await repo.setProjectArchived(alpha.id, true)
+      expect((await repo.listProjects()).map((p) => p.name)).toEqual(['Beta'])
+      expect(await repo.listProjects({ includeArchived: true })).toHaveLength(2)
+    })
+
+    it('renames a project', async () => {
+      const repo = await makeRepo()
+      const project = await repo.createProject({ name: 'Old' })
+      const renamed = await repo.renameProject(project.id, 'New')
+      expect(renamed.name).toBe('New')
+      expect((await repo.getProject(project.id))?.name).toBe('New')
+    })
+
+    it('creates an architecture with a valid empty AAL document by default', async () => {
+      const repo = await makeRepo()
+      const project = await repo.createProject({ name: 'P' })
+      const arch = await repo.createArchitecture({ projectId: project.id, name: 'A1' })
+      expect(arch.aal.aalVersion).toBe('1.0')
+      expect(arch.aal.system.name).toBe('A1')
+      expect(arch.aal.components).toEqual([])
+    })
+
+    it('saves and reopens an architecture without data loss', async () => {
+      const repo = await makeRepo()
+      const project = await repo.createProject({ name: 'P' })
+      const arch = await repo.createArchitecture({ projectId: project.id, name: 'A1' })
+      await repo.saveArchitecture(arch.id, sampleAal('A1', ['svc', 'db']))
+
+      const reopened = await repo.getArchitecture(arch.id)
+      expect(reopened?.aal.components.map((c) => c.id)).toEqual(['svc', 'db'])
+    })
+
+    it('does not leak internal state through returned references', async () => {
+      const repo = await makeRepo()
+      const project = await repo.createProject({ name: 'P' })
+      const arch = await repo.createArchitecture({ projectId: project.id, name: 'A1', aal: sampleAal('A1') })
+
+      const first = await repo.getArchitecture(arch.id)
+      first!.aal.components.push({
+        id: 'injected',
+        type: 'cache',
+        name: 'x',
+        position: { x: 0, y: 0 },
+        config: {},
+        metadata: {},
+      })
+
+      const second = await repo.getArchitecture(arch.id)
+      expect(second?.aal.components).toHaveLength(1)
+    })
+
+    it('snapshots and restores without mutating the snapshot', async () => {
+      const repo = await makeRepo()
+      const project = await repo.createProject({ name: 'P' })
+      const arch = await repo.createArchitecture({ projectId: project.id, name: 'A1', aal: sampleAal('A1') })
+
+      const version = await repo.createVersion(arch.id, 'v1')
+      await repo.saveArchitecture(arch.id, sampleAal('A1', ['svc', 'db']))
+      expect((await repo.getArchitecture(arch.id))?.aal.components).toHaveLength(2)
+
+      const restored = await repo.restoreVersion(version.id)
+      expect(restored.aal.components).toHaveLength(1)
+
+      // The snapshot itself is untouched by the restore.
+      const versions = await repo.listVersions(arch.id)
+      expect(versions).toHaveLength(1)
+      expect(versions[0]?.aal.components).toHaveLength(1)
+    })
+
+    it('deletes an architecture and its versions', async () => {
+      const repo = await makeRepo()
+      const project = await repo.createProject({ name: 'P' })
+      const arch = await repo.createArchitecture({ projectId: project.id, name: 'A1' })
+      await repo.createVersion(arch.id, 'v1')
+
+      await repo.deleteArchitecture(arch.id)
+      expect(await repo.getArchitecture(arch.id)).toBeNull()
+      expect(await repo.listVersions(arch.id)).toHaveLength(0)
+    })
+
+    it('duplicates a project with its architectures', async () => {
+      const repo = await makeRepo()
+      const project = await repo.createProject({ name: 'Source' })
+      await repo.createArchitecture({ projectId: project.id, name: 'A1', aal: sampleAal('A1') })
+      await repo.createArchitecture({ projectId: project.id, name: 'A2' })
+
+      const copy = await repo.duplicateProject(project.id)
+      expect(copy.name).toBe('Source (copy)')
+      expect(copy.id).not.toBe(project.id)
+
+      const copied = await repo.listArchitectures(copy.id)
+      expect(copied.map((a) => a.name).sort()).toEqual(['A1', 'A2'])
+      // Copied architectures have fresh ids.
+      const originalIds = (await repo.listArchitectures(project.id)).map((a) => a.id)
+      expect(copied.every((a) => !originalIds.includes(a.id))).toBe(true)
+    })
+
+    it('returns null for a missing architecture and throws for missing writes', async () => {
+      const repo = await makeRepo()
+      expect(await repo.getArchitecture('nope')).toBeNull()
+      await expect(repo.saveArchitecture('nope', sampleAal('x'))).rejects.toBeInstanceOf(NotFoundError)
+      await expect(repo.renameProject('nope', 'x')).rejects.toBeInstanceOf(NotFoundError)
+      await expect(repo.restoreVersion('nope')).rejects.toBeInstanceOf(NotFoundError)
+    })
+  })
+}
