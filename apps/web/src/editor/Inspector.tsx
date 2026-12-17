@@ -1,0 +1,455 @@
+/**
+ * Right-rail properties inspector + live validation. Reads the selected AAL
+ * entity and edits it through callbacks that mutate the canonical document in the
+ * parent. Validation issues are computed by the parent (via @artimus/aal-spec)
+ * and surfaced here; clicking an issue focuses the offending entity.
+ */
+import {
+  getComponentTypeDef,
+  CONNECTION_TYPES,
+  type AalComponent,
+  type AalConnection,
+  type ConnectionType,
+  type ValidationIssue,
+} from '@artimus/aal-spec'
+import { AlertTriangle, CircleAlert, CheckCircle2 } from 'lucide-react'
+import { CATEGORY_PRESENTATION, getPresentation } from './presentation'
+
+export type ComponentPatch = { name?: string; config?: Record<string, number | undefined> }
+export type ConnectionPatch = {
+  type?: ConnectionType
+  protocol?: string | undefined
+  config?: Record<string, number | undefined>
+}
+
+export type InspectorSelection =
+  | { kind: 'component'; component: AalComponent }
+  | { kind: 'connection'; connection: AalConnection }
+  | null
+
+export function Inspector({
+  selection,
+  summary,
+  issues,
+  componentName,
+  onComponentChange,
+  onConnectionChange,
+  onFocusEntity,
+}: {
+  selection: InspectorSelection
+  summary: { systemName: string; componentCount: number; connectionCount: number }
+  issues: ValidationIssue[]
+  componentName: (id: string) => string
+  onComponentChange: (id: string, patch: ComponentPatch) => void
+  onConnectionChange: (id: string, patch: ConnectionPatch) => void
+  onFocusEntity: (id: string) => void
+}) {
+  return (
+    <aside
+      style={{
+        width: 288,
+        flexShrink: 0,
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        borderLeft: '1px solid var(--color-line)',
+        background: 'var(--color-background)',
+        fontFamily: 'var(--font-sans)',
+      }}
+    >
+      <div style={{ flex: 1, overflowY: 'auto', padding: 14 }}>
+        {selection === null && <SummaryView summary={summary} />}
+        {selection?.kind === 'component' && (
+          <ComponentForm component={selection.component} onChange={onComponentChange} />
+        )}
+        {selection?.kind === 'connection' && (
+          <ConnectionForm
+            connection={selection.connection}
+            componentName={componentName}
+            onChange={onConnectionChange}
+          />
+        )}
+      </div>
+      <IssuesPanel issues={issues} onFocusEntity={onFocusEntity} />
+    </aside>
+  )
+}
+
+/* --------------------------------- Views ----------------------------------- */
+
+function SummaryView({
+  summary,
+}: {
+  summary: { systemName: string; componentCount: number; connectionCount: number }
+}) {
+  return (
+    <div>
+      <SectionLabel>System</SectionLabel>
+      <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 12 }}>{summary.systemName}</div>
+      <Row label="Components" value={String(summary.componentCount)} />
+      <Row label="Connections" value={String(summary.connectionCount)} />
+      <p style={{ marginTop: 16, fontSize: 12, color: 'var(--color-subtle)', lineHeight: 1.5 }}>
+        Select a component or connection to edit its properties. Drag between node
+        handles to connect; press Delete to remove.
+      </p>
+    </div>
+  )
+}
+
+function ComponentForm({
+  component,
+  onChange,
+}: {
+  component: AalComponent
+  onChange: (id: string, patch: ComponentPatch) => void
+}) {
+  const def = getComponentTypeDef(component.type)
+  const { icon: Icon, accent } = getPresentation(component.type, def?.category)
+  const category = def?.category
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}>
+        <span
+          style={{
+            display: 'grid',
+            placeItems: 'center',
+            width: 30,
+            height: 30,
+            borderRadius: 7,
+            background: `color-mix(in srgb, ${accent} 16%, transparent)`,
+            color: accent,
+          }}
+        >
+          <Icon size={17} />
+        </span>
+        <div>
+          <SectionLabel>Component</SectionLabel>
+          <div style={{ fontSize: 12.5, color: 'var(--color-muted)' }}>
+            {def?.label ?? component.type}
+            {category && ` · ${CATEGORY_PRESENTATION[category].label}`}
+          </div>
+        </div>
+      </div>
+
+      <TextField
+        label="Name"
+        value={component.name}
+        onCommit={(v) => onChange(component.id, { name: v || component.name })}
+      />
+      <NumberField
+        label="Capacity (req/s)"
+        value={component.config.capacityRps}
+        onCommit={(v) => onChange(component.id, { config: { capacityRps: v } })}
+      />
+      <NumberField
+        label="Processing latency (ms)"
+        value={component.config.processingLatencyMs}
+        onCommit={(v) => onChange(component.id, { config: { processingLatencyMs: v } })}
+      />
+      <Row label="Type id" value={component.type} mono />
+      <Row label="ID" value={component.id} mono />
+    </div>
+  )
+}
+
+function ConnectionForm({
+  connection,
+  componentName,
+  onChange,
+}: {
+  connection: AalConnection
+  componentName: (id: string) => string
+  onChange: (id: string, patch: ConnectionPatch) => void
+}) {
+  return (
+    <div>
+      <SectionLabel>Connection</SectionLabel>
+      <div style={{ fontSize: 13, margin: '4px 0 14px', color: 'var(--color-muted)' }}>
+        {componentName(connection.from)} → {componentName(connection.to)}
+      </div>
+
+      <SelectField
+        label="Type"
+        value={connection.type}
+        options={CONNECTION_TYPES}
+        onChange={(v) => onChange(connection.id, { type: v as ConnectionType })}
+      />
+      <TextField
+        label="Protocol"
+        value={connection.protocol ?? ''}
+        placeholder="HTTP, gRPC, SQL, queue…"
+        onCommit={(v) => onChange(connection.id, { protocol: v || undefined })}
+      />
+      <NumberField
+        label="Latency (ms)"
+        value={connection.config.latencyMs}
+        onCommit={(v) => onChange(connection.id, { config: { latencyMs: v } })}
+      />
+      <NumberField
+        label="Timeout (ms)"
+        value={connection.config.timeoutMs}
+        onCommit={(v) => onChange(connection.id, { config: { timeoutMs: v } })}
+      />
+      <NumberField
+        label="Retries"
+        value={connection.config.retries}
+        onCommit={(v) => onChange(connection.id, { config: { retries: v } })}
+      />
+    </div>
+  )
+}
+
+/* ------------------------------- Validation -------------------------------- */
+
+function IssuesPanel({
+  issues,
+  onFocusEntity,
+}: {
+  issues: ValidationIssue[]
+  onFocusEntity: (id: string) => void
+}) {
+  const errors = issues.filter((i) => i.severity === 'error')
+  const warnings = issues.filter((i) => i.severity === 'warning')
+  return (
+    <div style={{ borderTop: '1px solid var(--color-line)', maxHeight: '42%', overflowY: 'auto' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '10px 14px',
+          fontSize: 11,
+          textTransform: 'uppercase',
+          letterSpacing: 0.6,
+          color: 'var(--color-subtle)',
+          position: 'sticky',
+          top: 0,
+          background: 'var(--color-background)',
+        }}
+      >
+        Validation
+        <span style={{ color: '#f87171' }}>{errors.length} err</span>
+        <span style={{ color: '#fbbf24' }}>{warnings.length} warn</span>
+      </div>
+
+      {issues.length === 0 ? (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '4px 14px 14px',
+            fontSize: 12.5,
+            color: '#34d399',
+          }}
+        >
+          <CheckCircle2 size={15} /> No issues — valid architecture.
+        </div>
+      ) : (
+        <div style={{ padding: '0 8px 10px' }}>
+          {issues.map((issue, idx) => {
+            const isError = issue.severity === 'error'
+            return (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => issue.entityIds[0] && onFocusEntity(issue.entityIds[0])}
+                title={issue.entityIds.length ? 'Focus affected entity' : undefined}
+                style={{
+                  display: 'flex',
+                  gap: 8,
+                  width: '100%',
+                  textAlign: 'left',
+                  padding: '7px 8px',
+                  borderRadius: 7,
+                  border: '1px solid transparent',
+                  background: 'transparent',
+                  color: 'var(--color-foreground)',
+                  cursor: issue.entityIds.length ? 'pointer' : 'default',
+                  fontSize: 12,
+                }}
+              >
+                {isError ? (
+                  <CircleAlert size={14} color="#f87171" style={{ flexShrink: 0, marginTop: 1 }} />
+                ) : (
+                  <AlertTriangle size={14} color="#fbbf24" style={{ flexShrink: 0, marginTop: 1 }} />
+                )}
+                <span style={{ lineHeight: 1.4 }}>
+                  {issue.message}
+                  <span
+                    style={{
+                      display: 'block',
+                      fontSize: 10,
+                      color: 'var(--color-subtle)',
+                      fontFamily: 'var(--font-mono)',
+                    }}
+                  >
+                    {issue.code}
+                  </span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* --------------------------------- Fields ---------------------------------- */
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      style={{
+        fontSize: 11,
+        textTransform: 'uppercase',
+        letterSpacing: 0.6,
+        color: 'var(--color-subtle)',
+      }}
+    >
+      {children}
+    </div>
+  )
+}
+
+function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        gap: 10,
+        padding: '6px 0',
+        fontSize: 12.5,
+        borderBottom: '1px solid var(--color-line)',
+      }}
+    >
+      <span style={{ color: 'var(--color-muted)' }}>{label}</span>
+      <span
+        style={{
+          color: 'var(--color-foreground)',
+          fontFamily: mono ? 'var(--font-mono)' : undefined,
+          fontSize: mono ? 11 : 12.5,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          maxWidth: 160,
+        }}
+      >
+        {value}
+      </span>
+    </div>
+  )
+}
+
+function TextField({
+  label,
+  value,
+  placeholder,
+  onCommit,
+}: {
+  label: string
+  value: string
+  placeholder?: string
+  onCommit: (value: string) => void
+}) {
+  return (
+    <label style={fieldStyle}>
+      <span style={fieldLabelStyle}>{label}</span>
+      <input
+        defaultValue={value}
+        key={value}
+        placeholder={placeholder}
+        onBlur={(e) => onCommit(e.target.value.trim())}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+        }}
+        style={inputStyle}
+      />
+    </label>
+  )
+}
+
+function NumberField({
+  label,
+  value,
+  onCommit,
+}: {
+  label: string
+  value: number | undefined
+  onCommit: (value: number | undefined) => void
+}) {
+  return (
+    <label style={fieldStyle}>
+      <span style={fieldLabelStyle}>{label}</span>
+      <input
+        type="number"
+        min={0}
+        defaultValue={value ?? ''}
+        key={value ?? ''}
+        placeholder="—"
+        onBlur={(e) => {
+          const raw = e.target.value.trim()
+          if (raw === '') return onCommit(undefined)
+          const n = Number(raw)
+          onCommit(Number.isFinite(n) && n >= 0 ? n : undefined)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+        }}
+        style={inputStyle}
+      />
+    </label>
+  )
+}
+
+function SelectField({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: readonly string[]
+  onChange: (value: string) => void
+}) {
+  return (
+    <label style={fieldStyle}>
+      <span style={fieldLabelStyle}>{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)} style={inputStyle}>
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+const fieldStyle: React.CSSProperties = {
+  display: 'block',
+  marginBottom: 11,
+}
+
+const fieldLabelStyle: React.CSSProperties = {
+  display: 'block',
+  fontSize: 11.5,
+  color: 'var(--color-muted)',
+  marginBottom: 4,
+}
+
+const inputStyle: React.CSSProperties = {
+  width: '100%',
+  padding: '7px 9px',
+  borderRadius: 7,
+  border: '1px solid var(--color-line)',
+  background: 'var(--color-surface)',
+  color: 'var(--color-foreground)',
+  fontSize: 12.5,
+  fontFamily: 'var(--font-sans)',
+  outline: 'none',
+  boxSizing: 'border-box',
+}
