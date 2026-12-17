@@ -4,7 +4,7 @@
  * model mutations. Node move/create/connect/delete are handled here as view
  * events and reflected into the AAL doc by the parent's callbacks.
  */
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import {
   ReactFlow,
   Background,
@@ -17,8 +17,10 @@ import {
   type OnConnect,
   type OnNodesChange,
   type OnEdgesChange,
+  type OnSelectionChangeParams,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
+import { Trash2 } from 'lucide-react'
 import { ComponentNode } from './ComponentNode'
 import { EDITOR_DND_MIME } from './presentation'
 import type { ComponentNode as ComponentNodeType } from './aal-mapping'
@@ -49,7 +51,26 @@ export function Canvas({
   onEdgesDelete: (deleted: Edge[]) => void
   onAddComponent: (type: string, position: { x: number; y: number }) => void
 }) {
-  const { screenToFlowPosition } = useReactFlow()
+  const { screenToFlowPosition, deleteElements } = useReactFlow()
+  const [selection, setSelection] = useState<{ nodes: string[]; edges: string[] }>({
+    nodes: [],
+    edges: [],
+  })
+  const selectedCount = selection.nodes.length + selection.edges.length
+
+  const onSelectionChange = useCallback((params: OnSelectionChangeParams) => {
+    setSelection({
+      nodes: params.nodes.map((n) => n.id),
+      edges: params.edges.map((e) => e.id),
+    })
+  }, [])
+
+  const deleteSelected = useCallback(() => {
+    void deleteElements({
+      nodes: selection.nodes.map((id) => ({ id })),
+      edges: selection.edges.map((id) => ({ id })),
+    })
+  }, [deleteElements, selection])
 
   const onDrop = useCallback(
     (event: React.DragEvent) => {
@@ -86,6 +107,7 @@ export function Canvas({
         onConnect={onConnect}
         onNodesDelete={onNodesDelete}
         onEdgesDelete={onEdgesDelete}
+        onSelectionChange={onSelectionChange}
         nodeTypes={nodeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
         colorMode="dark"
@@ -98,6 +120,37 @@ export function Canvas({
         <Controls showInteractive={false} />
         <MiniMap pannable zoomable style={{ background: 'var(--color-surface)' }} />
       </ReactFlow>
+
+      {selectedCount > 0 && (
+        <button
+          type="button"
+          onClick={deleteSelected}
+          title="Delete selection (or press Delete)"
+          style={{
+            position: 'absolute',
+            top: 14,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 7,
+            padding: '8px 14px',
+            borderRadius: 9,
+            border: '1px solid var(--color-line)',
+            background: 'var(--color-surface)',
+            color: '#f87171',
+            fontSize: 12.5,
+            fontWeight: 600,
+            fontFamily: 'var(--font-sans)',
+            boxShadow: '0 6px 18px rgba(0,0,0,.45)',
+            cursor: 'pointer',
+            zIndex: 5,
+          }}
+        >
+          <Trash2 size={15} />
+          Delete {selectedCount} selected
+        </button>
+      )}
     </div>
   )
 }
