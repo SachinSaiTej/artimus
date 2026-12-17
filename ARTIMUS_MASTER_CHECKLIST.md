@@ -26,7 +26,7 @@
 | **M0** — Repository audit & decisions (§14) | ✅ Done | Audit, gap analysis, monorepo scaffold, git, editor-lib spike, decisions | `main` |
 | **M1** — AAL v1 & domain model (§15) | ✅ Done | `@artimus/aal-spec`: types, Zod schema, catalogue, validation, parser, docs, 14 tests | `main` |
 | **M2** — Backend & persistence (§16) | ✅ Done (local-first) | IndexedDB behind `ArtimusRepository` seam: projects, architectures, save/reload, versions, import/export — owner-verified persisting. FastAPI+Postgres cloud slice deferred behind the same seam. | merged to `main` |
-| **M3** — Visual editor (§17) | ⬜ Not started | React Flow canvas, palette, create/edit/delete, connections, inspector, undo/redo, icons | — |
+| **M3** — Visual editor (§17) | ✅ Done | React Flow editor + dashboard shell: iconed palette, drag-to-add, move, connect, delete, properties inspector, live validation, undo/redo. 44 editor tests. | merged to `main` |
 | **M4** — Simulation engine (§18) | ⬜ Not started | Deterministic discrete-event sim: capacity, latency, queueing, metrics | — |
 | **M5** — Simulation dashboard (§19) | ⬜ Not started | Run controls, metrics tables, time-series charts, bottlenecks, compare | — |
 | **M6** — Failure & recovery (§20) | ⬜ Not started | Fault injection (outage/degrade/latency), recovery, baseline-vs-fault | — |
@@ -897,21 +897,21 @@ validated, exported, and imported. ✅ **Met (local-first)** — verified in the
 
 ## 17. Milestone 3 --- Visual editor
 
--   [ ] Build workspace shell.
--   [ ] Build component palette.
--   [ ] Build canvas.
--   [ ] Add components.
--   [ ] Move components.
--   [ ] Configure components.
--   [ ] Delete components.
--   [ ] Create connections.
--   [ ] Edit connections.
--   [ ] Delete connections.
--   [ ] Build properties inspector.
--   [ ] Implement undo/redo.
--   [ ] Integrate validation feedback.
--   [ ] Integrate save/reload.
--   [ ] Add editor tests.
+-   [x] Build workspace shell. *(dashboard + editor, hash router at site root)*
+-   [x] Build component palette. *(catalogue grouped by category, lucide icons)*
+-   [x] Build canvas. *(React Flow, custom AAL node)*
+-   [x] Add components. *(drag-to-add from palette)*
+-   [x] Move components. *(drag; positions folded into AAL on save)*
+-   [x] Configure components. *(inspector: name, capacity, latency)*
+-   [x] Delete components. *(Delete key + visible toolbar button)*
+-   [x] Create connections. *(drag handle→handle → AAL connection)*
+-   [x] Edit connections. *(inspector: type, protocol, latency/timeout/retries)*
+-   [x] Delete connections.
+-   [x] Build properties inspector.
+-   [x] Implement undo/redo. *(snapshot history, keyboard + buttons)*
+-   [x] Integrate validation feedback. *(live `@artimus/aal-spec`: issues panel, red ring, top-bar badge)*
+-   [x] Integrate save/reload. *(explicit Save → IndexedDB; reopen restores)*
+-   [x] Add editor tests. *(history, mapping, router, presentation — 44 tests)*
 
 **Exit criterion:** A user can visually create and persist a valid
 architecture.
@@ -1365,6 +1365,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-06 | M1 AAL v1 (core) | Editor lib decided: **React Flow primary, tldraw parked** (drag fix landed). Built `@artimus/aal-spec`: v1 types + Zod schema, semantic component/connection catalogue (19 types, vendor-neutral), scenario model, structural+semantic validation (coded issues), parser/serializer, valid+invalid fixtures. npm workspaces activated. | `aal-spec` typecheck clean; **14/14 vitest pass**; `apps/web` still verifies clean post-hoist. | M1-docs. |
 | 2026-12-06 | M1 AAL v1 (docs) | Added `docs/aal/`: `AAL_SPECIFICATION.md`, `COMPONENT_CATALOGUE.md`, `VALIDATION_RULES.md`, and `AAL_JSON_SCHEMA.json` (generated from Zod via `npm run emit:schema`, draft 2020-12). Resumed in VS Code plugin; GitHub remote configured (not pushed). | Schema is valid JSON (7.8 KB) & regenerates from source; typecheck + 14/14 tests still pass. | **Awaiting owner confirm to tick M1 boxes**, then M2 (local-first persistence). |
 | 2026-12-12 | M2 Backend & persistence (local-first) | Built persistence core behind `ArtimusRepository` seam: `InMemoryRepository` + `IndexedDbRepository` (via `idb`), projects/architectures/versions lifecycle, `io.ts` import/export validated through `@artimus/aal-spec`. Minimal test UI at `/persistence.html`. FastAPI+Postgres cloud slice deferred behind the same seam. | **22/22 vitest pass** (shared repository-contract against both impls + IO); typecheck + boundary clean; owner-verified data persists across reloads in the browser. | Merge `feat/m2-persistence` → `main`, push; start **M3 (visual editor, React Flow)** incl. lucide component icons. |
+| 2026-12-18 | M3 Visual editor (React Flow) | Built in 4 owner-confirmed slices on branches merged to `main`: (1) shell + iconed palette + canvas + drag-to-add; (2) dashboard (projects/architectures lifecycle) + hash router at site root + connections + delete (old tldraw app retired); (3) properties inspector + live validation (issues panel, red-ring, top-bar badge) + semantic edge styling; (4) undo/redo (snapshot history, keyboard + buttons) + editor tests. Added `LEARNME.md` + `examples/ecommerce-checkout.aal.json`. | **44/44 vitest pass** (repository/IO + history/mapping/router/presentation); typecheck + boundary clean; owner-verified create→connect→edit→validate→save→reopen + undo/redo. | **M4 — Simulation engine** in `packages/simulation-engine`: deterministic fixed-seed event loop, capacity/latency/queueing, metrics. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
