@@ -1,5 +1,5 @@
 /** Editor top bar: breadcrumb back to dashboard + architecture identity + save state. */
-import { Save, ChevronLeft, Boxes } from 'lucide-react'
+import { Save, ChevronLeft, Boxes, CircleAlert, AlertTriangle, CheckCircle2 } from 'lucide-react'
 
 export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
 
@@ -23,12 +23,16 @@ export function EditorTopBar({
   archName,
   systemName,
   saveState,
+  errorCount,
+  warningCount,
   onSave,
   onBack,
 }: {
   archName: string
   systemName: string
   saveState: SaveState
+  errorCount: number
+  warningCount: number
   onSave: () => void
   onBack: () => void
 }) {
@@ -77,6 +81,8 @@ export function EditorTopBar({
 
       <div style={{ flex: 1 }} />
 
+      <ValidationBadge errorCount={errorCount} warningCount={warningCount} />
+
       <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12 }}>
         <span
           style={{ width: 7, height: 7, borderRadius: '50%', background: STATUS_COLOR[saveState] }}
@@ -106,5 +112,46 @@ export function EditorTopBar({
         Save
       </button>
     </header>
+  )
+}
+
+function ValidationBadge({
+  errorCount,
+  warningCount,
+}: {
+  errorCount: number
+  warningCount: number
+}) {
+  const style: React.CSSProperties = {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 5,
+    padding: '5px 9px',
+    borderRadius: 7,
+    border: '1px solid var(--color-line)',
+    background: 'var(--color-surface)',
+    fontSize: 12,
+  }
+  if (errorCount > 0) {
+    return (
+      <span style={{ ...style, color: '#f87171' }}>
+        <CircleAlert size={14} /> {errorCount} {errorCount === 1 ? 'error' : 'errors'}
+        {warningCount > 0 && (
+          <span style={{ color: '#fbbf24', marginLeft: 4 }}>· {warningCount}⚠</span>
+        )}
+      </span>
+    )
+  }
+  if (warningCount > 0) {
+    return (
+      <span style={{ ...style, color: '#fbbf24' }}>
+        <AlertTriangle size={14} /> {warningCount} {warningCount === 1 ? 'warning' : 'warnings'}
+      </span>
+    )
+  }
+  return (
+    <span style={{ ...style, color: '#34d399' }}>
+      <CheckCircle2 size={14} /> Valid
+    </span>
   )
 }
