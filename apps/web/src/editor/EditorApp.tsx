@@ -39,6 +39,15 @@ import {
   makeComponent,
   type ComponentNode,
 } from './aal-mapping'
+import {
+  canRedo as histCanRedo,
+  canUndo as histCanUndo,
+  emptyHistory,
+  record as histRecord,
+  redo as histRedo,
+  undo as histUndo,
+  type History,
+} from './history'
 
 type SelIds = { nodes: string[]; edges: string[] }
 
@@ -67,6 +76,16 @@ export function EditorApp({
 
   const [nodes, setNodes, onNodesChange] = useNodesState<ComponentNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
+  // Live mirror of nodes so synchronous callbacks can read current positions.
+  const nodesRef = useRef<ComponentNode[]>([])
+  useEffect(() => {
+    nodesRef.current = nodes
+  }, [nodes])
+
+  // Undo/redo over position-folded document snapshots.
+  const historyRef = useRef<History<AalDocument>>(emptyHistory())
+  const recordedTickRef = useRef(false)
+  const [historyVersion, setHistoryVersion] = useState(0)
   const [archName, setArchName] = useState('Loading…')
   const [systemName, setSystemName] = useState('')
   const [saveState, setSaveState] = useState<SaveState>('idle')
@@ -97,6 +116,8 @@ export function EditorApp({
         setSelIds({ nodes: [], edges: [] })
         setSaveState('idle')
         setStatus('ready')
+        historyRef.current = emptyHistory()
+        setHistoryVersion((v) => v + 1)
         bumpDoc()
       })
       .catch((error: unknown) => {
@@ -112,6 +133,78 @@ export function EditorApp({
   const markDirty = useCallback(() => {
     setSaveState((s) => (s === 'saving' ? s : 'dirty'))
   }, [])
+
+  /** Push the current (position-folded) document as the pre-edit snapshot. Coalesced
+   * per synchronous event batch so one user action is one undo step. */
+  const recordBefore = useCallback(() => {
+    const doc = docRef.current
+    if (!doc || recordedTickRef.current) return
+    recordedTickRef.current = true
+    queueMicrotask(() => {
+      recordedTickRef.current = false
+    })
+    historyRef.current = histRecord(historyRef.current, applyNodePositions(doc, nodesRef.current))
+    setHistoryVersion((v) => v + 1)
+  }, [])
+
+  /** Replace the whole live state with a document (used by undo/redo + load). */
+  const applyDocument = useCallback(
+    (doc: AalDocument) => {
+      docRef.current = doc
+      const graph = documentToGraph(doc)
+      setNodes(graph.nodes)
+      setEdges(graph.edges)
+      bumpDoc()
+      markDirty()
+    },
+    [setNodes, setEdges, bumpDoc, markDirty],
+  )
+
+  const doUndo = useCallback(() => {
+    const doc = docRef.current
+    if (!doc) return
+    const current = applyNodePositions(doc, nodesRef.current)
+    const result = histUndo(historyRef.current, current)
+    if (!result) return
+    historyRef.current = result.history
+    setHistoryVersion((v) => v + 1)
+    applyDocument(result.restored)
+  }, [applyDocument])
+
+  const doRedo = useCallback(() => {
+    const doc = docRef.current
+    if (!doc) return
+    const current = applyNodePositions(doc, nodesRef.current)
+    const result = histRedo(historyRef.current, current)
+    if (!result) return
+    historyRef.current = result.history
+    setHistoryVersion((v) => v + 1)
+    applyDocument(result.restored)
+  }, [applyDocument])
+
+  // Keyboard: Cmd/Ctrl+Z undo, Shift+Cmd/Ctrl+Z (or Ctrl+Y) redo — but not while
+  // typing in an input, where the browser's own text undo should win.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const tag = target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return
+      }
+      const mod = e.metaKey || e.ctrlKey
+      if (!mod) return
+      const key = e.key.toLowerCase()
+      if (key === 'z' && !e.shiftKey) {
+        e.preventDefault()
+        doUndo()
+      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+        e.preventDefault()
+        doRedo()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [doUndo, doRedo])
 
   // --- Live validation ---
   const issues = useMemo<ValidationIssue[]>(() => {
@@ -155,6 +248,7 @@ export function EditorApp({
     (type: string, position: { x: number; y: number }) => {
       const doc = docRef.current
       if (!doc) return
+      recordBefore()
       const component = makeComponent(type, position, newId('comp'), doc.components.map((c) => c.name))
       docRef.current = { ...doc, components: [...doc.components, component] }
       setNodes((ns: ComponentNode[]) =>
@@ -163,13 +257,14 @@ export function EditorApp({
       bumpDoc()
       markDirty()
     },
-    [setNodes, bumpDoc, markDirty],
+    [recordBefore, setNodes, bumpDoc, markDirty],
   )
 
   const handleConnect = useCallback(
     (connection: Connection) => {
       const doc = docRef.current
       if (!doc || !connection.source || !connection.target) return
+      recordBefore()
       const edgeId = newId('conn')
       const aalConnection: AalConnection = {
         id: edgeId,
@@ -186,13 +281,14 @@ export function EditorApp({
       bumpDoc()
       markDirty()
     },
-    [setEdges, bumpDoc, markDirty],
+    [recordBefore, setEdges, bumpDoc, markDirty],
   )
 
   const handleNodesDelete = useCallback(
     (deleted: ComponentNode[]) => {
       const doc = docRef.current
       if (!doc) return
+      recordBefore()
       const removed = new Set(deleted.map((n) => n.id))
       docRef.current = {
         ...doc,
@@ -202,19 +298,20 @@ export function EditorApp({
       bumpDoc()
       markDirty()
     },
-    [bumpDoc, markDirty],
+    [recordBefore, bumpDoc, markDirty],
   )
 
   const handleEdgesDelete = useCallback(
     (deleted: Edge[]) => {
       const doc = docRef.current
       if (!doc) return
+      recordBefore()
       const removed = new Set(deleted.map((e) => e.id))
       docRef.current = { ...doc, connections: doc.connections.filter((c) => !removed.has(c.id)) }
       bumpDoc()
       markDirty()
     },
-    [bumpDoc, markDirty],
+    [recordBefore, bumpDoc, markDirty],
   )
 
   // --- Inspector edits ---
@@ -222,6 +319,7 @@ export function EditorApp({
     (id: string, patch: ComponentPatch) => {
       const doc = docRef.current
       if (!doc) return
+      recordBefore()
       docRef.current = {
         ...doc,
         components: doc.components.map((c) => {
@@ -240,13 +338,14 @@ export function EditorApp({
       bumpDoc()
       markDirty()
     },
-    [setNodes, bumpDoc, markDirty],
+    [recordBefore, setNodes, bumpDoc, markDirty],
   )
 
   const handleConnectionChange = useCallback(
     (id: string, patch: ConnectionPatch) => {
       const doc = docRef.current
       if (!doc) return
+      recordBefore()
       let newType: ConnectionType | undefined
       docRef.current = {
         ...doc,
@@ -273,7 +372,7 @@ export function EditorApp({
       bumpDoc()
       markDirty()
     },
-    [setEdges, bumpDoc, markDirty],
+    [recordBefore, setEdges, bumpDoc, markDirty],
   )
 
   const focusEntity = useCallback(
@@ -339,6 +438,9 @@ export function EditorApp({
   const errorCount = issues.filter((i) => i.severity === 'error').length
   const warningCount = issues.length - errorCount
 
+  const canUndo = useMemo(() => histCanUndo(historyRef.current), [historyVersion])
+  const canRedo = useMemo(() => histCanRedo(historyRef.current), [historyVersion])
+
   if (status !== 'ready') {
     return (
       <Frame
@@ -347,6 +449,10 @@ export function EditorApp({
         saveState={saveState}
         errorCount={0}
         warningCount={0}
+        canUndo={false}
+        canRedo={false}
+        onUndo={doUndo}
+        onRedo={doRedo}
         onSave={handleSave}
         onBack={onBack}
       >
@@ -366,6 +472,10 @@ export function EditorApp({
       saveState={saveState}
       errorCount={errorCount}
       warningCount={warningCount}
+      canUndo={canUndo}
+      canRedo={canRedo}
+      onUndo={doUndo}
+      onRedo={doRedo}
       onSave={handleSave}
       onBack={onBack}
     >
@@ -381,6 +491,7 @@ export function EditorApp({
             onNodesDelete={handleNodesDelete}
             onEdgesDelete={handleEdgesDelete}
             onSelectionChange={setSelIds}
+            onNodeDragStart={recordBefore}
             onAddComponent={handleAddComponent}
           />
         </ReactFlowProvider>
@@ -404,6 +515,10 @@ function Frame({
   saveState,
   errorCount,
   warningCount,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
   onSave,
   onBack,
   children,
@@ -413,6 +528,10 @@ function Frame({
   saveState: SaveState
   errorCount: number
   warningCount: number
+  canUndo: boolean
+  canRedo: boolean
+  onUndo: () => void
+  onRedo: () => void
   onSave: () => void
   onBack: () => void
   children: React.ReactNode
@@ -433,6 +552,10 @@ function Frame({
         saveState={saveState}
         errorCount={errorCount}
         warningCount={warningCount}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={onUndo}
+        onRedo={onRedo}
         onSave={onSave}
         onBack={onBack}
       />

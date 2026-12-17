@@ -41,6 +41,7 @@ export function Canvas({
   onNodesDelete,
   onEdgesDelete,
   onSelectionChange: onSelectionChangeProp,
+  onNodeDragStart,
   onAddComponent,
 }: {
   nodes: ComponentNodeType[]
@@ -51,6 +52,7 @@ export function Canvas({
   onNodesDelete: (deleted: ComponentNodeType[]) => void
   onEdgesDelete: (deleted: Edge[]) => void
   onSelectionChange: (selection: { nodes: string[]; edges: string[] }) => void
+  onNodeDragStart: () => void
   onAddComponent: (type: string, position: { x: number; y: number }) => void
 }) {
   const { screenToFlowPosition, deleteElements } = useReactFlow()
@@ -115,6 +117,7 @@ export function Canvas({
         onNodesDelete={onNodesDelete}
         onEdgesDelete={onEdgesDelete}
         onSelectionChange={onSelectionChange}
+        onNodeDragStart={onNodeDragStart}
         nodeTypes={nodeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
         colorMode="dark"
