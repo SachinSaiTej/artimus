@@ -14,6 +14,7 @@ const handleStyle: React.CSSProperties = {
 export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) {
   const def = getComponentTypeDef(data.type)
   const { icon: Icon, accent, categoryLabel } = getPresentation(data.type, def?.category)
+  const ring = data.invalid ? '#f87171' : accent
 
   return (
     <div
@@ -24,14 +25,16 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
         minWidth: 168,
         padding: '10px 14px',
         borderRadius: 10,
-        border: '1px solid var(--color-line)',
+        border: `1px solid ${data.invalid ? '#f87171' : 'var(--color-line)'}`,
         borderLeft: `3px solid ${accent}`,
         background: 'var(--color-surface)',
         color: 'var(--color-foreground)',
         fontFamily: 'var(--font-sans)',
         boxShadow: selected
-          ? `0 0 0 2px ${accent}, 0 6px 16px rgba(0,0,0,.45)`
-          : '0 1px 2px rgba(0,0,0,.4)',
+          ? `0 0 0 2px ${ring}, 0 6px 16px rgba(0,0,0,.45)`
+          : data.invalid
+            ? '0 0 0 1px #f87171, 0 1px 2px rgba(0,0,0,.4)'
+            : '0 1px 2px rgba(0,0,0,.4)',
         transition: 'box-shadow .12s ease',
       }}
     >
