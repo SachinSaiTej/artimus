@@ -81,3 +81,16 @@ body {
   scrollbar-width: thin;
   scrollbar-color: var(--color-line-strong) transparent;
 }
+
+/* Dashboard: reveal row actions on hover; hide otherwise for a calm list. */
+.dash-row .dash-row-actions {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.dash-row:hover .dash-row-actions,
+.dash-row:focus-within .dash-row-actions {
+  opacity: 1;
+}
+.dash-row:hover {
+  background: var(--color-surface-hover) !important;
+}
