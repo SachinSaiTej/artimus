@@ -1,5 +1,14 @@
 /** Editor top bar: breadcrumb back to dashboard + architecture identity + save state. */
-import { Save, ChevronLeft, Boxes, CircleAlert, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import {
+  Save,
+  ChevronLeft,
+  Boxes,
+  CircleAlert,
+  AlertTriangle,
+  CheckCircle2,
+  Undo2,
+  Redo2,
+} from 'lucide-react'
 
 export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
 
@@ -25,6 +34,10 @@ export function EditorTopBar({
   saveState,
   errorCount,
   warningCount,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
   onSave,
   onBack,
 }: {
@@ -33,6 +46,10 @@ export function EditorTopBar({
   saveState: SaveState
   errorCount: number
   warningCount: number
+  canUndo: boolean
+  canRedo: boolean
+  onUndo: () => void
+  onRedo: () => void
   onSave: () => void
   onBack: () => void
 }) {
@@ -81,6 +98,15 @@ export function EditorTopBar({
 
       <div style={{ flex: 1 }} />
 
+      <div style={{ display: 'flex', gap: 2 }}>
+        <HistoryButton title="Undo (⌘Z)" disabled={!canUndo} onClick={onUndo}>
+          <Undo2 size={15} />
+        </HistoryButton>
+        <HistoryButton title="Redo (⇧⌘Z)" disabled={!canRedo} onClick={onRedo}>
+          <Redo2 size={15} />
+        </HistoryButton>
+      </div>
+
       <ValidationBadge errorCount={errorCount} warningCount={warningCount} />
 
       <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12 }}>
@@ -112,6 +138,41 @@ export function EditorTopBar({
         Save
       </button>
     </header>
+  )
+}
+
+function HistoryButton({
+  children,
+  title,
+  disabled,
+  onClick,
+}: {
+  children: React.ReactNode
+  title: string
+  disabled: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      title={title}
+      disabled={disabled}
+      onClick={onClick}
+      style={{
+        display: 'grid',
+        placeItems: 'center',
+        width: 30,
+        height: 30,
+        borderRadius: 7,
+        border: '1px solid var(--color-line)',
+        background: 'var(--color-surface)',
+        color: disabled ? 'var(--color-subtle)' : 'var(--color-muted)',
+        cursor: disabled ? 'default' : 'pointer',
+        opacity: disabled ? 0.5 : 1,
+      }}
+    >
+      {children}
+    </button>
   )
 }
 
