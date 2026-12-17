@@ -1,0 +1,185 @@
+{
+  "aalVersion": "1.0",
+  "system": {
+    "id": "sys_ecommerce",
+    "name": "E-commerce Checkout",
+    "description": "Sample architecture for learning AAL and testing Import JSON."
+  },
+  "components": [
+    {
+      "id": "c_client",
+      "type": "client",
+      "name": "Web / Mobile Client",
+      "position": { "x": 0, "y": 160 },
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "c_cdn",
+      "type": "cdn",
+      "name": "CDN",
+      "position": { "x": 220, "y": 160 },
+      "config": { "capacityRps": 50000, "processingLatencyMs": 1 },
+      "metadata": {}
+    },
+    {
+      "id": "c_gateway",
+      "type": "api_gateway",
+      "name": "API Gateway",
+      "position": { "x": 440, "y": 160 },
+      "config": { "capacityRps": 10000, "processingLatencyMs": 2 },
+      "metadata": {}
+    },
+    {
+      "id": "c_lb",
+      "type": "load_balancer",
+      "name": "Load Balancer",
+      "position": { "x": 660, "y": 160 },
+      "config": { "capacityRps": 20000, "processingLatencyMs": 1 },
+      "metadata": {}
+    },
+    {
+      "id": "c_orders",
+      "type": "service",
+      "name": "Orders Service",
+      "position": { "x": 880, "y": 160 },
+      "config": { "capacityRps": 2000, "processingLatencyMs": 25 },
+      "metadata": { "team": "checkout" }
+    },
+    {
+      "id": "c_cache",
+      "type": "cache",
+      "name": "Session Cache",
+      "position": { "x": 1120, "y": 40 },
+      "config": { "capacityRps": 50000, "processingLatencyMs": 1 },
+      "metadata": {}
+    },
+    {
+      "id": "c_db",
+      "type": "relational_database",
+      "name": "Orders DB",
+      "position": { "x": 1120, "y": 160 },
+      "config": { "capacityRps": 1500, "processingLatencyMs": 10 },
+      "metadata": {}
+    },
+    {
+      "id": "c_queue",
+      "type": "message_queue",
+      "name": "Fulfilment Queue",
+      "position": { "x": 1120, "y": 300 },
+      "config": { "capacityRps": 10000, "processingLatencyMs": 2 },
+      "metadata": {}
+    },
+    {
+      "id": "c_worker",
+      "type": "worker",
+      "name": "Fulfilment Worker",
+      "position": { "x": 1360, "y": 300 },
+      "config": { "capacityRps": 500, "processingLatencyMs": 50 },
+      "metadata": {}
+    }
+  ],
+  "connections": [
+    {
+      "id": "e_client_cdn",
+      "from": "c_client",
+      "to": "c_cdn",
+      "type": "synchronous",
+      "protocol": "HTTPS",
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "e_cdn_gateway",
+      "from": "c_cdn",
+      "to": "c_gateway",
+      "type": "synchronous",
+      "protocol": "HTTPS",
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "e_gateway_lb",
+      "from": "c_gateway",
+      "to": "c_lb",
+      "type": "synchronous",
+      "protocol": "HTTP",
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "e_lb_orders",
+      "from": "c_lb",
+      "to": "c_orders",
+      "type": "synchronous",
+      "protocol": "HTTP",
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "e_orders_cache",
+      "from": "c_orders",
+      "to": "c_cache",
+      "type": "synchronous",
+      "protocol": "tcp",
+      "config": { "latencyMs": 1 },
+      "metadata": {}
+    },
+    {
+      "id": "e_orders_db",
+      "from": "c_orders",
+      "to": "c_db",
+      "type": "synchronous",
+      "protocol": "SQL",
+      "config": { "latencyMs": 10 },
+      "metadata": {}
+    },
+    {
+      "id": "e_orders_queue",
+      "from": "c_orders",
+      "to": "c_queue",
+      "type": "asynchronous",
+      "protocol": "queue",
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "e_queue_worker",
+      "from": "c_queue",
+      "to": "c_worker",
+      "type": "asynchronous",
+      "protocol": "queue",
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "e_worker_db",
+      "from": "c_worker",
+      "to": "c_db",
+      "type": "synchronous",
+      "protocol": "SQL",
+      "config": { "latencyMs": 10 },
+      "metadata": {}
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "sc_peak",
+      "name": "Black Friday peak",
+      "workload": {
+        "entryComponentId": "c_client",
+        "arrivalRatePerSec": 8000
+      },
+      "durationSeconds": 300,
+      "seed": 42,
+      "faults": [],
+      "overrides": {},
+      "metadata": {}
+    }
+  ],
+  "metadata": {
+    "author": "artimus-sample",
+    "notes": "Import this via the dashboard's 'Import JSON' button."
+  }
+}
