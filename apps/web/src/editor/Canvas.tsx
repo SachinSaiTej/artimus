@@ -40,6 +40,7 @@ export function Canvas({
   onConnect,
   onNodesDelete,
   onEdgesDelete,
+  onSelectionChange: onSelectionChangeProp,
   onAddComponent,
 }: {
   nodes: ComponentNodeType[]
@@ -49,6 +50,7 @@ export function Canvas({
   onConnect: OnConnect
   onNodesDelete: (deleted: ComponentNodeType[]) => void
   onEdgesDelete: (deleted: Edge[]) => void
+  onSelectionChange: (selection: { nodes: string[]; edges: string[] }) => void
   onAddComponent: (type: string, position: { x: number; y: number }) => void
 }) {
   const { screenToFlowPosition, deleteElements } = useReactFlow()
@@ -58,12 +60,17 @@ export function Canvas({
   })
   const selectedCount = selection.nodes.length + selection.edges.length
 
-  const onSelectionChange = useCallback((params: OnSelectionChangeParams) => {
-    setSelection({
-      nodes: params.nodes.map((n) => n.id),
-      edges: params.edges.map((e) => e.id),
-    })
-  }, [])
+  const onSelectionChange = useCallback(
+    (params: OnSelectionChangeParams) => {
+      const next = {
+        nodes: params.nodes.map((n) => n.id),
+        edges: params.edges.map((e) => e.id),
+      }
+      setSelection(next)
+      onSelectionChangeProp(next)
+    },
+    [onSelectionChangeProp],
+  )
 
   const deleteSelected = useCallback(() => {
     void deleteElements({

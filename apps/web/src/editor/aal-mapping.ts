@@ -10,12 +10,15 @@ import {
   type AalComponent,
   type AalConnection,
   type AalDocument,
+  type ConnectionType,
 } from '@artimus/aal-spec'
-import type { Edge, Node } from '@xyflow/react'
+import { MarkerType, type Edge, type Node } from '@xyflow/react'
 
 export interface ComponentNodeData extends Record<string, unknown> {
   name: string
   type: string
+  /** View-only: set by the editor when validation flags this component. */
+  invalid?: boolean
 }
 export type ComponentNode = Node<ComponentNodeData, 'component'>
 
@@ -24,8 +27,21 @@ export function componentToNode(component: AalComponent): ComponentNode {
     id: component.id,
     type: 'component',
     position: component.position,
-    data: { name: component.name, type: component.type },
+    data: { name: component.name, type: component.type, invalid: false },
   }
+}
+
+/** Edge styling keyed on the AAL connection semantics (sync solid, async dashed,
+ * replication dotted). Shared by loaded edges and freshly created ones. */
+export function edgeVisualForType(type: ConnectionType): Partial<Edge> {
+  const markerEnd = { type: MarkerType.ArrowClosed, width: 18, height: 18 }
+  if (type === 'asynchronous') {
+    return { markerEnd, animated: true, style: { stroke: '#60a5fa', strokeWidth: 1.5, strokeDasharray: '6 4' } }
+  }
+  if (type === 'replication') {
+    return { markerEnd, style: { stroke: '#fbbf24', strokeWidth: 1.5, strokeDasharray: '2 3' } }
+  }
+  return { markerEnd, style: { stroke: 'var(--color-line-strong)', strokeWidth: 1.5 } }
 }
 
 export function connectionToEdge(connection: AalConnection): Edge {
@@ -33,6 +49,7 @@ export function connectionToEdge(connection: AalConnection): Edge {
     id: connection.id,
     source: connection.from,
     target: connection.to,
+    ...edgeVisualForType(connection.type),
   }
 }
 
