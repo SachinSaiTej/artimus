@@ -1,0 +1,156 @@
+/**
+ * The React Flow canvas. Renders the graph view and translates a palette drop
+ * into a flow-space position; the parent owns the AAL document and performs the
+ * model mutations. Node move/create/connect/delete are handled here as view
+ * events and reflected into the AAL doc by the parent's callbacks.
+ */
+import { useCallback, useState } from 'react'
+import {
+  ReactFlow,
+  Background,
+  BackgroundVariant,
+  Controls,
+  MarkerType,
+  MiniMap,
+  useReactFlow,
+  type Edge,
+  type OnConnect,
+  type OnNodesChange,
+  type OnEdgesChange,
+  type OnSelectionChangeParams,
+} from '@xyflow/react'
+import '@xyflow/react/dist/style.css'
+import { Trash2 } from 'lucide-react'
+import { ComponentNode } from './ComponentNode'
+import { EDITOR_DND_MIME } from './presentation'
+import type { ComponentNode as ComponentNodeType } from './aal-mapping'
+
+const nodeTypes = { component: ComponentNode }
+
+const defaultEdgeOptions = {
+  markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
+  style: { stroke: 'var(--color-line-strong)', strokeWidth: 1.5 },
+}
+
+export function Canvas({
+  nodes,
+  edges,
+  onNodesChange,
+  onEdgesChange,
+  onConnect,
+  onNodesDelete,
+  onEdgesDelete,
+  onAddComponent,
+}: {
+  nodes: ComponentNodeType[]
+  edges: Edge[]
+  onNodesChange: OnNodesChange<ComponentNodeType>
+  onEdgesChange: OnEdgesChange
+  onConnect: OnConnect
+  onNodesDelete: (deleted: ComponentNodeType[]) => void
+  onEdgesDelete: (deleted: Edge[]) => void
+  onAddComponent: (type: string, position: { x: number; y: number }) => void
+}) {
+  const { screenToFlowPosition, deleteElements } = useReactFlow()
+  const [selection, setSelection] = useState<{ nodes: string[]; edges: string[] }>({
+    nodes: [],
+    edges: [],
+  })
+  const selectedCount = selection.nodes.length + selection.edges.length
+
+  const onSelectionChange = useCallback((params: OnSelectionChangeParams) => {
+    setSelection({
+      nodes: params.nodes.map((n) => n.id),
+      edges: params.edges.map((e) => e.id),
+    })
+  }, [])
+
+  const deleteSelected = useCallback(() => {
+    void deleteElements({
+      nodes: selection.nodes.map((id) => ({ id })),
+      edges: selection.edges.map((id) => ({ id })),
+    })
+  }, [deleteElements, selection])
+
+  const onDrop = useCallback(
+    (event: React.DragEvent) => {
+      event.preventDefault()
+      const raw = event.dataTransfer.getData(EDITOR_DND_MIME)
+      if (!raw) return
+      let payload: { type?: string }
+      try {
+        payload = JSON.parse(raw)
+      } catch {
+        return
+      }
+      if (!payload.type) return
+      const position = screenToFlowPosition({ x: event.clientX, y: event.clientY })
+      onAddComponent(payload.type, position)
+    },
+    [screenToFlowPosition, onAddComponent],
+  )
+
+  return (
+    <div
+      style={{ position: 'relative', flex: 1, minWidth: 0, background: 'var(--color-canvas)' }}
+      onDrop={onDrop}
+      onDragOver={(e) => {
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'move'
+      }}
+    >
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={onConnect}
+        onNodesDelete={onNodesDelete}
+        onEdgesDelete={onEdgesDelete}
+        onSelectionChange={onSelectionChange}
+        nodeTypes={nodeTypes}
+        defaultEdgeOptions={defaultEdgeOptions}
+        colorMode="dark"
+        deleteKeyCode={['Backspace', 'Delete']}
+        fitView
+        fitViewOptions={{ padding: 0.3, maxZoom: 1 }}
+        proOptions={{ hideAttribution: true }}
+      >
+        <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
+        <Controls showInteractive={false} />
+        <MiniMap pannable zoomable style={{ background: 'var(--color-surface)' }} />
+      </ReactFlow>
+
+      {selectedCount > 0 && (
+        <button
+          type="button"
+          onClick={deleteSelected}
+          title="Delete selection (or press Delete)"
+          style={{
+            position: 'absolute',
+            top: 14,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 7,
+            padding: '8px 14px',
+            borderRadius: 9,
+            border: '1px solid var(--color-line)',
+            background: 'var(--color-surface)',
+            color: '#f87171',
+            fontSize: 12.5,
+            fontWeight: 600,
+            fontFamily: 'var(--font-sans)',
+            boxShadow: '0 6px 18px rgba(0,0,0,.45)',
+            cursor: 'pointer',
+            zIndex: 5,
+          }}
+        >
+          <Trash2 size={15} />
+          Delete {selectedCount} selected
+        </button>
+      )}
+    </div>
+  )
+}
