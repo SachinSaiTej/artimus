@@ -27,7 +27,7 @@
 | **M1** — AAL v1 & domain model (§15) | ✅ Done | `@artimus/aal-spec`: types, Zod schema, catalogue, validation, parser, docs, 14 tests | `main` |
 | **M2** — Backend & persistence (§16) | ✅ Done (local-first) | IndexedDB behind `ArtimusRepository` seam: projects, architectures, save/reload, versions, import/export — owner-verified persisting. FastAPI+Postgres cloud slice deferred behind the same seam. | merged to `main` |
 | **M3** — Visual editor (§17) | ✅ Done | React Flow editor + dashboard shell: iconed palette, drag-to-add, move, connect, delete, properties inspector, live validation, undo/redo. 44 editor tests. | merged to `main` |
-| **M4** — Simulation engine (§18) | ⬜ Not started | Deterministic discrete-event sim: capacity, latency, queueing, metrics | — |
+| **M4** — Simulation engine (§18) | ✅ Done | `@artimus/simulation-engine`: deterministic **analytical** model (flow propagation + M/M/1 queueing) → utilization, latency, throughput, bottlenecks, saturation. 22 tests + dev CLI. | merged to `main` |
 | **M5** — Simulation dashboard (§19) | ⬜ Not started | Run controls, metrics tables, time-series charts, bottlenecks, compare | — |
 | **M6** — Failure & recovery (§20) | ⬜ Not started | Fault injection (outage/degrade/latency), recovery, baseline-vs-fault | — |
 | **M7** — Hardening & public demo (§21) | ⬜ Not started | Tests, perf baseline, security review, docs, deploy demo | — |
@@ -918,20 +918,26 @@ architecture.
 
 ## 18. Milestone 4 --- Simulation engine
 
--   [ ] Define workload model.
--   [ ] Define scenario model.
--   [ ] Define simulation event model.
--   [ ] Implement deterministic event loop.
--   [ ] Implement capacity model.
--   [ ] Implement latency model.
--   [ ] Implement basic queueing approximation.
--   [ ] Calculate summary metrics.
--   [ ] Calculate component metrics.
--   [ ] Add fixed-seed reproducibility.
--   [ ] Add correctness tests.
--   [ ] Document simulation assumptions and limitations.
+-   [x] Define workload model. *(AAL `workload`: entry + arrivalRatePerSec)*
+-   [x] Define scenario model. *(AAL `scenario`; `simulateScenario` consumes it)*
+-   [x] Define simulation event model. *(result/metrics model; **analytical** flow model chosen over discrete-event for Phase 1 — see decision below)*
+-   [x] Implement deterministic event loop. *(deterministic topological flow propagation; discrete-event mode deferred)*
+-   [x] Implement capacity model. *(μ = capacityRps, utilization ρ = λ/μ, overload at ρ≥1)*
+-   [x] Implement latency model. *(Rc = S/(1−ρ); end-to-end = slowest synchronous path)*
+-   [x] Implement basic queueing approximation. *(M/M/1)*
+-   [x] Calculate summary metrics. *(throughput, end-to-end latency, saturation, bottlenecks)*
+-   [x] Calculate component metrics. *(λ, ρ, Rc, wait, status per component)*
+-   [x] Add fixed-seed reproducibility. *(deterministic by construction; `seed` + `createRng` seam for future stochastic mode)*
+-   [x] Add correctness tests. *(22 tests with hand-computed values: simulate/graph/rng)*
+-   [x] Document simulation assumptions and limitations. *(`docs/simulation/SIMULATION_MODEL.md`)*
 
-**Exit criterion:** A simple architecture can be simulated reproducibly.
+**Exit criterion:** A simple architecture can be simulated reproducibly. ✅ **Met** —
+verified via the dev CLI on `examples/ecommerce-checkout.aal.json` (deterministic output).
+
+> **Decision (M4 approach):** Phase 1 uses a **deterministic analytical model**
+> (flow propagation + M/M/1 queueing), not a discrete-event simulator — fast,
+> reproducible by construction, closed-form-testable. A seeded discrete-event mode
+> (bursts/variance) can be added later and pairs with M6 failure injection.
 
 ## 19. Milestone 5 --- Simulation dashboard
 
@@ -1365,6 +1371,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-06 | M1 AAL v1 (core) | Editor lib decided: **React Flow primary, tldraw parked** (drag fix landed). Built `@artimus/aal-spec`: v1 types + Zod schema, semantic component/connection catalogue (19 types, vendor-neutral), scenario model, structural+semantic validation (coded issues), parser/serializer, valid+invalid fixtures. npm workspaces activated. | `aal-spec` typecheck clean; **14/14 vitest pass**; `apps/web` still verifies clean post-hoist. | M1-docs. |
 | 2026-12-06 | M1 AAL v1 (docs) | Added `docs/aal/`: `AAL_SPECIFICATION.md`, `COMPONENT_CATALOGUE.md`, `VALIDATION_RULES.md`, and `AAL_JSON_SCHEMA.json` (generated from Zod via `npm run emit:schema`, draft 2020-12). Resumed in VS Code plugin; GitHub remote configured (not pushed). | Schema is valid JSON (7.8 KB) & regenerates from source; typecheck + 14/14 tests still pass. | **Awaiting owner confirm to tick M1 boxes**, then M2 (local-first persistence). |
 | 2026-12-12 | M2 Backend & persistence (local-first) | Built persistence core behind `ArtimusRepository` seam: `InMemoryRepository` + `IndexedDbRepository` (via `idb`), projects/architectures/versions lifecycle, `io.ts` import/export validated through `@artimus/aal-spec`. Minimal test UI at `/persistence.html`. FastAPI+Postgres cloud slice deferred behind the same seam. | **22/22 vitest pass** (shared repository-contract against both impls + IO); typecheck + boundary clean; owner-verified data persists across reloads in the browser. | Merge `feat/m2-persistence` → `main`, push; start **M3 (visual editor, React Flow)** incl. lucide component icons. |
+| 2026-12-20 | M4 Simulation engine | `@artimus/simulation-engine` — deterministic analytical model (flow propagation + M/M/1 queueing) over AAL: per-component λ/ρ/Rc/status, summary throughput/end-to-end-latency/bottlenecks/saturation; graph compiler with dangling-edge + cycle handling; seeded PRNG seam; dev CLI; `docs/simulation/SIMULATION_MODEL.md`. | **22/22 vitest pass** (hand-computed values); typecheck clean; CLI verified on the e-commerce sample. | **M5 — Simulation dashboard** in the editor: editable workload (predefined default rate) → run → metrics overlaid on canvas + results panel. |
 | 2026-12-18 | M3 Visual editor (React Flow) | Built in 4 owner-confirmed slices on branches merged to `main`: (1) shell + iconed palette + canvas + drag-to-add; (2) dashboard (projects/architectures lifecycle) + hash router at site root + connections + delete (old tldraw app retired); (3) properties inspector + live validation (issues panel, red-ring, top-bar badge) + semantic edge styling; (4) undo/redo (snapshot history, keyboard + buttons) + editor tests. Added `LEARNME.md` + `examples/ecommerce-checkout.aal.json`. | **44/44 vitest pass** (repository/IO + history/mapping/router/presentation); typecheck + boundary clean; owner-verified create→connect→edit→validate→save→reopen + undo/redo. | **M4 — Simulation engine** in `packages/simulation-engine`: deterministic fixed-seed event loop, capacity/latency/queueing, metrics. |
 
   --------------------------------------------------------------------------
