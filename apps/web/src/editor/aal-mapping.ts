@@ -21,6 +21,8 @@ export interface ComponentNodeData extends Record<string, unknown> {
   invalid?: boolean
   /** View-only: set in Simulate mode to overlay utilization/status on the node. */
   sim?: { utilization: number | null; status: 'ok' | 'warning' | 'overloaded' }
+  /** View-only: set in Simulate mode when a failure affects this component. */
+  fault?: 'outage' | 'impacted'
 }
 export type ComponentNode = Node<ComponentNodeData, 'component'>
 

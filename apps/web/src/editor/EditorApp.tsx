@@ -48,9 +48,10 @@ import {
   undo as histUndo,
   type History,
 } from './history'
-import { simulateWorkload, type SimulationResult } from '@artimus/simulation-engine'
+import { simulateWorkload, type Fault, type SimulationResult } from '@artimus/simulation-engine'
 import { SimulatePanel } from './SimulatePanel'
 import { DEFAULT_ARRIVAL_RATE_RPS, pickDefaultEntry } from './sim-view'
+import { computeImpactedComponents } from './fault-view'
 import { computeLoadSweep, type LoadSweep } from './sweep'
 
 type SelIds = { nodes: string[]; edges: string[] }
@@ -107,6 +108,8 @@ export function EditorApp({
   const [simResult, setSimResult] = useState<SimulationResult | null>(null)
   const [simBaseline, setSimBaseline] = useState<SimulationResult | null>(null)
   const [simSweep, setSimSweep] = useState<LoadSweep | null>(null)
+  const [simFaults, setSimFaults] = useState<Fault[]>([])
+  const [simHealthy, setSimHealthy] = useState<SimulationResult | null>(null)
 
   // Load the requested architecture whenever the id changes.
   useEffect(() => {
@@ -133,6 +136,8 @@ export function EditorApp({
         setSimResult(null)
         setSimBaseline(null)
         setSimSweep(null)
+        setSimFaults([])
+        setSimHealthy(null)
         historyRef.current = emptyHistory()
         setHistoryVersion((v) => v + 1)
         bumpDoc()
@@ -255,9 +260,11 @@ export function EditorApp({
       return
     }
     if (entry !== simEntry) setSimEntry(entry)
-    setSimResult(simulateWorkload(doc, { entryComponentId: entry, arrivalRatePerSec: simRate }))
+    const workload = { entryComponentId: entry, arrivalRatePerSec: simRate }
+    setSimResult(simulateWorkload(doc, workload, { faults: simFaults }))
+    setSimHealthy(simFaults.length ? simulateWorkload(doc, workload) : null)
     setSimSweep(computeLoadSweep(doc, entry, { referenceRate: simRate }))
-  }, [simEntry, simRate])
+  }, [simEntry, simRate, simFaults])
 
   // Auto-run in Simulate mode whenever the workload or document changes.
   useEffect(() => {
@@ -265,18 +272,37 @@ export function EditorApp({
     runSimulation()
   }, [mode, docVersion, runSimulation])
 
-  // Overlay per-component simulation status onto the nodes (Simulate mode only).
+  // Overlay per-component simulation status + fault state onto the nodes (Simulate mode).
   useEffect(() => {
+    const active = mode === 'simulate' && simResult
     const metricsById = new Map(simResult?.components.map((c) => [c.componentId, c]) ?? [])
+    const outageIds = new Set(
+      simFaults.filter((f) => f.kind === 'component_outage').map((f) => f.targetId),
+    )
+    const impacted =
+      active && simFaults.length && simHealthy && simResult
+        ? computeImpactedComponents(simHealthy, simResult)
+        : new Set<string>()
+
     setNodes((ns: ComponentNode[]) =>
       ns.map((n) => {
-        const m = mode === 'simulate' && simResult ? metricsById.get(n.id) : undefined
-        const next = m ? { utilization: m.utilization, status: m.status } : undefined
-        if (!next && !n.data.sim) return n
-        return { ...n, data: { ...n.data, sim: next } }
+        const m = active ? metricsById.get(n.id) : undefined
+        const sim = m ? { utilization: m.utilization, status: m.status } : undefined
+        const fault: ComponentNode['data']['fault'] = !active
+          ? undefined
+          : outageIds.has(n.id)
+            ? 'outage'
+            : impacted.has(n.id)
+              ? 'impacted'
+              : undefined
+        const simSame =
+          (sim?.utilization ?? null) === (n.data.sim?.utilization ?? null) &&
+          (sim?.status ?? null) === (n.data.sim?.status ?? null)
+        if (simSame && fault === n.data.fault) return n
+        return { ...n, data: { ...n.data, sim, fault } }
       }),
     )
-  }, [simResult, mode, setNodes])
+  }, [simResult, simHealthy, simFaults, mode, setNodes])
 
   // --- Canvas event handlers ---
   const handleNodesChange = useCallback<typeof onNodesChange>(
@@ -492,6 +518,35 @@ export function EditorApp({
     [docVersion],
   )
 
+  const connectionList = useMemo(() => {
+    const doc = docRef.current
+    if (!doc) return []
+    return doc.connections.map((c) => ({
+      id: c.id,
+      label: `${componentName(c.from)} → ${componentName(c.to)}`,
+    }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docVersion, componentName])
+
+  const labelFor = useCallback(
+    (id: string) => {
+      const doc = docRef.current
+      const comp = doc?.components.find((c) => c.id === id)
+      if (comp) return comp.name
+      const conn = doc?.connections.find((c) => c.id === id)
+      if (conn) return `${componentName(conn.from)} → ${componentName(conn.to)}`
+      return id
+    },
+    [componentName],
+  )
+
+  const addFault = useCallback((fault: Fault) => setSimFaults((f) => [...f, fault]), [])
+  const removeFault = useCallback(
+    (index: number) => setSimFaults((f) => f.filter((_, i) => i !== index)),
+    [],
+  )
+  const clearFaults = useCallback(() => setSimFaults([]), [])
+
   const errorCount = issues.filter((i) => i.severity === 'error').length
   const warningCount = issues.length - errorCount
 
@@ -561,16 +616,23 @@ export function EditorApp({
             entryId={simEntry}
             rate={simRate}
             components={componentList}
+            connections={connectionList}
             result={simResult}
-            baseline={simBaseline}
+            baseline={simFaults.length ? simHealthy : simBaseline}
+            comparisonLabel={simFaults.length ? 'vs healthy' : 'vs baseline'}
             sweep={simSweep}
             selectedComponentId={selIds.nodes[0] ?? null}
+            faults={simFaults}
+            labelFor={labelFor}
             onEntryChange={setSimEntry}
             onRateChange={setSimRate}
             onRun={runSimulation}
             onFocusEntity={focusEntity}
             onSetBaseline={() => setSimBaseline(simResult)}
             onClearBaseline={() => setSimBaseline(null)}
+            onAddFault={addFault}
+            onRemoveFault={removeFault}
+            onClearFaults={clearFaults}
           />
         ) : (
           <Inspector

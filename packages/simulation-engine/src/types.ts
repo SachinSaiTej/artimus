@@ -54,9 +54,13 @@ export interface SimulationResult {
   warnings: SimulationWarning[]
 }
 
+import type { Fault } from './faults'
+
 export interface SimulationOptions {
   /** Deterministic seed echoed into the result; reserved for a future stochastic mode. */
   seed?: number
   /** Utilization at/above which a (non-overloaded) component is flagged 'warning'. */
   warningUtilization?: number
+  /** Failures to inject before simulating (the document is transformed, then run). */
+  faults?: Fault[]
 }
