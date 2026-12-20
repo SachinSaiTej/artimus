@@ -1,15 +1,24 @@
 /**
- * Right-rail simulation dashboard (shown in Simulate mode). Controls the workload
- * (entry + arrival rate), runs the analytical engine, and shows overall + per
- * component metrics. Units and the model's nature are labelled inline.
+ * Right-rail simulation dashboard (Simulate mode). Controls the workload, runs the
+ * analytical engine, and shows overall + per-component metrics, a load-sweep chart,
+ * component drill-down, and A/B comparison against a captured baseline.
  */
-import { Play, Zap, TriangleAlert } from 'lucide-react'
-import type { SimulationResult } from '@artimus/simulation-engine'
+import { Play, Zap, TriangleAlert, Flag, X } from 'lucide-react'
+import type { ComponentMetrics, SimulationResult } from '@artimus/simulation-engine'
 import { STATUS_COLOR, formatUtilization } from './sim-view'
+import { SweepChart } from './SweepChart'
+import type { LoadSweep } from './sweep'
 
 function fmt(n: number | null, unit = ''): string {
   if (n === null) return '∞'
   return `${Math.round(n * 100) / 100}${unit}`
+}
+
+function delta(curr: number | null, base: number | null, unit: string): string | null {
+  if (curr === null || base === null) return null
+  const d = curr - base
+  if (Math.abs(d) < 1e-9) return null
+  return `${d > 0 ? '+' : ''}${Math.round(d * 100) / 100}${unit}`
 }
 
 export function SimulatePanel({
@@ -17,20 +26,34 @@ export function SimulatePanel({
   rate,
   components,
   result,
+  baseline,
+  sweep,
+  selectedComponentId,
   onEntryChange,
   onRateChange,
   onRun,
   onFocusEntity,
+  onSetBaseline,
+  onClearBaseline,
 }: {
   entryId: string | null
   rate: number
   components: { id: string; name: string }[]
   result: SimulationResult | null
+  baseline: SimulationResult | null
+  sweep: LoadSweep | null
+  selectedComponentId: string | null
   onEntryChange: (id: string) => void
   onRateChange: (rate: number) => void
   onRun: () => void
   onFocusEntity: (id: string) => void
+  onSetBaseline: () => void
+  onClearBaseline: () => void
 }) {
+  const selected = selectedComponentId
+    ? result?.components.find((c) => c.componentId === selectedComponentId) ?? null
+    : null
+
   return (
     <aside
       style={{
@@ -63,11 +86,7 @@ export function SimulatePanel({
 
         <label style={{ display: 'block', marginBottom: 10 }}>
           <span style={labelStyle}>Traffic enters at</span>
-          <select
-            value={entryId ?? ''}
-            onChange={(e) => onEntryChange(e.target.value)}
-            style={inputStyle}
-          >
+          <select value={entryId ?? ''} onChange={(e) => onEntryChange(e.target.value)} style={inputStyle}>
             {components.length === 0 && <option value="">(no components)</option>}
             {components.map((c) => (
               <option key={c.id} value={c.id}>
@@ -88,27 +107,26 @@ export function SimulatePanel({
           />
         </label>
 
-        <button
-          type="button"
-          onClick={onRun}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 7,
-            width: '100%',
-            padding: '9px 14px',
-            borderRadius: 8,
-            border: '1px solid var(--color-line)',
-            background: 'var(--color-accent)',
-            color: 'var(--color-accent-foreground)',
-            fontSize: 13,
-            fontWeight: 600,
-            cursor: 'pointer',
-          }}
-        >
-          <Play size={15} /> Run simulation
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" onClick={onRun} style={primaryBtn}>
+            <Play size={15} /> Run
+          </button>
+          {baseline ? (
+            <button type="button" onClick={onClearBaseline} style={secondaryBtn} title="Clear baseline">
+              <X size={14} /> Baseline
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onSetBaseline}
+              style={secondaryBtn}
+              title="Capture current run as baseline to compare against"
+              disabled={!result}
+            >
+              <Flag size={14} /> Set baseline
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Results */}
@@ -118,7 +136,26 @@ export function SimulatePanel({
             Set a workload and run to see utilization, latency, and bottlenecks.
           </div>
         ) : (
-          <Results result={result} onFocusEntity={onFocusEntity} />
+          <>
+            {selected && <DrillDown metrics={selected} />}
+            <Summary result={result} baseline={baseline} />
+            {sweep && sweep.points.length > 1 && (
+              <div style={{ margin: '14px 0' }}>
+                <SweepChart sweep={sweep} currentRate={rate} />
+              </div>
+            )}
+            <ComponentList result={result} onFocusEntity={onFocusEntity} selectedId={selectedComponentId} />
+            {result.warnings.length > 0 && (
+              <div style={{ marginTop: 14 }}>
+                <div style={{ ...labelStyle, marginBottom: 4 }}>Warnings</div>
+                {result.warnings.map((w, i) => (
+                  <div key={i} style={{ fontSize: 11.5, color: '#fbbf24', marginBottom: 4 }}>
+                    {w.message}
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -138,14 +175,15 @@ export function SimulatePanel({
   )
 }
 
-function Results({
+function Summary({
   result,
-  onFocusEntity,
+  baseline,
 }: {
   result: SimulationResult
-  onFocusEntity: (id: string) => void
+  baseline: SimulationResult | null
 }) {
-  const { summary } = result
+  const s = result.summary
+  const b = baseline?.summary ?? null
   return (
     <div>
       <div
@@ -156,105 +194,144 @@ function Results({
           marginBottom: 10,
           fontSize: 12.5,
           fontWeight: 600,
-          color: summary.saturated ? '#f87171' : '#34d399',
+          color: s.saturated ? '#f87171' : '#34d399',
         }}
       >
-        {summary.saturated ? <TriangleAlert size={14} /> : <Zap size={14} />}
-        {summary.saturated ? 'Saturated' : 'Healthy'}
+        {s.saturated ? <TriangleAlert size={14} /> : <Zap size={14} />}
+        {s.saturated ? 'Saturated' : 'Healthy'}
+        {baseline && <span style={{ color: 'var(--color-subtle)', fontWeight: 400 }}>· vs baseline</span>}
       </div>
 
-      <Metric label="Throughput" value={fmt(summary.throughputRps, ' rps')} />
-      <Metric label="End-to-end latency" value={fmt(summary.endToEndLatencyMs, ' ms')} />
-      <Metric label="Entry rate" value={fmt(summary.entryRateRps, ' rps')} />
-
-      {summary.bottleneckIds.length > 0 && (
-        <div style={{ margin: '12px 0 4px', fontSize: 11.5, color: 'var(--color-muted)' }}>
-          Bottlenecks (worst first)
-        </div>
-      )}
-
-      <div style={{ marginTop: 12 }}>
-        <div style={{ ...labelStyle, marginBottom: 6 }}>Components</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {result.components.map((c) => (
-            <button
-              key={c.componentId}
-              type="button"
-              onClick={() => onFocusEntity(c.componentId)}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr auto auto',
-                alignItems: 'center',
-                gap: 8,
-                width: '100%',
-                textAlign: 'left',
-                padding: '6px 8px',
-                borderRadius: 7,
-                border: '1px solid transparent',
-                background: 'transparent',
-                color: 'var(--color-foreground)',
-                cursor: 'pointer',
-                fontSize: 12,
-              }}
-            >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {c.name}
-              </span>
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 11,
-                  color:
-                    c.status === 'overloaded'
-                      ? '#f87171'
-                      : c.status === 'warning'
-                        ? '#fbbf24'
-                        : 'var(--color-muted)',
-                }}
-              >
-                ρ {formatUtilization(c.utilization)}
-              </span>
-              <span
-                style={{
-                  width: 9,
-                  height: 9,
-                  borderRadius: '50%',
-                  background:
-                    c.utilization === null ? '#64748b' : STATUS_COLOR[c.status],
-                }}
-              />
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {result.warnings.length > 0 && (
-        <div style={{ marginTop: 14 }}>
-          <div style={{ ...labelStyle, marginBottom: 4 }}>Warnings</div>
-          {result.warnings.map((w, i) => (
-            <div key={i} style={{ fontSize: 11.5, color: '#fbbf24', marginBottom: 4 }}>
-              {w.message}
-            </div>
-          ))}
-        </div>
-      )}
+      <Metric label="Throughput" value={fmt(s.throughputRps, ' rps')} delta={delta(s.throughputRps, b?.throughputRps ?? null, ' rps')} />
+      <Metric label="End-to-end latency" value={fmt(s.endToEndLatencyMs, ' ms')} delta={delta(s.endToEndLatencyMs, b?.endToEndLatencyMs ?? null, ' ms')} />
+      <Metric label="Entry rate" value={fmt(s.entryRateRps, ' rps')} delta={null} />
     </div>
   )
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+function DrillDown({ metrics }: { metrics: ComponentMetrics }) {
+  const color =
+    metrics.utilization === null ? 'var(--color-muted)' : STATUS_COLOR[metrics.status]
+  return (
+    <div
+      style={{
+        marginBottom: 14,
+        padding: 12,
+        borderRadius: 9,
+        border: '1px solid var(--color-line)',
+        background: 'var(--color-surface)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <span style={{ width: 9, height: 9, borderRadius: '50%', background: color }} />
+        <span style={{ fontSize: 13, fontWeight: 600 }}>{metrics.name}</span>
+      </div>
+      <Metric label="Arrival (λ)" value={fmt(metrics.arrivalRateRps, ' rps')} delta={null} />
+      <Metric label="Capacity (μ)" value={metrics.serviceRateRps === null ? '— (uncapped)' : fmt(metrics.serviceRateRps, ' rps')} delta={null} />
+      <Metric label="Utilization (ρ)" value={formatUtilization(metrics.utilization)} delta={null} />
+      <Metric label="Wait (Wq)" value={fmt(metrics.waitTimeMs, ' ms')} delta={null} />
+      <Metric label="Response (Rc)" value={fmt(metrics.responseTimeMs, ' ms')} delta={null} />
+    </div>
+  )
+}
+
+function ComponentList({
+  result,
+  onFocusEntity,
+  selectedId,
+}: {
+  result: SimulationResult
+  onFocusEntity: (id: string) => void
+  selectedId: string | null
+}) {
+  const bottlenecks = new Set(result.summary.bottleneckIds)
+  return (
+    <div style={{ marginTop: 12 }}>
+      <div style={{ ...labelStyle, marginBottom: 6 }}>Components</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {result.components.map((c) => (
+          <button
+            key={c.componentId}
+            type="button"
+            onClick={() => onFocusEntity(c.componentId)}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'auto 1fr auto auto',
+              alignItems: 'center',
+              gap: 8,
+              width: '100%',
+              textAlign: 'left',
+              padding: '6px 8px',
+              borderRadius: 7,
+              border: `1px solid ${c.componentId === selectedId ? 'var(--color-line)' : 'transparent'}`,
+              background: c.componentId === selectedId ? 'var(--color-surface-hover)' : 'transparent',
+              color: 'var(--color-foreground)',
+              cursor: 'pointer',
+              fontSize: 12,
+            }}
+          >
+            {bottlenecks.has(c.componentId) ? (
+              <TriangleAlert size={12} color="#f87171" />
+            ) : (
+              <span style={{ width: 12 }} />
+            )}
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {c.name}
+            </span>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: 11,
+                color:
+                  c.status === 'overloaded'
+                    ? '#f87171'
+                    : c.status === 'warning'
+                      ? '#fbbf24'
+                      : 'var(--color-muted)',
+              }}
+            >
+              ρ {formatUtilization(c.utilization)}
+            </span>
+            <span
+              style={{
+                width: 9,
+                height: 9,
+                borderRadius: '50%',
+                background: c.utilization === null ? '#64748b' : STATUS_COLOR[c.status],
+              }}
+            />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Metric({
+  label,
+  value,
+  delta: deltaStr,
+}: {
+  label: string
+  value: string
+  delta: string | null
+}) {
   return (
     <div
       style={{
         display: 'flex',
         justifyContent: 'space-between',
+        alignItems: 'baseline',
         padding: '6px 0',
         fontSize: 13,
         borderBottom: '1px solid var(--color-line)',
       }}
     >
       <span style={{ color: 'var(--color-muted)' }}>{label}</span>
-      <span style={{ fontWeight: 600 }}>{value}</span>
+      <span style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
+        {deltaStr && <span style={{ fontSize: 11, color: 'var(--color-subtle)' }}>{deltaStr}</span>}
+        <span style={{ fontWeight: 600 }}>{value}</span>
+      </span>
     </div>
   )
 }
@@ -277,4 +354,35 @@ const inputStyle: React.CSSProperties = {
   fontFamily: 'var(--font-sans)',
   outline: 'none',
   boxSizing: 'border-box',
+}
+
+const primaryBtn: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 7,
+  flex: 1,
+  padding: '9px 14px',
+  borderRadius: 8,
+  border: '1px solid var(--color-line)',
+  background: 'var(--color-accent)',
+  color: 'var(--color-accent-foreground)',
+  fontSize: 13,
+  fontWeight: 600,
+  cursor: 'pointer',
+}
+
+const secondaryBtn: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 6,
+  padding: '9px 12px',
+  borderRadius: 8,
+  border: '1px solid var(--color-line)',
+  background: 'var(--color-surface)',
+  color: 'var(--color-foreground)',
+  fontSize: 12.5,
+  fontWeight: 600,
+  cursor: 'pointer',
 }

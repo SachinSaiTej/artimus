@@ -51,6 +51,7 @@ import {
 import { simulateWorkload, type SimulationResult } from '@artimus/simulation-engine'
 import { SimulatePanel } from './SimulatePanel'
 import { DEFAULT_ARRIVAL_RATE_RPS, pickDefaultEntry } from './sim-view'
+import { computeLoadSweep, type LoadSweep } from './sweep'
 
 type SelIds = { nodes: string[]; edges: string[] }
 type EditorMode = 'edit' | 'simulate'
@@ -104,6 +105,8 @@ export function EditorApp({
   const [simEntry, setSimEntry] = useState<string | null>(null)
   const [simRate, setSimRate] = useState<number>(DEFAULT_ARRIVAL_RATE_RPS)
   const [simResult, setSimResult] = useState<SimulationResult | null>(null)
+  const [simBaseline, setSimBaseline] = useState<SimulationResult | null>(null)
+  const [simSweep, setSimSweep] = useState<LoadSweep | null>(null)
 
   // Load the requested architecture whenever the id changes.
   useEffect(() => {
@@ -126,6 +129,10 @@ export function EditorApp({
         setSelIds({ nodes: [], edges: [] })
         setSaveState('idle')
         setStatus('ready')
+        setSimEntry(null)
+        setSimResult(null)
+        setSimBaseline(null)
+        setSimSweep(null)
         historyRef.current = emptyHistory()
         setHistoryVersion((v) => v + 1)
         bumpDoc()
@@ -244,12 +251,12 @@ export function EditorApp({
     const entry = simEntry ?? pickDefaultEntry(doc)
     if (!entry) {
       setSimResult(null)
+      setSimSweep(null)
       return
     }
     if (entry !== simEntry) setSimEntry(entry)
-    setSimResult(
-      simulateWorkload(doc, { entryComponentId: entry, arrivalRatePerSec: simRate }),
-    )
+    setSimResult(simulateWorkload(doc, { entryComponentId: entry, arrivalRatePerSec: simRate }))
+    setSimSweep(computeLoadSweep(doc, entry, { referenceRate: simRate }))
   }, [simEntry, simRate])
 
   // Auto-run in Simulate mode whenever the workload or document changes.
@@ -555,10 +562,15 @@ export function EditorApp({
             rate={simRate}
             components={componentList}
             result={simResult}
+            baseline={simBaseline}
+            sweep={simSweep}
+            selectedComponentId={selIds.nodes[0] ?? null}
             onEntryChange={setSimEntry}
             onRateChange={setSimRate}
             onRun={runSimulation}
             onFocusEntity={focusEntity}
+            onSetBaseline={() => setSimBaseline(simResult)}
+            onClearBaseline={() => setSimBaseline(null)}
           />
         ) : (
           <Inspector
