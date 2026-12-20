@@ -29,7 +29,7 @@
 | **M3** — Visual editor (§17) | ✅ Done | React Flow editor + dashboard shell: iconed palette, drag-to-add, move, connect, delete, properties inspector, live validation, undo/redo. 44 editor tests. | merged to `main` |
 | **M4** — Simulation engine (§18) | ✅ Done | `@artimus/simulation-engine`: deterministic **analytical** model (flow propagation + M/M/1 queueing) → utilization, latency, throughput, bottlenecks, saturation. 22 tests + dev CLI. | merged to `main` |
 | **M5** — Simulation dashboard (§19) | ✅ Done | In-editor Simulate mode: workload controls, canvas utilization overlay, metrics, load-sweep chart, drill-down, baseline compare. 57 web tests. | merged to `main` |
-| **M6** — Failure & recovery (§20) | ⬜ Not started | Fault injection (outage/degrade/latency), recovery, baseline-vs-fault | — |
+| **M6** — Failure & recovery (§20) | ✅ Done | Fault injection as AAL document transforms (component/connection outage, capacity degradation, latency increase), run on degraded doc, baseline-vs-healthy compare, canvas DOWN/impacted overlay. 7 engine + 8 web fault tests. | merged to `main` |
 | **M7** — Hardening & public demo (§21) | ⬜ Not started | Tests, perf baseline, security review, docs, deploy demo | — |
 
 **Legend:** ✅ done · 🚧 in progress · ⬜ not started.
@@ -957,16 +957,16 @@ configured workload.
 
 ## 20. Milestone 6 --- Failure and recovery
 
--   [ ] Implement component outage.
--   [ ] Implement connection outage.
--   [ ] Implement capacity degradation.
--   [ ] Implement latency degradation.
--   [ ] Implement recovery configuration.
--   [ ] Visualize impacted components.
--   [ ] Compare baseline and failure runs.
--   [ ] Add tests for supported failure modes.
+-   [x] Implement component outage. — `applyFaults` removes the component + its edges.
+-   [x] Implement connection outage. — removes just that edge.
+-   [x] Implement capacity degradation. — scales `serviceRateRps` by `remainingFraction`.
+-   [x] Implement latency degradation. — `latency_increase` (`factor` ×, `addMs` +).
+-   [~] Implement recovery configuration. — **Deferred**: temporal auto-heal needs the stochastic/time-stepped mode (post-Phase-1). Steady-state "recovery" = re-run without the fault (healthy baseline).
+-   [x] Visualize impacted components. — canvas overlay: outaged = dimmed + red dashed + `DOWN`; impacted = amber border (diffed via `computeImpactedComponents`).
+-   [x] Compare baseline and failure runs. — Simulate panel runs healthy + degraded, shows "vs healthy" deltas.
+-   [x] Add tests for supported failure modes. — 7 engine (`faults.test.ts`) + 8 web (`editor-fault-view.test.ts`).
 
-**Exit criterion:** A user can compare normal and degraded scenarios.
+**Exit criterion:** A user can compare normal and degraded scenarios. ✅ Met — faults are injected in the Simulate panel and the canvas/metrics show the degraded run against the healthy baseline.
 
 ## 21. Milestone 7 --- Hardening and public demo
 
