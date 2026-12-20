@@ -17,6 +17,8 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
   const { icon: Icon, accent, categoryLabel } = getPresentation(data.type, def?.category)
   const sim = data.sim
   const simColor = sim ? (sim.utilization === null ? '#64748b' : STATUS_COLOR[sim.status]) : null
+  const outage = data.fault === 'outage'
+  const impacted = data.fault === 'impacted'
   const ring = data.invalid ? '#f87171' : (simColor ?? accent)
 
   return (
@@ -28,10 +30,13 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
         minWidth: 168,
         padding: '10px 14px',
         borderRadius: 10,
-        border: `1px solid ${data.invalid ? '#f87171' : simColor ?? 'var(--color-line)'}`,
+        border: outage
+          ? '1px dashed #f87171'
+          : `1px solid ${data.invalid ? '#f87171' : impacted ? '#fbbf24' : simColor ?? 'var(--color-line)'}`,
         borderLeft: `3px solid ${simColor ?? accent}`,
         background: 'var(--color-surface)',
         color: 'var(--color-foreground)',
+        opacity: outage ? 0.55 : 1,
         fontFamily: 'var(--font-sans)',
         boxShadow: selected
           ? `0 0 0 2px ${ring}, 0 6px 16px rgba(0,0,0,.45)`
@@ -64,7 +69,7 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
           {categoryLabel}
         </span>
       </span>
-      {sim && (
+      {outage ? (
         <span
           style={{
             marginLeft: 'auto',
@@ -72,15 +77,35 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
             padding: '2px 7px',
             borderRadius: 999,
             fontSize: 10.5,
-            fontWeight: 700,
+            fontWeight: 800,
+            letterSpacing: 0.4,
             fontFamily: 'var(--font-mono)',
-            color: simColor ?? 'var(--color-muted)',
-            background: `color-mix(in srgb, ${simColor ?? '#64748b'} 18%, transparent)`,
+            color: '#f87171',
+            background: 'color-mix(in srgb, #f87171 18%, transparent)',
           }}
-          title="Utilization (ρ = arrival / capacity)"
+          title="Component is down (fault injected)"
         >
-          {formatUtilization(sim.utilization)}
+          DOWN
         </span>
+      ) : (
+        sim && (
+          <span
+            style={{
+              marginLeft: 'auto',
+              flexShrink: 0,
+              padding: '2px 7px',
+              borderRadius: 999,
+              fontSize: 10.5,
+              fontWeight: 700,
+              fontFamily: 'var(--font-mono)',
+              color: simColor ?? 'var(--color-muted)',
+              background: `color-mix(in srgb, ${simColor ?? '#64748b'} 18%, transparent)`,
+            }}
+            title="Utilization (ρ = arrival / capacity)"
+          >
+            {formatUtilization(sim.utilization)}
+          </span>
+        )
       )}
       <Handle type="source" position={Position.Right} style={handleStyle} />
     </div>

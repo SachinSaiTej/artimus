@@ -4,9 +4,10 @@
  * component drill-down, and A/B comparison against a captured baseline.
  */
 import { Play, Zap, TriangleAlert, Flag, X } from 'lucide-react'
-import type { ComponentMetrics, SimulationResult } from '@artimus/simulation-engine'
+import type { ComponentMetrics, Fault, SimulationResult } from '@artimus/simulation-engine'
 import { STATUS_COLOR, formatUtilization } from './sim-view'
 import { SweepChart } from './SweepChart'
+import { FaultsEditor } from './FaultsEditor'
 import type { LoadSweep } from './sweep'
 
 function fmt(n: number | null, unit = ''): string {
@@ -25,30 +26,44 @@ export function SimulatePanel({
   entryId,
   rate,
   components,
+  connections,
   result,
   baseline,
+  comparisonLabel,
   sweep,
   selectedComponentId,
+  faults,
+  labelFor,
   onEntryChange,
   onRateChange,
   onRun,
   onFocusEntity,
   onSetBaseline,
   onClearBaseline,
+  onAddFault,
+  onRemoveFault,
+  onClearFaults,
 }: {
   entryId: string | null
   rate: number
   components: { id: string; name: string }[]
+  connections: { id: string; label: string }[]
   result: SimulationResult | null
   baseline: SimulationResult | null
+  comparisonLabel: string
   sweep: LoadSweep | null
   selectedComponentId: string | null
+  faults: Fault[]
+  labelFor: (id: string) => string
   onEntryChange: (id: string) => void
   onRateChange: (rate: number) => void
   onRun: () => void
   onFocusEntity: (id: string) => void
   onSetBaseline: () => void
   onClearBaseline: () => void
+  onAddFault: (fault: Fault) => void
+  onRemoveFault: (index: number) => void
+  onClearFaults: () => void
 }) {
   const selected = selectedComponentId
     ? result?.components.find((c) => c.componentId === selectedComponentId) ?? null
@@ -129,6 +144,16 @@ export function SimulatePanel({
         </div>
       </div>
 
+      <FaultsEditor
+        faults={faults}
+        components={components}
+        connections={connections}
+        labelFor={labelFor}
+        onAdd={onAddFault}
+        onRemove={onRemoveFault}
+        onClear={onClearFaults}
+      />
+
       {/* Results */}
       <div style={{ flex: 1, overflowY: 'auto', padding: 14 }}>
         {!result ? (
@@ -138,7 +163,7 @@ export function SimulatePanel({
         ) : (
           <>
             {selected && <DrillDown metrics={selected} />}
-            <Summary result={result} baseline={baseline} />
+            <Summary result={result} baseline={baseline} comparisonLabel={comparisonLabel} />
             {sweep && sweep.points.length > 1 && (
               <div style={{ margin: '14px 0' }}>
                 <SweepChart sweep={sweep} currentRate={rate} />
@@ -178,9 +203,11 @@ export function SimulatePanel({
 function Summary({
   result,
   baseline,
+  comparisonLabel,
 }: {
   result: SimulationResult
   baseline: SimulationResult | null
+  comparisonLabel: string
 }) {
   const s = result.summary
   const b = baseline?.summary ?? null
@@ -199,7 +226,9 @@ function Summary({
       >
         {s.saturated ? <TriangleAlert size={14} /> : <Zap size={14} />}
         {s.saturated ? 'Saturated' : 'Healthy'}
-        {baseline && <span style={{ color: 'var(--color-subtle)', fontWeight: 400 }}>· vs baseline</span>}
+        {baseline && (
+          <span style={{ color: 'var(--color-subtle)', fontWeight: 400 }}>· {comparisonLabel}</span>
+        )}
       </div>
 
       <Metric label="Throughput" value={fmt(s.throughputRps, ' rps')} delta={delta(s.throughputRps, b?.throughputRps ?? null, ' rps')} />
