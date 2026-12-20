@@ -28,7 +28,7 @@
 | **M2** — Backend & persistence (§16) | ✅ Done (local-first) | IndexedDB behind `ArtimusRepository` seam: projects, architectures, save/reload, versions, import/export — owner-verified persisting. FastAPI+Postgres cloud slice deferred behind the same seam. | merged to `main` |
 | **M3** — Visual editor (§17) | ✅ Done | React Flow editor + dashboard shell: iconed palette, drag-to-add, move, connect, delete, properties inspector, live validation, undo/redo. 44 editor tests. | merged to `main` |
 | **M4** — Simulation engine (§18) | ✅ Done | `@artimus/simulation-engine`: deterministic **analytical** model (flow propagation + M/M/1 queueing) → utilization, latency, throughput, bottlenecks, saturation. 22 tests + dev CLI. | merged to `main` |
-| **M5** — Simulation dashboard (§19) | ⬜ Not started | Run controls, metrics tables, time-series charts, bottlenecks, compare | — |
+| **M5** — Simulation dashboard (§19) | ✅ Done | In-editor Simulate mode: workload controls, canvas utilization overlay, metrics, load-sweep chart, drill-down, baseline compare. 57 web tests. | merged to `main` |
 | **M6** — Failure & recovery (§20) | ⬜ Not started | Fault injection (outage/degrade/latency), recovery, baseline-vs-fault | — |
 | **M7** — Hardening & public demo (§21) | ⬜ Not started | Tests, perf baseline, security review, docs, deploy demo | — |
 
@@ -941,16 +941,16 @@ verified via the dev CLI on `examples/ecommerce-checkout.aal.json` (deterministi
 
 ## 19. Milestone 5 --- Simulation dashboard
 
--   [ ] Add simulation controls.
--   [ ] Show run status.
--   [ ] Show overall metrics.
--   [ ] Show component-level metrics.
--   [ ] Add time-series visualization.
--   [ ] Highlight bottlenecks.
--   [ ] Add component drill-down.
--   [ ] Add baseline comparison.
--   [ ] Label metric units and assumptions.
--   [ ] Add UI tests.
+-   [x] Add simulation controls. *(entry + arrival rate, pre-filled 1000 rps)*
+-   [x] Show run status. *(healthy/saturated; auto-run on change)*
+-   [x] Show overall metrics. *(throughput, end-to-end latency, saturation)*
+-   [x] Show component-level metrics. *(per-component table: λ, ρ, status)*
+-   [x] Add time-series visualization. *(load-sweep chart: throughput vs arrival rate, saturation knee)*
+-   [x] Highlight bottlenecks. *(canvas coloring + worst-first marks in list)*
+-   [x] Add component drill-down. *(select a node → λ/μ/ρ/wait/Rc detail card)*
+-   [x] Add baseline comparison. *(capture a run, see throughput/latency deltas)*
+-   [x] Label metric units and assumptions. *(panel footer + units)*
+-   [x] Add UI tests. *(sim-view + sweep helpers; 57 web tests)*
 
 **Exit criterion:** A user can understand how the model behaves under a
 configured workload.
