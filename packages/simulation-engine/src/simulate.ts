@@ -15,6 +15,7 @@
  * Deterministic ⇒ reproducible: same document + workload ⇒ identical result.
  */
 import type { AalComponent, AalDocument, AalScenario, AalWorkload } from '@artimus/aal-spec'
+import { applyFaults } from './faults'
 import { buildGraph, topologicalOrder, type CompiledGraph } from './graph'
 import type {
   ComponentMetrics,
@@ -163,7 +164,8 @@ export function simulateWorkload(
 ): SimulationResult {
   const seed = options.seed ?? 0
   const warningUtilization = options.warningUtilization ?? DEFAULT_WARNING_UTILIZATION
-  const graph = buildGraph(doc)
+  const effectiveDoc = options.faults?.length ? applyFaults(doc, options.faults) : doc
+  const graph = buildGraph(effectiveDoc)
   const warnings: SimulationWarning[] = [...graph.warnings]
   const entry = workload.entryComponentId
   const entryRate = workload.arrivalRatePerSec
@@ -174,7 +176,7 @@ export function simulateWorkload(
       message: `Workload entry component '${entry}' does not exist.`,
       entityIds: [entry],
     })
-    const components = doc.components.map((c) => componentMetrics(c, 0, warningUtilization))
+    const components = effectiveDoc.components.map((c) => componentMetrics(c, 0, warningUtilization))
     return emptyResult(scenarioId, seed, entry, entryRate, components, warnings)
   }
 
@@ -188,7 +190,7 @@ export function simulateWorkload(
   }
 
   const load = propagateLoad(graph, order, backEdges, entry, entryRate)
-  const components = doc.components.map((c) =>
+  const components = effectiveDoc.components.map((c) =>
     componentMetrics(c, load.get(c.id) ?? 0, warningUtilization),
   )
 
