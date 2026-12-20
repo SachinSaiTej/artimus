@@ -2,6 +2,7 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { getComponentTypeDef } from '@artimus/aal-spec'
 import { getPresentation } from './presentation'
+import { STATUS_COLOR, formatUtilization } from './sim-view'
 import type { ComponentNode as ComponentNodeType } from './aal-mapping'
 
 const handleStyle: React.CSSProperties = {
@@ -14,7 +15,9 @@ const handleStyle: React.CSSProperties = {
 export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) {
   const def = getComponentTypeDef(data.type)
   const { icon: Icon, accent, categoryLabel } = getPresentation(data.type, def?.category)
-  const ring = data.invalid ? '#f87171' : accent
+  const sim = data.sim
+  const simColor = sim ? (sim.utilization === null ? '#64748b' : STATUS_COLOR[sim.status]) : null
+  const ring = data.invalid ? '#f87171' : (simColor ?? accent)
 
   return (
     <div
@@ -25,8 +28,8 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
         minWidth: 168,
         padding: '10px 14px',
         borderRadius: 10,
-        border: `1px solid ${data.invalid ? '#f87171' : 'var(--color-line)'}`,
-        borderLeft: `3px solid ${accent}`,
+        border: `1px solid ${data.invalid ? '#f87171' : simColor ?? 'var(--color-line)'}`,
+        borderLeft: `3px solid ${simColor ?? accent}`,
         background: 'var(--color-surface)',
         color: 'var(--color-foreground)',
         fontFamily: 'var(--font-sans)',
@@ -34,7 +37,9 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
           ? `0 0 0 2px ${ring}, 0 6px 16px rgba(0,0,0,.45)`
           : data.invalid
             ? '0 0 0 1px #f87171, 0 1px 2px rgba(0,0,0,.4)'
-            : '0 1px 2px rgba(0,0,0,.4)',
+            : simColor
+              ? `0 0 0 1px ${simColor}, 0 1px 2px rgba(0,0,0,.4)`
+              : '0 1px 2px rgba(0,0,0,.4)',
         transition: 'box-shadow .12s ease',
       }}
     >
@@ -59,6 +64,24 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
           {categoryLabel}
         </span>
       </span>
+      {sim && (
+        <span
+          style={{
+            marginLeft: 'auto',
+            flexShrink: 0,
+            padding: '2px 7px',
+            borderRadius: 999,
+            fontSize: 10.5,
+            fontWeight: 700,
+            fontFamily: 'var(--font-mono)',
+            color: simColor ?? 'var(--color-muted)',
+            background: `color-mix(in srgb, ${simColor ?? '#64748b'} 18%, transparent)`,
+          }}
+          title="Utilization (ρ = arrival / capacity)"
+        >
+          {formatUtilization(sim.utilization)}
+        </span>
+      )}
       <Handle type="source" position={Position.Right} style={handleStyle} />
     </div>
   )

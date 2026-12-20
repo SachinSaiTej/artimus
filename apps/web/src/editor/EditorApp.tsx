@@ -48,8 +48,12 @@ import {
   undo as histUndo,
   type History,
 } from './history'
+import { simulateWorkload, type SimulationResult } from '@artimus/simulation-engine'
+import { SimulatePanel } from './SimulatePanel'
+import { DEFAULT_ARRIVAL_RATE_RPS, pickDefaultEntry } from './sim-view'
 
 type SelIds = { nodes: string[]; edges: string[] }
+type EditorMode = 'edit' | 'simulate'
 
 function mergeConfig(
   base: Record<string, unknown>,
@@ -94,6 +98,12 @@ export function EditorApp({
   // Bumped on every mutation of docRef so validation + derived views recompute.
   const [docVersion, setDocVersion] = useState(0)
   const bumpDoc = useCallback(() => setDocVersion((v) => v + 1), [])
+
+  // Simulation (Simulate mode).
+  const [mode, setMode] = useState<EditorMode>('edit')
+  const [simEntry, setSimEntry] = useState<string | null>(null)
+  const [simRate, setSimRate] = useState<number>(DEFAULT_ARRIVAL_RATE_RPS)
+  const [simResult, setSimResult] = useState<SimulationResult | null>(null)
 
   // Load the requested architecture whenever the id changes.
   useEffect(() => {
@@ -226,6 +236,40 @@ export function EditorApp({
       }),
     )
   }, [issues, setNodes])
+
+  // --- Simulation ---
+  const runSimulation = useCallback(() => {
+    const doc = docRef.current
+    if (!doc) return
+    const entry = simEntry ?? pickDefaultEntry(doc)
+    if (!entry) {
+      setSimResult(null)
+      return
+    }
+    if (entry !== simEntry) setSimEntry(entry)
+    setSimResult(
+      simulateWorkload(doc, { entryComponentId: entry, arrivalRatePerSec: simRate }),
+    )
+  }, [simEntry, simRate])
+
+  // Auto-run in Simulate mode whenever the workload or document changes.
+  useEffect(() => {
+    if (mode !== 'simulate') return
+    runSimulation()
+  }, [mode, docVersion, runSimulation])
+
+  // Overlay per-component simulation status onto the nodes (Simulate mode only).
+  useEffect(() => {
+    const metricsById = new Map(simResult?.components.map((c) => [c.componentId, c]) ?? [])
+    setNodes((ns: ComponentNode[]) =>
+      ns.map((n) => {
+        const m = mode === 'simulate' && simResult ? metricsById.get(n.id) : undefined
+        const next = m ? { utilization: m.utilization, status: m.status } : undefined
+        if (!next && !n.data.sim) return n
+        return { ...n, data: { ...n.data, sim: next } }
+      }),
+    )
+  }, [simResult, mode, setNodes])
 
   // --- Canvas event handlers ---
   const handleNodesChange = useCallback<typeof onNodesChange>(
@@ -435,6 +479,12 @@ export function EditorApp({
     [docVersion],
   )
 
+  const componentList = useMemo(
+    () => docRef.current?.components.map((c) => ({ id: c.id, name: c.name })) ?? [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [docVersion],
+  )
+
   const errorCount = issues.filter((i) => i.severity === 'error').length
   const warningCount = issues.length - errorCount
 
@@ -451,6 +501,8 @@ export function EditorApp({
         warningCount={0}
         canUndo={false}
         canRedo={false}
+        mode={mode}
+        onModeChange={setMode}
         onUndo={doUndo}
         onRedo={doRedo}
         onSave={handleSave}
@@ -474,6 +526,8 @@ export function EditorApp({
       warningCount={warningCount}
       canUndo={canUndo}
       canRedo={canRedo}
+      mode={mode}
+      onModeChange={setMode}
       onUndo={doUndo}
       onRedo={doRedo}
       onSave={handleSave}
@@ -495,15 +549,28 @@ export function EditorApp({
             onAddComponent={handleAddComponent}
           />
         </ReactFlowProvider>
-        <Inspector
-          selection={selection}
-          summary={summary}
-          issues={issues}
-          componentName={componentName}
-          onComponentChange={handleComponentChange}
-          onConnectionChange={handleConnectionChange}
-          onFocusEntity={focusEntity}
-        />
+        {mode === 'simulate' ? (
+          <SimulatePanel
+            entryId={simEntry}
+            rate={simRate}
+            components={componentList}
+            result={simResult}
+            onEntryChange={setSimEntry}
+            onRateChange={setSimRate}
+            onRun={runSimulation}
+            onFocusEntity={focusEntity}
+          />
+        ) : (
+          <Inspector
+            selection={selection}
+            summary={summary}
+            issues={issues}
+            componentName={componentName}
+            onComponentChange={handleComponentChange}
+            onConnectionChange={handleConnectionChange}
+            onFocusEntity={focusEntity}
+          />
+        )}
       </div>
     </Frame>
   )
@@ -517,6 +584,8 @@ function Frame({
   warningCount,
   canUndo,
   canRedo,
+  mode,
+  onModeChange,
   onUndo,
   onRedo,
   onSave,
@@ -530,6 +599,8 @@ function Frame({
   warningCount: number
   canUndo: boolean
   canRedo: boolean
+  mode: EditorMode
+  onModeChange: (mode: EditorMode) => void
   onUndo: () => void
   onRedo: () => void
   onSave: () => void
@@ -554,6 +625,8 @@ function Frame({
         warningCount={warningCount}
         canUndo={canUndo}
         canRedo={canRedo}
+        mode={mode}
+        onModeChange={onModeChange}
         onUndo={onUndo}
         onRedo={onRedo}
         onSave={onSave}
