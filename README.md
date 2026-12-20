@@ -9,39 +9,67 @@ simulate how they behave under traffic, capacity limits, and failures.
 > boundaries reserved in Phase 1. See `ARTIMUS_MASTER_CHECKLIST.md` (the
 > top-level source of truth and progress tracker).
 
+## What it does today
+
+- **Dashboard** — projects & architectures, create / rename / duplicate /
+  archive / delete, import AAL JSON, and one-click **Load sample**.
+- **Visual editor** — React Flow canvas: iconed palette, drag-to-add, move,
+  connect, delete, a properties inspector, live validation, and undo/redo.
+- **AAL** — every architecture is a validated AAL v1 document (vendor-neutral
+  JSON). Import/export round-trips through a Zod schema.
+- **Simulation** — deterministic analytical model (flow propagation + M/M/1
+  queueing): per-component utilization, latency, throughput, bottlenecks, a
+  load-sweep chart, and baseline comparison.
+- **Failure injection** — component/connection outage, capacity degradation,
+  latency increase, modeled as document transforms; the canvas shows DOWN /
+  impacted overlays and the panel compares degraded vs healthy.
+- **Local-first** — all data persists in the browser's IndexedDB behind the
+  `ArtimusRepository` seam. No backend, no account, no secrets.
+
 ## Monorepo layout
 
 ```
 artimus/
   apps/
-    web/                 # Vite + React + TS editor (currently tldraw; editor lib under evaluation)
+    web/                 # Vite + React + TS app: dashboard + React Flow editor + simulate
   packages/
-    aal-spec/            # AAL v1 schema, types, parser/serializer, fixtures  (M1)
-    simulation-engine/   # deterministic discrete-event simulation            (M4)
-    shared-contracts/    # DTOs / API contracts shared web ⇄ api              (M2)
-  services/
-    api/                 # FastAPI + Postgres (added at Milestone 2)
+    aal-spec/            # AAL v1 schema (Zod), types, catalogue, parser/serializer   (M1)
+    simulation-engine/   # deterministic analytical simulation + fault injection      (M4/M6)
   docs/
+    aal/                 # AAL spec, catalogue, validation rules, JSON schema
+    simulation/          # simulation model assumptions & limitations
+    performance/         # performance baseline
     product/             # PRD, UX references, scope
-  scripts/
+  examples/              # sample AAL architectures
   ARTIMUS_MASTER_CHECKLIST.md
+  SECURITY.md
 ```
 
 ## Status
 
-- **Workspace:** npm workspaces. `apps/web` carries its own `node_modules` for now;
-  a root `npm install` to hoist happens when the first shared package is wired.
-- **Current milestone:** M0 complete (audit + plan). Next: editor-library spike
-  (React Flow vs tldraw) → M1 AAL v1.
-- **Decisions locked:** Vite SPA (not Next.js); local-first persistence now,
-  FastAPI + Postgres at M2; monorepo layout.
+Phase 1 milestones **M0–M7 complete**. Local-first; a FastAPI + Postgres backend
+is deferred behind the unchanged `ArtimusRepository` seam.
 
 ## Develop
 
 ```bash
-npm run dev          # runs apps/web at http://localhost:5173
-npm run verify:web   # boundary check + typecheck for apps/web
+npm install
+npm run dev          # apps/web at http://127.0.0.1:5173  (use 127.0.0.1, not localhost)
+npm run verify       # typecheck + tests across all workspaces
+npm run build        # production build → apps/web/dist
 ```
 
-See `apps/web/HANDOFF.md` for the detailed engineering state of the web app
-(carried over from the pre-Artimus "architecture-canvas" rendering engine).
+> Tip: Vite binds IPv4 `127.0.0.1`; open that host rather than `localhost`
+> (which can resolve to IPv6 and refuse the connection).
+
+## Deploy
+
+Static SPA. Configured for Vercel via `vercel.json`
+(`buildCommand: npm run build`, output `apps/web/dist`). Any static host works —
+serve `apps/web/dist` with an SPA fallback to `index.html`.
+
+## Learn the AAL
+
+See `LEARNME.md` for a hands-on AAL tutorial and `docs/aal/` for the full spec.
+Load the bundled sample from the dashboard, or import
+`examples/ecommerce-checkout.aal.json`.
