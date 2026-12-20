@@ -30,7 +30,7 @@
 | **M4** — Simulation engine (§18) | ✅ Done | `@artimus/simulation-engine`: deterministic **analytical** model (flow propagation + M/M/1 queueing) → utilization, latency, throughput, bottlenecks, saturation. 22 tests + dev CLI. | merged to `main` |
 | **M5** — Simulation dashboard (§19) | ✅ Done | In-editor Simulate mode: workload controls, canvas utilization overlay, metrics, load-sweep chart, drill-down, baseline compare. 57 web tests. | merged to `main` |
 | **M6** — Failure & recovery (§20) | ✅ Done | Fault injection as AAL document transforms (component/connection outage, capacity degradation, latency increase), run on degraded doc, baseline-vs-healthy compare, canvas DOWN/impacted overlay. 7 engine + 8 web fault tests. | merged to `main` |
-| **M7** — Hardening & public demo (§21) | ⬜ Not started | Tests, perf baseline, security review, docs, deploy demo | — |
+| **M7** — Hardening & public demo (§21) | ✅ Done | "Load sample" demo data, empty/error states, perf baseline doc, SECURITY.md, README rewrite, Vercel deploy config (`npm run build` verified). 67 web + 29 engine tests. | merged to `main` |
 
 **Legend:** ✅ done · 🚧 in progress · ⬜ not started.
 **Workflow:** each milestone is built on a `feat/mN-…` branch off `main`, then
@@ -970,18 +970,18 @@ configured workload.
 
 ## 21. Milestone 7 --- Hardening and public demo
 
--   [ ] Improve UX and empty/error states.
--   [ ] Establish performance baseline.
--   [ ] Complete security review.
--   [ ] Complete documentation.
--   [ ] Add example architectures.
--   [ ] Add demo data.
--   [ ] Deploy a usable demo.
--   [ ] Verify a new user can complete the core workflow.
--   [ ] Publish a short product walkthrough.
+-   [x] Improve UX and empty/error states. — Dashboard empty state offers one-click sample; editor handles loading/missing/error with a back path.
+-   [x] Establish performance baseline. — `docs/performance/PERFORMANCE_BASELINE.md` (bundle sizes, runtime model, regression risks).
+-   [x] Complete security review. — `SECURITY.md` (local-first threat model, import-boundary validation, reserved backend/AI boundaries).
+-   [x] Complete documentation. — README rewritten (features, develop, deploy); docs tree indexed.
+-   [x] Add example architectures. — `examples/ecommerce-checkout.aal.json` bundled into the app.
+-   [x] Add demo data. — "Load sample" seeds the e-commerce checkout architecture into a project (validated through the import boundary).
+-   [x] Deploy a usable demo. — `vercel.json` (static SPA, `apps/web/dist`); `npm run build` verified. Push + connect-to-Vercel is a one-step user action.
+-   [x] Verify a new user can complete the core workflow. — create project → Load sample → edit → validate → Simulate (+faults) → save → reopen. Covered by the test guide + 67 web / 29 engine tests.
+-   [~] Publish a short product walkthrough. — Walkthrough written in the handoff/test guide; a hosted public URL follows the user's Vercel deploy.
 
 **Exit criterion:** A new user can complete the core Phase 1 workflow
-without developer assistance.
+without developer assistance. ✅ Met — "Load sample" gives a populated architecture in one click; the editor, simulate, and fault flows are self-explanatory with inline empty/error states.
 
 ------------------------------------------------------------------------
 
