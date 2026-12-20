@@ -1,0 +1,97 @@
+# Artimus — Manual Test Guide
+
+What to test, exactly, to confirm Phase 1 works end to end. Automated coverage
+(110 tests) already guards the units; this is the human acceptance pass.
+
+## Setup
+
+```bash
+npm install
+npm run dev
+```
+
+Open **http://127.0.0.1:5173** — use `127.0.0.1`, not `localhost` (Vite binds
+IPv4; `localhost` may resolve to IPv6 and refuse the connection).
+
+> Data lives in the browser's IndexedDB per origin. To start clean, clear site
+> data for the origin (DevTools → Application → Storage).
+
+## 1. Dashboard & projects
+
+1. On first load you land on the dashboard. **Create a project** (＋ next to
+   "Projects"), name it, press Enter.
+2. Rename it (pencil), **duplicate** it (copy), **archive** it, toggle "Show
+   archived", **unarchive**. Expect each to reflect immediately.
+3. Select a project with no architectures → expect the empty state with a
+   **"Load sample architecture"** button.
+
+## 2. Load the sample (fastest path to a populated model)
+
+1. Click **Load sample** (header) or the empty-state button.
+2. Expect to be routed into the editor with the **E-commerce Checkout** model:
+   9 components, 9 connections, laid out and connected.
+
+## 3. Editor — build & edit
+
+1. **Drag** a component type from the left palette onto the canvas → a node
+   appears with its icon + category.
+2. **Connect** two nodes by dragging from a node's right handle to another's
+   left handle → an edge appears (style varies by connection type: solid sync,
+   dashed async, dotted replication).
+3. **Select** a node/edge → the **Inspector** (right) shows its properties; edit
+   name / config (capacity, latency, calls-per-request) and see it apply.
+4. **Delete**: select + press Delete/Backspace, or use the toolbar delete button.
+5. **Undo / redo** (top bar) across add / move / connect / delete / edit —
+   expect each action to be one step.
+6. **Live validation**: create an invalid state (e.g. a dangling connection or a
+   duplicate name) → the node shows a red ring and the top-bar badge shows the
+   error count.
+
+## 4. Save & reload (persistence)
+
+1. Click **Save** → state goes `dirty → saving → saved`.
+2. **Reload the page** → the editor restores the same architecture (hash route).
+3. Go **Back** to the dashboard → the architecture card shows the updated
+   component/connection counts and "updated" time.
+4. Reopen it → identical to what you saved.
+
+## 5. Import / export
+
+1. From the dashboard, **Import JSON** → pick
+   `examples/ecommerce-checkout.aal.json` → opens as a new architecture.
+2. Import a **malformed** JSON file → expect a surfaced error, no partial import.
+
+## 6. Simulate
+
+1. In the editor, switch the top-bar toggle to **Simulate**.
+2. An **entry** and a default **workload rate** (1,000 rps) are pre-filled.
+   Adjust the rate.
+3. Expect:
+   - **Canvas overlay**: each node tinted by utilization (green/amber/red) with a
+     ρ badge.
+   - **Summary**: throughput, end-to-end latency, bottleneck, saturation.
+   - **Component list**: per-component arrival rate, utilization, latency, status.
+   - **Load-sweep chart**: throughput vs arrival rate, with the saturation point.
+4. Push the rate up until a component saturates (ρ ≥ 1) → it turns red and is
+   flagged as the bottleneck.
+5. **Baseline compare**: run, change the rate, run again → deltas shown "vs
+   baseline".
+
+## 7. Failure injection (M6)
+
+1. In Simulate mode, open the **Faults** editor.
+2. Add a **component outage** on a mid-graph service → that node renders
+   **dimmed + red dashed + DOWN**; dependent nodes get an **amber** (impacted)
+   border; downstream load/latency change.
+3. Try **connection outage**, **capacity degradation** (e.g. ×0.5), and
+   **latency increase** (+ms / ×factor).
+4. Expect the comparison to switch to **"vs healthy"** so you see the fault's
+   impact against the undegraded run.
+5. **Clear faults** → returns to the healthy run.
+
+## Pass criteria
+
+- The full loop **create → load sample → edit → validate → save → reload →
+  simulate → inject fault → compare** works without console errors.
+- `npm run verify` is green (typecheck + 110 tests).
+- `npm run build` succeeds and `npm run preview` serves a working app.
