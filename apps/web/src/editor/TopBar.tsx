@@ -8,9 +8,12 @@ import {
   CheckCircle2,
   Undo2,
   Redo2,
+  Pencil,
+  Activity,
 } from 'lucide-react'
 
 export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
+export type EditorMode = 'edit' | 'simulate'
 
 const STATUS_LABEL: Record<SaveState, string> = {
   idle: 'Up to date',
@@ -36,6 +39,8 @@ export function EditorTopBar({
   warningCount,
   canUndo,
   canRedo,
+  mode,
+  onModeChange,
   onUndo,
   onRedo,
   onSave,
@@ -48,6 +53,8 @@ export function EditorTopBar({
   warningCount: number
   canUndo: boolean
   canRedo: boolean
+  mode: EditorMode
+  onModeChange: (mode: EditorMode) => void
   onUndo: () => void
   onRedo: () => void
   onSave: () => void
@@ -98,6 +105,8 @@ export function EditorTopBar({
 
       <div style={{ flex: 1 }} />
 
+      <ModeToggle mode={mode} onModeChange={onModeChange} />
+
       <div style={{ display: 'flex', gap: 2 }}>
         <HistoryButton title="Undo (⌘Z)" disabled={!canUndo} onClick={onUndo}>
           <Undo2 size={15} />
@@ -138,6 +147,55 @@ export function EditorTopBar({
         Save
       </button>
     </header>
+  )
+}
+
+function ModeToggle({
+  mode,
+  onModeChange,
+}: {
+  mode: EditorMode
+  onModeChange: (mode: EditorMode) => void
+}) {
+  const seg = (m: EditorMode, label: string, Icon: typeof Pencil) => {
+    const active = mode === m
+    return (
+      <button
+        type="button"
+        onClick={() => onModeChange(m)}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '6px 12px',
+          borderRadius: 7,
+          border: 'none',
+          background: active ? 'var(--color-accent)' : 'transparent',
+          color: active ? 'var(--color-accent-foreground)' : 'var(--color-muted)',
+          fontSize: 12.5,
+          fontWeight: 600,
+          cursor: 'pointer',
+        }}
+      >
+        <Icon size={14} />
+        {label}
+      </button>
+    )
+  }
+  return (
+    <div
+      style={{
+        display: 'flex',
+        gap: 2,
+        padding: 2,
+        borderRadius: 9,
+        border: '1px solid var(--color-line)',
+        background: 'var(--color-surface)',
+      }}
+    >
+      {seg('edit', 'Edit', Pencil)}
+      {seg('simulate', 'Simulate', Activity)}
+    </div>
   )
 }
 
