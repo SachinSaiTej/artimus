@@ -16,8 +16,10 @@ import {
   Trash2,
   Upload,
   FileJson,
+  Sparkles,
 } from 'lucide-react'
 import { parseAalText } from '../persistence/io'
+import sampleAal from '../assets/ecommerce-checkout.aal.json'
 import type { Architecture, ArtimusRepository, Project } from '../persistence/repository'
 
 export function Dashboard({
@@ -98,6 +100,23 @@ export function Dashboard({
     if (selectedId) await loadArchitectures(selectedId)
   }
 
+  const loadSample = async () => {
+    if (!selectedId) return
+    setError(null)
+    // Validate the bundled sample through the same boundary as a user import.
+    const result = parseAalText(JSON.stringify(sampleAal))
+    if (!result.ok) {
+      setError(`Sample failed to load: ${result.errors.map((e) => e.message).join('; ')}`)
+      return
+    }
+    const arch = await repo.createArchitecture({
+      projectId: selectedId,
+      name: result.aal.system.name || 'E-commerce Checkout (sample)',
+      aal: result.aal,
+    })
+    onOpenArchitecture(arch.id)
+  }
+
   const importFromFile = async (file: File) => {
     if (!selectedId) return
     setError(null)
@@ -174,6 +193,7 @@ export function Dashboard({
           onRename={renameArchitecture}
           onDelete={deleteArchitecture}
           onImportClick={() => fileInputRef.current?.click()}
+          onLoadSample={loadSample}
         />
       </div>
 
@@ -387,6 +407,7 @@ function ArchitecturesPanel({
   onRename,
   onDelete,
   onImportClick,
+  onLoadSample,
 }: {
   project: Project | null
   architectures: Architecture[]
@@ -395,6 +416,7 @@ function ArchitecturesPanel({
   onRename: (id: string, name: string) => void
   onDelete: (id: string) => void
   onImportClick: () => void
+  onLoadSample: () => void
 }) {
   const [creating, setCreating] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -417,6 +439,9 @@ function ArchitecturesPanel({
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
         <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{project.name}</h1>
         <div style={{ flex: 1 }} />
+        <SecondaryButton onClick={onLoadSample}>
+          <Sparkles size={14} /> Load sample
+        </SecondaryButton>
         <SecondaryButton onClick={onImportClick}>
           <Upload size={14} /> Import JSON
         </SecondaryButton>
@@ -448,8 +473,24 @@ function ArchitecturesPanel({
         )}
 
         {architectures.length === 0 && !creating && (
-          <div style={{ color: 'var(--color-subtle)', fontSize: 13 }}>
-            No architectures yet — create one or import a JSON file.
+          <div
+            style={{
+              gridColumn: '1 / -1',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              gap: 12,
+              padding: '28px 22px',
+              borderRadius: 11,
+              border: '1px dashed var(--color-line)',
+              color: 'var(--color-subtle)',
+              fontSize: 13,
+            }}
+          >
+            <span>No architectures yet. Start from the sample, create a blank one, or import JSON.</span>
+            <PrimaryButton onClick={onLoadSample} small>
+              <Sparkles size={14} /> Load sample architecture
+            </PrimaryButton>
           </div>
         )}
 
