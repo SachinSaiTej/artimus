@@ -1,0 +1,80 @@
+# Artimus — Current Features (Phase 1)
+
+A snapshot of what the application does today. All features are **local-first**
+(browser IndexedDB), **no backend**, and **no AI** (Phase 1 rule).
+
+## Workspace management (Dashboard)
+
+- Projects: create, rename, duplicate, archive / unarchive, show-archived toggle.
+- Architectures within a project: create (blank), open, rename, delete.
+- **Load sample** — one click seeds a realistic e-commerce checkout model.
+- **Import** an AAL `.json` file (validated); **export** from the editor.
+- Cards show component/connection counts and last-updated time.
+- Empty/error states throughout.
+
+## Architecture modeling (Visual editor)
+
+- React Flow canvas with an **iconed palette** of component types (grouped by
+  category).
+- **Drag-to-add**, move, multi-select, delete (keyboard + toolbar).
+- **Connect** components; edge styling encodes connection type (synchronous =
+  solid, asynchronous = dashed+animated, replication = dotted).
+- **Properties inspector** for the selected component/connection: name, config
+  (capacity, latency, calls-per-request, etc.).
+- **Live validation** with per-node error rings and a top-bar error/warning
+  badge (powered by the AAL Zod schema + semantic rules).
+- **Undo / redo** (100-step history), one user action per step.
+- **Explicit Save** with `idle → dirty → saving → saved` status; deep-linkable
+  via hash route so refresh restores the open architecture.
+
+## Architecture language (AAL v1)
+
+- Canonical vendor-neutral JSON: `system`, `components`, `connections`,
+  `groups`, `scenarios`, `metadata`, `aalVersion: "1.0"`.
+- 19-type **component catalogue** with `defaultConfig` (capacity/latency) and a
+  `simulationBehavior` (source / router / compute / datastore / queue / stream /
+  group).
+- Zod schema, validation, parse/serialize, JSON Schema export. Full docs in
+  `docs/aal/`; tutorial in `LEARNME.md`.
+
+## Simulation (analytical engine)
+
+- **Deterministic** steady-state model — same inputs → same result.
+- **Flow propagation**: fan-out replicates load, fan-in sums it,
+  `callsPerRequest` scales it; async/replication decouple paths.
+- **M/M/1 queueing** per component: ρ = λ/μ, response time Rc = S/(1−ρ),
+  overload at ρ ≥ 1.
+- Outputs: per-component **utilization, latency, throughput, status**; system
+  **end-to-end latency** (slowest synchronous path), **throughput**,
+  **bottlenecks**, **saturation**.
+- **Canvas overlay** colors nodes by utilization with a ρ badge.
+- **Load-sweep chart**: throughput vs arrival rate with the saturation point.
+- **Baseline comparison**: deltas against a prior run.
+- Seeded PRNG seam reserved for a future stochastic mode. Dev CLI:
+  `npm run simulate --workspace packages/simulation-engine -- <path> [entry] [rate]`.
+
+## Failure injection (M6)
+
+- Faults modeled as **AAL document transformations**, then the unchanged engine
+  runs on the degraded document.
+- Kinds: **component outage**, **connection outage**, **capacity degradation**
+  (`remainingFraction`), **latency increase** (`factor` ×, `addMs` +).
+- Canvas overlay: outaged = dimmed + red dashed + **DOWN**; **impacted** nodes
+  (diffed healthy-vs-degraded) get an amber border.
+- Panel compares **degraded vs healthy**.
+
+## Platform / quality
+
+- Monorepo (npm workspaces): `apps/web`, `packages/aal-spec`,
+  `packages/simulation-engine`.
+- **110 tests** (67 web + 14 aal-spec + 29 engine), typecheck, and an
+  architecture-boundary check — all via `npm run verify`.
+- Static SPA build; Vercel deploy config (`vercel.json`).
+- `SECURITY.md` + `docs/performance/PERFORMANCE_BASELINE.md`.
+
+## Not in Phase 1 (deferred, by design)
+
+- Cloud backend (FastAPI + Postgres) — seam reserved (`ArtimusRepository`).
+- Stochastic / time-stepped simulation and temporal auto-recovery.
+- Any AI/LLM features (Phase 3).
+- Catalogue capacity/latency accuracy pass from vendor docs.
