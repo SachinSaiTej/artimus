@@ -10,6 +10,7 @@ import {
   Redo2,
   Pencil,
   Activity,
+  History,
 } from 'lucide-react'
 
 export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
@@ -45,6 +46,8 @@ export function EditorTopBar({
   onRedo,
   onSave,
   onBack,
+  snapshotsOpen,
+  onToggleSnapshots,
 }: {
   archName: string
   systemName: string
@@ -59,6 +62,8 @@ export function EditorTopBar({
   onRedo: () => void
   onSave: () => void
   onBack: () => void
+  snapshotsOpen: boolean
+  onToggleSnapshots: () => void
 }) {
   const canSave = saveState === 'dirty' || saveState === 'error'
   return (
@@ -117,6 +122,28 @@ export function EditorTopBar({
       </div>
 
       <ValidationBadge errorCount={errorCount} warningCount={warningCount} />
+
+      <button
+        type="button"
+        onClick={onToggleSnapshots}
+        title="Snapshots (version history)"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '6px 11px',
+          borderRadius: 8,
+          border: '1px solid var(--color-line)',
+          background: snapshotsOpen ? 'var(--color-accent-muted)' : 'var(--color-surface)',
+          color: snapshotsOpen ? 'var(--color-accent)' : 'var(--color-muted)',
+          fontSize: 12.5,
+          fontWeight: 600,
+          cursor: 'pointer',
+        }}
+      >
+        <History size={15} />
+        Snapshots
+      </button>
 
       <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12 }}>
         <span
