@@ -15,28 +15,44 @@ import {
   type ListProjectsOptions,
   NotFoundError,
   type Project,
+  type SaveSimulationRunInput,
+  type SimulationRun,
 } from './repository'
-import { ARCHITECTURE_PREFIX, PROJECT_PREFIX, VERSION_PREFIX, newId, nowIso } from './ids'
+import {
+  ARCHITECTURE_PREFIX,
+  PROJECT_PREFIX,
+  RUN_PREFIX,
+  VERSION_PREFIX,
+  newId,
+  nowIso,
+} from './ids'
 
 interface ArtimusDB extends DBSchema {
   projects: { key: string; value: Project }
   architectures: { key: string; value: Architecture; indexes: { byProject: string } }
   versions: { key: string; value: ArchitectureVersion; indexes: { byArchitecture: string } }
+  simulationRuns: { key: string; value: SimulationRun; indexes: { byArchitecture: string } }
 }
 
-const DB_VERSION = 1
+const DB_VERSION = 2
 
 export class IndexedDbRepository implements ArtimusRepository {
   private dbPromise: Promise<IDBPDatabase<ArtimusDB>>
 
   constructor(dbName = 'artimus') {
     this.dbPromise = openDB<ArtimusDB>(dbName, DB_VERSION, {
-      upgrade(db) {
-        db.createObjectStore('projects', { keyPath: 'id' })
-        const architectures = db.createObjectStore('architectures', { keyPath: 'id' })
-        architectures.createIndex('byProject', 'projectId')
-        const versions = db.createObjectStore('versions', { keyPath: 'id' })
-        versions.createIndex('byArchitecture', 'architectureId')
+      upgrade(db, oldVersion) {
+        if (oldVersion < 1) {
+          db.createObjectStore('projects', { keyPath: 'id' })
+          const architectures = db.createObjectStore('architectures', { keyPath: 'id' })
+          architectures.createIndex('byProject', 'projectId')
+          const versions = db.createObjectStore('versions', { keyPath: 'id' })
+          versions.createIndex('byArchitecture', 'architectureId')
+        }
+        if (oldVersion < 2) {
+          const runs = db.createObjectStore('simulationRuns', { keyPath: 'id' })
+          runs.createIndex('byArchitecture', 'architectureId')
+        }
       },
     })
   }
@@ -136,10 +152,13 @@ export class IndexedDbRepository implements ArtimusRepository {
     await this.requireArchitecture(id)
     const db = await this.dbPromise
     const versionIds = await db.getAllKeysFromIndex('versions', 'byArchitecture', id)
-    const tx = db.transaction(['architectures', 'versions'], 'readwrite')
+    const runIds = await db.getAllKeysFromIndex('simulationRuns', 'byArchitecture', id)
+    const tx = db.transaction(['architectures', 'versions', 'simulationRuns'], 'readwrite')
     await tx.objectStore('architectures').delete(id)
     const versionStore = tx.objectStore('versions')
     for (const versionId of versionIds) await versionStore.delete(versionId)
+    const runStore = tx.objectStore('simulationRuns')
+    for (const runId of runIds) await runStore.delete(runId)
     await tx.done
   }
 
@@ -170,6 +189,43 @@ export class IndexedDbRepository implements ArtimusRepository {
     return this.updateArchitecture(version.architectureId, (a) => {
       a.aal = version.aal
     })
+  }
+
+  async saveSimulationRun(
+    architectureId: string,
+    input: SaveSimulationRunInput,
+  ): Promise<SimulationRun> {
+    await this.requireArchitecture(architectureId)
+    const run: SimulationRun = {
+      id: newId(RUN_PREFIX),
+      architectureId,
+      label: input.label,
+      config: input.config,
+      summary: input.summary,
+      createdAt: nowIso(),
+    }
+    const db = await this.dbPromise
+    await db.put('simulationRuns', run)
+    return run
+  }
+
+  async listSimulationRuns(architectureId: string): Promise<SimulationRun[]> {
+    const db = await this.dbPromise
+    const all = await db.getAllFromIndex('simulationRuns', 'byArchitecture', architectureId)
+    return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async deleteSimulationRun(runId: string): Promise<void> {
+    const db = await this.dbPromise
+    await db.delete('simulationRuns', runId)
+  }
+
+  async clearSimulationRuns(architectureId: string): Promise<void> {
+    const db = await this.dbPromise
+    const runIds = await db.getAllKeysFromIndex('simulationRuns', 'byArchitecture', architectureId)
+    const tx = db.transaction('simulationRuns', 'readwrite')
+    for (const runId of runIds) await tx.store.delete(runId)
+    await tx.done
   }
 
   private async updateProject(id: string, mutate: (p: Project) => void): Promise<Project> {

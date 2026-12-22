@@ -19,6 +19,7 @@ import {
   type AalComponent,
   type AalConnection,
   type AalDocument,
+  type AalScenario,
   type ConnectionType,
   type ValidationIssue,
 } from '@artimus/aal-spec'
@@ -27,6 +28,7 @@ import type {
   Architecture,
   ArchitectureVersion,
   ArtimusRepository,
+  SimulationRun,
 } from '../persistence/repository'
 import { Canvas } from './Canvas'
 import { Palette } from './Palette'
@@ -123,6 +125,9 @@ export function EditorApp({
   const [versions, setVersions] = useState<ArchitectureVersion[]>([])
   const [versionsBusy, setVersionsBusy] = useState(false)
 
+  // Simulation run history.
+  const [simRuns, setSimRuns] = useState<SimulationRun[]>([])
+
   // Load the requested architecture whenever the id changes.
   useEffect(() => {
     let cancelled = false
@@ -152,6 +157,12 @@ export function EditorApp({
         setSimHealthy(null)
         setShowVersions(false)
         setVersions([])
+        repo
+          .listSimulationRuns(architectureId)
+          .then((list) => {
+            if (!cancelled) setSimRuns(list)
+          })
+          .catch((e) => console.error('[editor] list runs failed', e))
         historyRef.current = emptyHistory()
         setHistoryVersion((v) => v + 1)
         bumpDoc()
@@ -434,6 +445,89 @@ export function EditorApp({
     [recordBefore, bumpDoc, markDirty],
   )
 
+  // --- Simulation run history ---
+  const saveRun = useCallback(async () => {
+    const result = simResult
+    const doc = docRef.current
+    if (!result || !doc) return
+    const entry = simEntry ?? pickDefaultEntry(doc)
+    if (!entry) return
+    const label = `${simRate} rps${simFaults.length ? ` · ${simFaults.length} fault(s)` : ''}`
+    try {
+      await repo.saveSimulationRun(architectureId, {
+        label,
+        config: { entryComponentId: entry, arrivalRatePerSec: simRate, faults: simFaults },
+        summary: result.summary,
+      })
+      setSimRuns(await repo.listSimulationRuns(architectureId))
+    } catch (error) {
+      console.error('[editor] save run failed', error)
+    }
+  }, [simResult, simEntry, simRate, simFaults, repo, architectureId])
+
+  const applyRun = useCallback((run: SimulationRun) => {
+    setSimEntry(run.config.entryComponentId)
+    setSimRate(run.config.arrivalRatePerSec)
+    setSimFaults(run.config.faults)
+  }, [])
+
+  const deleteRun = useCallback(
+    async (id: string) => {
+      await repo.deleteSimulationRun(id)
+      setSimRuns(await repo.listSimulationRuns(architectureId))
+    },
+    [repo, architectureId],
+  )
+
+  const clearRuns = useCallback(async () => {
+    await repo.clearSimulationRuns(architectureId)
+    setSimRuns([])
+  }, [repo, architectureId])
+
+  // --- Scenarios (stored on the AAL document) ---
+  const saveScenario = useCallback(
+    (name: string) => {
+      const doc = docRef.current
+      if (!doc) return
+      const entry = simEntry ?? pickDefaultEntry(doc)
+      recordBefore()
+      const scenario: AalScenario = {
+        id: newId('scn'),
+        name,
+        workload: entry ? { entryComponentId: entry, arrivalRatePerSec: simRate } : undefined,
+        faults: simFaults.map((f) => ({ ...f })),
+        overrides: {},
+        metadata: {},
+      }
+      docRef.current = { ...doc, scenarios: [...doc.scenarios, scenario] }
+      bumpDoc()
+      markDirty()
+    },
+    [simEntry, simRate, simFaults, recordBefore, bumpDoc, markDirty],
+  )
+
+  const applyScenario = useCallback((id: string) => {
+    const scenario = docRef.current?.scenarios.find((s) => s.id === id)
+    if (!scenario) return
+    if (scenario.workload) {
+      setSimEntry(scenario.workload.entryComponentId)
+      setSimRate(scenario.workload.arrivalRatePerSec)
+    }
+    setSimFaults(scenario.faults as unknown as Fault[])
+  }, [])
+
+  const deleteScenario = useCallback(
+    (id: string) => {
+      const doc = docRef.current
+      if (!doc) return
+      recordBefore()
+      docRef.current = { ...doc, scenarios: doc.scenarios.filter((s) => s.id !== id) }
+      bumpDoc()
+      markDirty()
+    },
+    [recordBefore, bumpDoc, markDirty],
+  )
+
   // --- Inspector edits ---
   const handleComponentChange = useCallback(
     (id: string, patch: ComponentPatch) => {
@@ -635,6 +729,12 @@ export function EditorApp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docVersion, componentName])
 
+  const scenarioList = useMemo(
+    () => docRef.current?.scenarios.map((s) => ({ id: s.id, name: s.name })) ?? [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [docVersion],
+  )
+
   const labelFor = useCallback(
     (id: string) => {
       const doc = docRef.current
@@ -745,6 +845,15 @@ export function EditorApp({
             onAddFault={addFault}
             onRemoveFault={removeFault}
             onClearFaults={clearFaults}
+            scenarios={scenarioList}
+            runs={simRuns}
+            onSaveScenario={saveScenario}
+            onApplyScenario={applyScenario}
+            onDeleteScenario={deleteScenario}
+            onSaveRun={saveRun}
+            onApplyRun={applyRun}
+            onDeleteRun={deleteRun}
+            onClearRuns={clearRuns}
           />
         ) : (
           <Inspector
