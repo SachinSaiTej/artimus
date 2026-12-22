@@ -13,13 +13,14 @@ simulate how they behave under traffic, capacity limits, and failures.
 
 - **Dashboard** — projects & architectures, create / rename / duplicate /
   archive / delete, import AAL JSON, and one-click **Load sample**.
-- **Visual editor** — React Flow canvas: iconed palette, drag-to-add, move,
-  connect, delete, a properties inspector, live validation, and undo/redo.
+- **Visual editor** — React Flow canvas: iconed **searchable** palette,
+  drag-to-add, move, connect, **duplicate** (⌘/Ctrl+D), delete, a properties
+  inspector, live validation, undo/redo, and **snapshots** (version history).
 - **AAL** — every architecture is a validated AAL v1 document (vendor-neutral
   JSON). Import/export round-trips through a Zod schema.
 - **Simulation** — deterministic analytical model (flow propagation + M/M/1
   queueing): per-component utilization, latency, throughput, bottlenecks, a
-  load-sweep chart, and baseline comparison.
+  load-sweep chart, baseline comparison, named **scenarios**, and **run history**.
 - **Failure injection** — component/connection outage, capacity degradation,
   latency increase, modeled as document transforms; the canvas shows DOWN /
   impacted overlays and the panel compares degraded vs healthy.
@@ -40,6 +41,8 @@ artimus/
     simulation/          # simulation model assumptions & limitations
     performance/         # performance baseline
     product/             # PRD, UX references, scope
+    VISION_AND_ROADMAP.md  # Phase 1→2→3 + AI-readiness interface map
+    TESTING_GUIDE.md · FEATURES.md
   examples/              # sample AAL architectures
   ARTIMUS_MASTER_CHECKLIST.md
   SECURITY.md

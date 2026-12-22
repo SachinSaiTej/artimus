@@ -150,23 +150,23 @@ Users should be able to:
 -   [ ] Save architecture documents.
 -   [ ] Reopen saved architecture documents without data loss.
 -   [ ] Display clear save/sync status.
--   [ ] Create named architecture snapshots.
--   [ ] View basic version history.
--   [ ] Restore a previous snapshot safely.
--   [ ] Store simulation scenarios.
--   [ ] Store simulation run history.
+-   [x] Create named architecture snapshots. *(editor Snapshots drawer → Capture)*
+-   [x] View basic version history. *(Snapshots list, newest first)*
+-   [x] Restore a previous snapshot safely. *(restore reloads doc, resets history; snapshot left immutable)*
+-   [x] Store simulation scenarios. *(named workload+faults on the AAL doc; exports/imports with it)*
+-   [x] Store simulation run history. *(persisted `SimulationRun` via the repository seam)*
 
 ### 3.2 Visual architecture editor
 
 -   [ ] Build the main architecture canvas.
 -   [ ] Implement pan and zoom.
 -   [ ] Implement component selection.
--   [ ] Build a searchable component palette.
--   [ ] Group components by category.
--   [ ] Support drag-and-drop component creation.
--   [ ] Support moving components.
--   [ ] Support component configuration.
--   [ ] Support component duplication.
+-   [x] Build a searchable component palette. *(search box filters by label/type/category)*
+-   [x] Group components by category.
+-   [x] Support drag-and-drop component creation.
+-   [x] Support moving components.
+-   [x] Support component configuration.
+-   [x] Support component duplication. *(⌘/Ctrl+D or canvas toolbar button)*
 -   [ ] Support component deletion.
 -   [ ] Create directed connections between components.
 -   [ ] Edit connections.
@@ -742,8 +742,8 @@ When using this Markdown file outside the attached bundle, keep the
     measurable and comparable to baseline.
 -   [ ] **FR-10 Inspect results:** Metrics include definitions, units,
     time window, and assumptions.
--   [ ] **FR-11 Version architecture:** Named snapshot can be restored
-    without mutating the original snapshot.
+-   [x] **FR-11 Version architecture:** Named snapshot can be restored
+    without mutating the original snapshot. *(Snapshots drawer; contract-tested)*
 
 ## 12. Testing strategy
 
@@ -1376,6 +1376,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-20 | M5 Simulation dashboard | In-editor Simulate mode: Edit/Simulate toggle, editable entry + default workload rate (1,000 rps), canvas utilization overlay (color + ρ badge), results panel (summary, component drill-down, warnings), load-sweep chart (throughput vs rate, saturation), baseline compare. | **57 web tests** pass; typecheck + boundary clean; owner-verified. | Merge `feat/m5-dashboard` → `main`; start **M6 — failure & recovery**. |
 | 2026-12-20 | M6 Failure & recovery | Faults as AAL document transforms (`applyFaults`): component/connection outage, capacity degradation, latency increase; engine runs on the degraded doc. UI: `FaultsEditor`, `fault-view.ts` (`computeImpactedComponents`), canvas DOWN/impacted overlay, "vs healthy" compare in the simulate panel. Temporal auto-recovery deferred to a future stochastic mode. | **7 engine + 8 web fault tests** (29 engine / 65 web total); typecheck clean. | Merge `feat/m6-failure` → `main`; start **M7 — hardening & public demo**. |
 | 2026-12-20 | M7 Hardening & public demo | Dashboard "Load sample" (bundled e-commerce AAL, validated through the import boundary) + richer empty state; `vercel.json` static-SPA deploy (build verified); `SECURITY.md`; `docs/performance/PERFORMANCE_BASELINE.md`; README rewrite; root `build`/`verify` scripts; `docs/TESTING_GUIDE.md`, `docs/FEATURES.md`, `AI_HANDOFF.md`. | **67 web + 14 aal-spec + 29 engine = 110** tests pass; typecheck + boundary clean; `npm run build` succeeds. | Phase 1 complete. Push + connect Vercel when the user is ready; Phase 2 candidates in `AI_HANDOFF.md` §8. |
+| 2026-12-23 | PRD gap closure | Closed the remaining product gaps found in a PRD audit (3 branches merged to `main`): (1) searchable palette + component duplication (⌘D) [§3.2]; (2) snapshot/version-history UI wiring the existing seam [§3.1, FR-11]; (3) simulation scenarios (on the AAL doc) + persisted run history (new `SimulationRun` entity, IndexedDB schema v2) [§3.1]. Added `docs/VISION_AND_ROADMAP.md` (Phase 1→2→3 + §13 AI-readiness interface map). Remaining §3 gaps (percentile/drop-rate/time-series/queue-depth) are the deliberate analytical-vs-discrete-event deferral → future stochastic mode. | **73 web + 14 aal-spec + 29 engine = 116** tests pass; typecheck + boundary clean; `npm run build` succeeds. | Phase 1 scope substantially complete. Next: extract the §13 command interface, then Phase 2 (codebase intelligence). |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step

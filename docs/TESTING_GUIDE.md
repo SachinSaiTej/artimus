@@ -1,7 +1,7 @@
 # Artimus — Manual Test Guide
 
 What to test, exactly, to confirm Phase 1 works end to end. Automated coverage
-(110 tests) already guards the units; this is the human acceptance pass.
+(116 tests) already guards the units; this is the human acceptance pass.
 
 ## Setup
 
@@ -34,7 +34,10 @@ IPv4; `localhost` may resolve to IPv6 and refuse the connection).
 ## 3. Editor — build & edit
 
 1. **Drag** a component type from the left palette onto the canvas → a node
-   appears with its icon + category.
+   appears with its icon + category. Type in the palette **search box** → the
+   list filters by name/type/category; clearing it restores all groups.
+1a. **Duplicate**: select one or more nodes → press **⌘/Ctrl+D** (or the canvas
+   "Duplicate" button) → copies appear offset, with unique names.
 2. **Connect** two nodes by dragging from a node's right handle to another's
    left handle → an edge appears (style varies by connection type: solid sync,
    dashed async, dotted replication).
@@ -54,6 +57,13 @@ IPv4; `localhost` may resolve to IPv6 and refuse the connection).
 3. Go **Back** to the dashboard → the architecture card shows the updated
    component/connection counts and "updated" time.
 4. Reopen it → identical to what you saved.
+
+## 4a. Snapshots (version history)
+
+1. Click **Snapshots** (top bar) → the drawer opens.
+2. **Capture** with a label → it appears in the list with its component count + time.
+3. Make a change (add/delete a component), then **Restore** the snapshot →
+   the canvas reverts to the captured state; the snapshot stays in the list.
 
 ## 5. Import / export
 
@@ -89,9 +99,21 @@ IPv4; `localhost` may resolve to IPv6 and refuse the connection).
    impact against the undegraded run.
 5. **Clear faults** → returns to the healthy run.
 
+## 8. Scenarios & run history
+
+1. In Simulate mode, set a workload (and optionally faults), then under
+   **Scenarios** click **Save current**, name it → it appears in the list.
+2. Change the rate, then **apply** the saved scenario → entry/rate/faults reload
+   and the sim re-runs. **Save** the architecture, reload the page, reopen → the
+   scenario persists (it's stored on the AAL document; it also survives
+   export/import).
+3. Under **Run history**, click **Save run** → the current run (rps, latency,
+   saturation, fault count) is recorded. Apply a past run to reload its config;
+   delete one; **Clear** all. Reload the page → saved runs persist.
+
 ## Pass criteria
 
 - The full loop **create → load sample → edit → validate → save → reload →
   simulate → inject fault → compare** works without console errors.
-- `npm run verify` is green (typecheck + 110 tests).
+- `npm run verify` is green (typecheck + 116 tests).
 - `npm run build` succeeds and `npm run preview` serves a working app.
