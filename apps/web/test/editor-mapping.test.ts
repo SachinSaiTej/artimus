@@ -5,6 +5,7 @@ import {
   componentToNode,
   connectionToEdge,
   documentToGraph,
+  duplicateComponent,
   edgeVisualForType,
   makeComponent,
 } from '@/editor/aal-mapping'
@@ -12,6 +13,25 @@ import {
 function docWith(components: AalDocument['components'], connections: AalDocument['connections']) {
   return { ...createEmptyAalDocument({ id: 'sys', name: 'Sys' }), components, connections }
 }
+
+describe('duplicateComponent', () => {
+  it('copies under a new id with an offset position and a unique name', () => {
+    const source = makeComponent('service', { x: 100, y: 50 }, 'c1', [])
+    const copy = duplicateComponent(source, 'c2', [source.name])
+    expect(copy.id).toBe('c2')
+    expect(copy.type).toBe(source.type)
+    expect(copy.name).not.toBe(source.name)
+    expect(copy.position).toEqual({ x: 136, y: 86 })
+  })
+
+  it('deep-copies config so edits do not leak back to the source', () => {
+    const source = makeComponent('service', { x: 0, y: 0 }, 'c1', [])
+    source.config.capacityRps = 2000
+    const copy = duplicateComponent(source, 'c2', [source.name])
+    copy.config.capacityRps = 9999
+    expect(source.config.capacityRps).toBe(2000)
+  })
+})
 
 describe('aal-mapping', () => {
   it('documentToGraph maps components→nodes and connections→edges', () => {

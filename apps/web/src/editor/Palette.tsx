@@ -1,4 +1,6 @@
 /** Left-rail component palette. Each item is draggable onto the canvas. */
+import { useMemo, useState } from 'react'
+import { Search } from 'lucide-react'
 import { getPresentation, PALETTE_GROUPS, EDITOR_DND_MIME } from './presentation'
 
 function onDragStart(event: React.DragEvent, type: string) {
@@ -7,6 +9,22 @@ function onDragStart(event: React.DragEvent, type: string) {
 }
 
 export function Palette() {
+  const [query, setQuery] = useState('')
+
+  const groups = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return PALETTE_GROUPS
+    return PALETTE_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) =>
+          item.label.toLowerCase().includes(q) ||
+          item.type.toLowerCase().includes(q) ||
+          group.label.toLowerCase().includes(q),
+      ),
+    })).filter((group) => group.items.length > 0)
+  }, [query])
+
   return (
     <aside
       style={{
@@ -31,7 +49,45 @@ export function Palette() {
         Components
       </div>
 
-      {PALETTE_GROUPS.map((group) => (
+      <div style={{ position: 'relative', marginBottom: 14 }}>
+        <Search
+          size={14}
+          style={{
+            position: 'absolute',
+            left: 9,
+            top: '50%',
+            transform: 'translateY(-50%)',
+            color: 'var(--color-subtle)',
+            pointerEvents: 'none',
+          }}
+        />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search components…"
+          aria-label="Search components"
+          style={{
+            width: '100%',
+            padding: '7px 9px 7px 28px',
+            borderRadius: 8,
+            border: '1px solid var(--color-line)',
+            background: 'var(--color-surface)',
+            color: 'var(--color-foreground)',
+            fontSize: 12.5,
+            fontFamily: 'var(--font-sans)',
+            outline: 'none',
+            boxSizing: 'border-box',
+          }}
+        />
+      </div>
+
+      {groups.length === 0 && (
+        <div style={{ padding: '10px 4px', fontSize: 12.5, color: 'var(--color-subtle)' }}>
+          No components match “{query.trim()}”.
+        </div>
+      )}
+
+      {groups.map((group) => (
         <div key={group.category} style={{ marginBottom: 16 }}>
           <div
             style={{

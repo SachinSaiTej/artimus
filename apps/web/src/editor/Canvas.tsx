@@ -20,12 +20,27 @@ import {
   type OnSelectionChangeParams,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Trash2 } from 'lucide-react'
+import { Trash2, Copy } from 'lucide-react'
 import { ComponentNode } from './ComponentNode'
 import { EDITOR_DND_MIME } from './presentation'
 import type { ComponentNode as ComponentNodeType } from './aal-mapping'
 
 const nodeTypes = { component: ComponentNode }
+
+const toolbarButtonStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 7,
+  padding: '8px 14px',
+  borderRadius: 9,
+  border: '1px solid var(--color-line)',
+  background: 'var(--color-surface)',
+  fontSize: 12.5,
+  fontWeight: 600,
+  fontFamily: 'var(--font-sans)',
+  boxShadow: '0 6px 18px rgba(0,0,0,.45)',
+  cursor: 'pointer',
+}
 
 const defaultEdgeOptions = {
   markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
@@ -43,6 +58,7 @@ export function Canvas({
   onSelectionChange: onSelectionChangeProp,
   onNodeDragStart,
   onAddComponent,
+  onDuplicateNodes,
 }: {
   nodes: ComponentNodeType[]
   edges: Edge[]
@@ -54,6 +70,7 @@ export function Canvas({
   onSelectionChange: (selection: { nodes: string[]; edges: string[] }) => void
   onNodeDragStart: () => void
   onAddComponent: (type: string, position: { x: number; y: number }) => void
+  onDuplicateNodes: (ids: string[]) => void
 }) {
   const { screenToFlowPosition, deleteElements } = useReactFlow()
   const [selection, setSelection] = useState<{ nodes: string[]; edges: string[] }>({
@@ -132,34 +149,38 @@ export function Canvas({
       </ReactFlow>
 
       {selectedCount > 0 && (
-        <button
-          type="button"
-          onClick={deleteSelected}
-          title="Delete selection (or press Delete)"
+        <div
           style={{
             position: 'absolute',
             top: 14,
             left: '50%',
             transform: 'translateX(-50%)',
             display: 'flex',
-            alignItems: 'center',
-            gap: 7,
-            padding: '8px 14px',
-            borderRadius: 9,
-            border: '1px solid var(--color-line)',
-            background: 'var(--color-surface)',
-            color: '#f87171',
-            fontSize: 12.5,
-            fontWeight: 600,
-            fontFamily: 'var(--font-sans)',
-            boxShadow: '0 6px 18px rgba(0,0,0,.45)',
-            cursor: 'pointer',
+            gap: 8,
             zIndex: 5,
           }}
         >
-          <Trash2 size={15} />
-          Delete {selectedCount} selected
-        </button>
+          {selection.nodes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onDuplicateNodes(selection.nodes)}
+              title="Duplicate selected components (⌘D)"
+              style={{ ...toolbarButtonStyle, color: 'var(--color-foreground)' }}
+            >
+              <Copy size={15} />
+              Duplicate {selection.nodes.length}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={deleteSelected}
+            title="Delete selection (or press Delete)"
+            style={{ ...toolbarButtonStyle, color: '#f87171' }}
+          >
+            <Trash2 size={15} />
+            Delete {selectedCount} selected
+          </button>
+        </div>
       )}
     </div>
   )
