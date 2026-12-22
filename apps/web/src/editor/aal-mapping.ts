@@ -100,6 +100,22 @@ export function makeComponent(
   }
 }
 
+/** Copy a component under a new id, with a unique name and a small position offset. */
+export function duplicateComponent(
+  source: AalComponent,
+  id: string,
+  existingNames: Iterable<string>,
+): AalComponent {
+  return {
+    ...source,
+    id,
+    name: uniqueName(source.name, existingNames),
+    position: { x: source.position.x + 36, y: source.position.y + 36 },
+    config: { ...source.config },
+    metadata: { ...source.metadata },
+  }
+}
+
 /** "Service", "Service 2", "Service 3", … so dropped nodes never collide on name. */
 function uniqueName(base: string, existing: Iterable<string>): string {
   const taken = new Set(existing)

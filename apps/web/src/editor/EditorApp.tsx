@@ -16,6 +16,7 @@ import {
 } from '@xyflow/react'
 import {
   validateAalDocument,
+  type AalComponent,
   type AalConnection,
   type AalDocument,
   type ConnectionType,
@@ -35,6 +36,7 @@ import {
 import {
   applyNodePositions,
   documentToGraph,
+  duplicateComponent,
   edgeVisualForType,
   makeComponent,
   type ComponentNode,
@@ -204,6 +206,31 @@ export function EditorApp({
     applyDocument(result.restored)
   }, [applyDocument])
 
+  const handleDuplicateNodes = useCallback(
+    (ids: string[]) => {
+      const doc = docRef.current
+      if (!doc || ids.length === 0) return
+      const idSet = new Set(ids)
+      const sources = doc.components.filter((c) => idSet.has(c.id))
+      if (sources.length === 0) return
+      recordBefore()
+      const takenNames = new Set(doc.components.map((c) => c.name))
+      const copies: AalComponent[] = []
+      for (const source of sources) {
+        const copy = duplicateComponent(source, newId('comp'), takenNames)
+        takenNames.add(copy.name)
+        copies.push(copy)
+      }
+      docRef.current = { ...doc, components: [...doc.components, ...copies] }
+      setNodes((ns: ComponentNode[]) =>
+        ns.concat(documentToGraph({ ...doc, components: copies, connections: [] }).nodes),
+      )
+      bumpDoc()
+      markDirty()
+    },
+    [recordBefore, setNodes, bumpDoc, markDirty],
+  )
+
   // Keyboard: Cmd/Ctrl+Z undo, Shift+Cmd/Ctrl+Z (or Ctrl+Y) redo — but not while
   // typing in an input, where the browser's own text undo should win.
   useEffect(() => {
@@ -222,11 +249,15 @@ export function EditorApp({
       } else if ((key === 'z' && e.shiftKey) || key === 'y') {
         e.preventDefault()
         doRedo()
+      } else if (key === 'd') {
+        if (selIds.nodes.length === 0) return
+        e.preventDefault()
+        handleDuplicateNodes(selIds.nodes)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [doUndo, doRedo])
+  }, [doUndo, doRedo, handleDuplicateNodes, selIds.nodes])
 
   // --- Live validation ---
   const issues = useMemo<ValidationIssue[]>(() => {
@@ -609,6 +640,7 @@ export function EditorApp({
             onSelectionChange={setSelIds}
             onNodeDragStart={recordBefore}
             onAddComponent={handleAddComponent}
+            onDuplicateNodes={handleDuplicateNodes}
           />
         </ReactFlowProvider>
         {mode === 'simulate' ? (
