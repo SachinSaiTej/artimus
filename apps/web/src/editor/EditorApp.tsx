@@ -23,7 +23,11 @@ import {
   type ValidationIssue,
 } from '@artimus/aal-spec'
 import { newId } from '../persistence/ids'
-import type { Architecture, ArtimusRepository } from '../persistence/repository'
+import type {
+  Architecture,
+  ArchitectureVersion,
+  ArtimusRepository,
+} from '../persistence/repository'
 import { Canvas } from './Canvas'
 import { Palette } from './Palette'
 import { EditorTopBar, type SaveState } from './TopBar'
@@ -52,6 +56,7 @@ import {
 } from './history'
 import { simulateWorkload, type Fault, type SimulationResult } from '@artimus/simulation-engine'
 import { SimulatePanel } from './SimulatePanel'
+import { VersionsPanel } from './VersionsPanel'
 import { DEFAULT_ARRIVAL_RATE_RPS, pickDefaultEntry } from './sim-view'
 import { computeImpactedComponents } from './fault-view'
 import { computeLoadSweep, type LoadSweep } from './sweep'
@@ -113,6 +118,11 @@ export function EditorApp({
   const [simFaults, setSimFaults] = useState<Fault[]>([])
   const [simHealthy, setSimHealthy] = useState<SimulationResult | null>(null)
 
+  // Snapshots (version history).
+  const [showVersions, setShowVersions] = useState(false)
+  const [versions, setVersions] = useState<ArchitectureVersion[]>([])
+  const [versionsBusy, setVersionsBusy] = useState(false)
+
   // Load the requested architecture whenever the id changes.
   useEffect(() => {
     let cancelled = false
@@ -140,6 +150,8 @@ export function EditorApp({
         setSimSweep(null)
         setSimFaults([])
         setSimHealthy(null)
+        setShowVersions(false)
+        setVersions([])
         historyRef.current = emptyHistory()
         setHistoryVersion((v) => v + 1)
         bumpDoc()
@@ -509,6 +521,70 @@ export function EditorApp({
     }
   }, [repo, architectureId, nodes])
 
+  // --- Snapshots (version history) ---
+  const refreshVersions = useCallback(async () => {
+    setVersions(await repo.listVersions(architectureId))
+  }, [repo, architectureId])
+
+  const toggleSnapshots = useCallback(() => {
+    setShowVersions((open) => {
+      const next = !open
+      if (next) refreshVersions().catch((e) => console.error('[editor] list versions failed', e))
+      return next
+    })
+  }, [refreshVersions])
+
+  const captureVersion = useCallback(
+    async (label: string) => {
+      const doc = docRef.current
+      if (!doc) return
+      setVersionsBusy(true)
+      try {
+        // Snapshot what the user sees: persist current (position-folded) state first.
+        const merged = applyNodePositions(doc, nodesRef.current)
+        await repo.saveArchitecture(architectureId, merged)
+        docRef.current = merged
+        setSaveState('saved')
+        await repo.createVersion(architectureId, label)
+        await refreshVersions()
+      } catch (error) {
+        console.error('[editor] capture snapshot failed', error)
+      } finally {
+        setVersionsBusy(false)
+      }
+    },
+    [repo, architectureId, refreshVersions],
+  )
+
+  const restoreVersion = useCallback(
+    async (versionId: string) => {
+      setVersionsBusy(true)
+      try {
+        const restored = await repo.restoreVersion(versionId)
+        docRef.current = restored.aal
+        const graph = documentToGraph(restored.aal)
+        setNodes(graph.nodes)
+        setEdges(graph.edges)
+        setSystemName(restored.aal.system.name)
+        setSelIds({ nodes: [], edges: [] })
+        historyRef.current = emptyHistory()
+        setHistoryVersion((v) => v + 1)
+        setSimFaults([])
+        setSimHealthy(null)
+        setSimResult(null)
+        setSimBaseline(null)
+        setSimSweep(null)
+        setSaveState('saved')
+        bumpDoc()
+      } catch (error) {
+        console.error('[editor] restore snapshot failed', error)
+      } finally {
+        setVersionsBusy(false)
+      }
+    },
+    [repo, setNodes, setEdges, bumpDoc],
+  )
+
   // --- Derived views for the inspector ---
   const selection = useMemo<InspectorSelection>(() => {
     const doc = docRef.current
@@ -600,6 +676,8 @@ export function EditorApp({
         onRedo={doRedo}
         onSave={handleSave}
         onBack={onBack}
+        snapshotsOpen={false}
+        onToggleSnapshots={() => {}}
       >
         <CenterNote tone={status === 'error' ? 'error' : undefined}>
           {status === 'loading' && 'Loading architecture…'}
@@ -625,6 +703,8 @@ export function EditorApp({
       onRedo={doRedo}
       onSave={handleSave}
       onBack={onBack}
+      snapshotsOpen={showVersions}
+      onToggleSnapshots={toggleSnapshots}
     >
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <Palette />
@@ -677,6 +757,15 @@ export function EditorApp({
             onFocusEntity={focusEntity}
           />
         )}
+        {showVersions && (
+          <VersionsPanel
+            versions={versions}
+            busy={versionsBusy}
+            onCapture={captureVersion}
+            onRestore={restoreVersion}
+            onClose={() => setShowVersions(false)}
+          />
+        )}
       </div>
     </Frame>
   )
@@ -696,6 +785,8 @@ function Frame({
   onRedo,
   onSave,
   onBack,
+  snapshotsOpen,
+  onToggleSnapshots,
   children,
 }: {
   archName: string
@@ -711,6 +802,8 @@ function Frame({
   onRedo: () => void
   onSave: () => void
   onBack: () => void
+  snapshotsOpen: boolean
+  onToggleSnapshots: () => void
   children: React.ReactNode
 }) {
   return (
@@ -737,6 +830,8 @@ function Frame({
         onRedo={onRedo}
         onSave={onSave}
         onBack={onBack}
+        snapshotsOpen={snapshotsOpen}
+        onToggleSnapshots={onToggleSnapshots}
       />
       {children}
     </div>
