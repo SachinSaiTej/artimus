@@ -112,6 +112,73 @@ export function repositoryContract(label: string, makeRepo: Factory): void {
       expect(await repo.listVersions(arch.id)).toHaveLength(0)
     })
 
+    it('records, lists, deletes, and clears simulation runs (newest first)', async () => {
+      const repo = await makeRepo()
+      const project = await repo.createProject({ name: 'P' })
+      const arch = await repo.createArchitecture({ projectId: project.id, name: 'A1' })
+
+      const run = await repo.saveSimulationRun(arch.id, {
+        label: 'baseline',
+        config: { entryComponentId: 'svc', arrivalRatePerSec: 1000, faults: [] },
+        summary: {
+          entryComponentId: 'svc',
+          entryRateRps: 1000,
+          throughputRps: 1000,
+          endToEndLatencyMs: 20,
+          saturated: false,
+          bottleneckIds: [],
+        },
+      })
+      await repo.saveSimulationRun(arch.id, {
+        label: 'stress',
+        config: {
+          entryComponentId: 'svc',
+          arrivalRatePerSec: 8000,
+          faults: [{ kind: 'component_outage', targetId: 'svc' }],
+        },
+        summary: {
+          entryComponentId: 'svc',
+          entryRateRps: 8000,
+          throughputRps: 2000,
+          endToEndLatencyMs: null,
+          saturated: true,
+          bottleneckIds: ['svc'],
+        },
+      })
+
+      const runs = await repo.listSimulationRuns(arch.id)
+      expect(runs.map((r) => r.label).sort()).toEqual(['baseline', 'stress'])
+      expect(runs.find((r) => r.label === 'stress')?.config.faults).toHaveLength(1)
+      expect(runs.find((r) => r.label === 'stress')?.summary.saturated).toBe(true)
+
+      await repo.deleteSimulationRun(run.id)
+      expect(await repo.listSimulationRuns(arch.id)).toHaveLength(1)
+
+      await repo.clearSimulationRuns(arch.id)
+      expect(await repo.listSimulationRuns(arch.id)).toHaveLength(0)
+    })
+
+    it('deletes an architecture and its simulation runs', async () => {
+      const repo = await makeRepo()
+      const project = await repo.createProject({ name: 'P' })
+      const arch = await repo.createArchitecture({ projectId: project.id, name: 'A1' })
+      await repo.saveSimulationRun(arch.id, {
+        label: 'r1',
+        config: { entryComponentId: 'svc', arrivalRatePerSec: 100, faults: [] },
+        summary: {
+          entryComponentId: 'svc',
+          entryRateRps: 100,
+          throughputRps: 100,
+          endToEndLatencyMs: 5,
+          saturated: false,
+          bottleneckIds: [],
+        },
+      })
+
+      await repo.deleteArchitecture(arch.id)
+      expect(await repo.listSimulationRuns(arch.id)).toHaveLength(0)
+    })
+
     it('duplicates a project with its architectures', async () => {
       const repo = await makeRepo()
       const project = await repo.createProject({ name: 'Source' })

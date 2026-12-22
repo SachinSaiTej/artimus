@@ -8,7 +8,9 @@ import type { ComponentMetrics, Fault, SimulationResult } from '@artimus/simulat
 import { STATUS_COLOR, formatUtilization } from './sim-view'
 import { SweepChart } from './SweepChart'
 import { FaultsEditor } from './FaultsEditor'
+import { ScenarioRunsPanel } from './ScenarioRunsPanel'
 import type { LoadSweep } from './sweep'
+import type { SimulationRun } from '../persistence/repository'
 
 function fmt(n: number | null, unit = ''): string {
   if (n === null) return '∞'
@@ -43,6 +45,15 @@ export function SimulatePanel({
   onAddFault,
   onRemoveFault,
   onClearFaults,
+  scenarios,
+  runs,
+  onSaveScenario,
+  onApplyScenario,
+  onDeleteScenario,
+  onSaveRun,
+  onApplyRun,
+  onDeleteRun,
+  onClearRuns,
 }: {
   entryId: string | null
   rate: number
@@ -64,6 +75,15 @@ export function SimulatePanel({
   onAddFault: (fault: Fault) => void
   onRemoveFault: (index: number) => void
   onClearFaults: () => void
+  scenarios: { id: string; name: string }[]
+  runs: SimulationRun[]
+  onSaveScenario: (name: string) => void
+  onApplyScenario: (id: string) => void
+  onDeleteScenario: (id: string) => void
+  onSaveRun: () => void
+  onApplyRun: (run: SimulationRun) => void
+  onDeleteRun: (id: string) => void
+  onClearRuns: () => void
 }) {
   const selected = selectedComponentId
     ? result?.components.find((c) => c.componentId === selectedComponentId) ?? null
@@ -152,6 +172,19 @@ export function SimulatePanel({
         onAdd={onAddFault}
         onRemove={onRemoveFault}
         onClear={onClearFaults}
+      />
+
+      <ScenarioRunsPanel
+        scenarios={scenarios}
+        runs={runs}
+        canSave={result !== null}
+        onSaveScenario={onSaveScenario}
+        onApplyScenario={onApplyScenario}
+        onDeleteScenario={onDeleteScenario}
+        onSaveRun={onSaveRun}
+        onApplyRun={onApplyRun}
+        onDeleteRun={onDeleteRun}
+        onClearRuns={onClearRuns}
       />
 
       {/* Results */}

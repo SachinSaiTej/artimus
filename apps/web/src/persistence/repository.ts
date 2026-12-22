@@ -6,6 +6,7 @@
  * changes. This is the same decoupling discipline as the canvas adapter.
  */
 import type { AalDocument } from '@artimus/aal-spec'
+import type { Fault, SimulationSummary } from '@artimus/simulation-engine'
 
 export interface Project {
   id: string
@@ -33,6 +34,29 @@ export interface ArchitectureVersion {
   /** Immutable snapshot of the AAL document at capture time. */
   aal: AalDocument
   createdAt: string
+}
+
+/** The workload + injected faults a simulation was run with. */
+export interface SimulationRunConfig {
+  entryComponentId: string
+  arrivalRatePerSec: number
+  faults: Fault[]
+}
+
+/** A persisted simulation run: its configuration + the engine's summary. */
+export interface SimulationRun {
+  id: string
+  architectureId: string
+  label: string
+  config: SimulationRunConfig
+  summary: SimulationSummary
+  createdAt: string
+}
+
+export interface SaveSimulationRunInput {
+  label: string
+  config: SimulationRunConfig
+  summary: SimulationSummary
 }
 
 export interface CreateProjectInput {
@@ -83,4 +107,11 @@ export interface ArtimusRepository {
   listVersions(architectureId: string): Promise<ArchitectureVersion[]>
   /** Copies a snapshot back onto its architecture. The snapshot is left unchanged. */
   restoreVersion(versionId: string): Promise<Architecture>
+
+  // --- Simulation run history ---
+  /** Records one simulation run (config + summary) for an architecture. */
+  saveSimulationRun(architectureId: string, input: SaveSimulationRunInput): Promise<SimulationRun>
+  listSimulationRuns(architectureId: string): Promise<SimulationRun[]>
+  deleteSimulationRun(runId: string): Promise<void>
+  clearSimulationRuns(architectureId: string): Promise<void>
 }

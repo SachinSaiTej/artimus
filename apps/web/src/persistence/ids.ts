@@ -2,6 +2,7 @@
 export const PROJECT_PREFIX = 'proj'
 export const ARCHITECTURE_PREFIX = 'arch'
 export const VERSION_PREFIX = 'ver'
+export const RUN_PREFIX = 'run'
 
 export function newId(prefix: string): string {
   return `${prefix}_${crypto.randomUUID()}`

@@ -13,13 +13,24 @@ import {
   type ListProjectsOptions,
   NotFoundError,
   type Project,
+  type SaveSimulationRunInput,
+  type SimulationRun,
 } from './repository'
-import { ARCHITECTURE_PREFIX, PROJECT_PREFIX, VERSION_PREFIX, clone, newId, nowIso } from './ids'
+import {
+  ARCHITECTURE_PREFIX,
+  PROJECT_PREFIX,
+  RUN_PREFIX,
+  VERSION_PREFIX,
+  clone,
+  newId,
+  nowIso,
+} from './ids'
 
 export class InMemoryRepository implements ArtimusRepository {
   private projects = new Map<string, Project>()
   private architectures = new Map<string, Architecture>()
   private versions = new Map<string, ArchitectureVersion>()
+  private runs = new Map<string, SimulationRun>()
 
   async createProject(input: CreateProjectInput): Promise<Project> {
     const now = nowIso()
@@ -121,6 +132,9 @@ export class InMemoryRepository implements ArtimusRepository {
     for (const [versionId, version] of this.versions) {
       if (version.architectureId === id) this.versions.delete(versionId)
     }
+    for (const [runId, run] of this.runs) {
+      if (run.architectureId === id) this.runs.delete(runId)
+    }
   }
 
   async createVersion(architectureId: string, label: string): Promise<ArchitectureVersion> {
@@ -150,6 +164,40 @@ export class InMemoryRepository implements ArtimusRepository {
     architecture.aal = clone(version.aal)
     architecture.updatedAt = nowIso()
     return clone(architecture)
+  }
+
+  async saveSimulationRun(
+    architectureId: string,
+    input: SaveSimulationRunInput,
+  ): Promise<SimulationRun> {
+    this.requireArchitecture(architectureId)
+    const run: SimulationRun = {
+      id: newId(RUN_PREFIX),
+      architectureId,
+      label: input.label,
+      config: clone(input.config),
+      summary: clone(input.summary),
+      createdAt: nowIso(),
+    }
+    this.runs.set(run.id, run)
+    return clone(run)
+  }
+
+  async listSimulationRuns(architectureId: string): Promise<SimulationRun[]> {
+    return [...this.runs.values()]
+      .filter((r) => r.architectureId === architectureId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(clone)
+  }
+
+  async deleteSimulationRun(runId: string): Promise<void> {
+    this.runs.delete(runId)
+  }
+
+  async clearSimulationRuns(architectureId: string): Promise<void> {
+    for (const [runId, run] of this.runs) {
+      if (run.architectureId === architectureId) this.runs.delete(runId)
+    }
   }
 
   private requireProject(id: string): Project {
