@@ -4,7 +4,8 @@ Read this first if you are an AI assistant picking up Artimus. It tells you the
 invariants to respect, how the codebase is laid out, how to run and verify, what
 is done, and where to add features next. The single source of truth for scope
 and progress is **`ARTIMUS_MASTER_CHECKLIST.md`** — reconcile with it, don't
-replace it.
+replace it. For the product trajectory (Phase 1 → 2 → 3) and the AI-readiness
+interface seams that bridge to it, read **`docs/VISION_AND_ROADMAP.md`**.
 
 Written for: an AI coding assistant (or engineer) new to this repo.
 
@@ -76,7 +77,7 @@ Key files worth reading before editing:
 ```bash
 npm install
 npm run dev        # http://127.0.0.1:5173  (NOT localhost — see gotchas)
-npm run verify     # typecheck + all tests (web + aal-spec + engine), 110 tests
+npm run verify     # typecheck + all tests (web + aal-spec + engine), 116 tests
 npm run build      # production build → apps/web/dist
 ```
 
@@ -114,17 +115,23 @@ Explicitly **deferred** (not bugs, not TODOs to silently pick up):
 
 ## 8. Good next features (if asked to extend)
 
-Each should land on its own branch with tests and a checklist reconcile:
-- **Scenarios in the UI** — AAL already models `scenarios`; add authoring +
-  run/compare in the simulate panel.
+Each should land on its own branch with tests and a checklist reconcile. Ordered
+roughly by leverage (see `docs/VISION_AND_ROADMAP.md` for the why):
+- **Extract the command interface** — mutations are inline in `EditorApp`; pull
+  them into a reusable `applyCommand(doc, op) → { doc, issues }` module so future
+  AI/ingestion reuse the same validated path (§13). Top pre-Phase-2 refactor.
+- **AAL diff** — structured change set between two documents (Version/diff seam).
 - **Groups / boundaries** — render AAL `groups` as containers on the canvas.
 - **Code-split the editor** from the dashboard (perf; see
   `docs/performance/PERFORMANCE_BASELINE.md`).
 - **Backend slice** — implement `ArtimusRepository` against FastAPI + Postgres;
   reuse the AAL Zod schema server-side; keep the seam unchanged.
-- **Stochastic simulation mode** — the seeded PRNG seam (`createRng`) is already
-  in place for this.
+- **Stochastic simulation mode** — unlocks percentiles, time-series, queue depth,
+  and temporal recovery. The seeded PRNG seam (`createRng`) is already in place.
 - **Export to diagram/image** and shareable read-only links.
+
+Already done (don't rebuild): searchable palette, component duplication,
+snapshots/version-history UI, scenarios, and run history.
 
 ## 9. How to work a task (checklist)
 

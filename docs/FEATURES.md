@@ -12,11 +12,19 @@ A snapshot of what the application does today. All features are **local-first**
 - Cards show component/connection counts and last-updated time.
 - Empty/error states throughout.
 
+## Workspace: snapshots (version history)
+
+- Capture the current architecture as a named, immutable **snapshot** from the
+  editor's Snapshots drawer.
+- Browse snapshot history (newest first) and **restore** any one — restore
+  reloads the document and resets undo history; the snapshot itself is untouched.
+
 ## Architecture modeling (Visual editor)
 
-- React Flow canvas with an **iconed palette** of component types (grouped by
-  category).
-- **Drag-to-add**, move, multi-select, delete (keyboard + toolbar).
+- React Flow canvas with an **iconed, searchable palette** of component types
+  (grouped by category; filter by label/type/category).
+- **Drag-to-add**, move, multi-select, **duplicate** (⌘/Ctrl+D or toolbar),
+  delete (keyboard + toolbar).
 - **Connect** components; edge styling encodes connection type (synchronous =
   solid, asynchronous = dashed+animated, replication = dotted).
 - **Properties inspector** for the selected component/connection: name, config
@@ -50,6 +58,10 @@ A snapshot of what the application does today. All features are **local-first**
 - **Canvas overlay** colors nodes by utilization with a ρ badge.
 - **Load-sweep chart**: throughput vs arrival rate with the saturation point.
 - **Baseline comparison**: deltas against a prior run.
+- **Scenarios**: save the current workload + faults as a named scenario on the
+  AAL document (exports/imports with it); apply or delete.
+- **Run history**: persist each run's config + summary; re-apply a past run's
+  configuration, delete, or clear. Stored via the repository seam.
 - Seeded PRNG seam reserved for a future stochastic mode. Dev CLI:
   `npm run simulate --workspace packages/simulation-engine -- <path> [entry] [rate]`.
 
@@ -67,7 +79,7 @@ A snapshot of what the application does today. All features are **local-first**
 
 - Monorepo (npm workspaces): `apps/web`, `packages/aal-spec`,
   `packages/simulation-engine`.
-- **110 tests** (67 web + 14 aal-spec + 29 engine), typecheck, and an
+- **116 tests** (73 web + 14 aal-spec + 29 engine), typecheck, and an
   architecture-boundary check — all via `npm run verify`.
 - Static SPA build; Vercel deploy config (`vercel.json`).
 - `SECURITY.md` + `docs/performance/PERFORMANCE_BASELINE.md`.
