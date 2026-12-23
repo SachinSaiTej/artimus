@@ -111,3 +111,54 @@ test('export downloads the current document (incl. unsaved edits) and it re-impo
   await expect(nodes(page)).toHaveCount(SAMPLE_COMPONENT_COUNT + 1)
   await expect(edges(page)).toHaveCount(SAMPLE_CONNECTION_COUNT)
 })
+
+test('an edit that would break the model is refused with an explanation (command layer)', async ({ page }) => {
+  await openSample(page)
+
+  // Save a scenario: it records the default entry component (the client) as its workload entry.
+  await page.getByRole('button', { name: 'Simulate' }).click()
+  await page.getByTitle('Save the current workload + faults as a scenario').click()
+  const name = page.getByPlaceholder('Scenario name')
+  await name.fill('Peak')
+  await name.press('Enter')
+  await page.getByRole('button', { name: 'Edit' }).click()
+
+  // Deleting the scenario's entry component would dangle the scenario → refused.
+  await nodes(page).filter({ hasText: 'Web / Mobile Client' }).click()
+  await page.keyboard.press('Delete')
+
+  const banner = page.getByRole('alert')
+  await expect(banner).toContainText('Change not applied')
+  await expect(banner).toContainText('Scenario "Peak"')
+  await expect(nodes(page)).toHaveCount(SAMPLE_COMPONENT_COUNT)
+  await expect(edges(page)).toHaveCount(SAMPLE_CONNECTION_COUNT)
+
+  // A valid delete still works and clears the banner.
+  await nodes(page).filter({ hasText: 'Fulfilment Worker' }).click()
+  await page.keyboard.press('Delete')
+  await expect(nodes(page)).toHaveCount(SAMPLE_COMPONENT_COUNT - 1)
+  await expect(banner).toBeHidden()
+})
+
+test('inspector edits go through commands and undo one step at a time', async ({ page }) => {
+  await openSample(page)
+  await nodes(page).filter({ hasText: 'Orders DB' }).click()
+
+  const name = page.getByLabel('Name', { exact: true })
+  await name.fill('Orders Primary DB')
+  await name.press('Enter')
+  await expect(nodes(page).filter({ hasText: 'Orders Primary DB' })).toHaveCount(1)
+
+  const capacity = page.getByLabel('Capacity (req/s)')
+  await capacity.fill('1234')
+  await capacity.press('Tab') // focus moves to the next field, which re-commits unchanged on blur
+
+  // Clicking Undo blurs that field; the unchanged re-commit must not eat an undo step.
+  // (Undo re-renders the canvas and clears the selection, so reselect to inspect.)
+  await page.getByTitle('Undo (⌘Z)').click()
+  await nodes(page).filter({ hasText: 'Orders Primary DB' }).click()
+  await expect(page.getByLabel('Capacity (req/s)')).not.toHaveValue('1234')
+  await page.getByTitle('Undo (⌘Z)').click()
+  await expect(nodes(page).filter({ hasText: 'Orders DB' })).toHaveCount(1)
+  await expect(nodes(page).filter({ hasText: 'Orders Primary DB' })).toHaveCount(0)
+})

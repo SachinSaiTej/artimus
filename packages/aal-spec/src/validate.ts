@@ -136,7 +136,7 @@ export function validateAalDocument(doc: AalDocument): ValidationIssue[] {
       issues.push({
         severity: 'error',
         code: 'SCENARIO_BAD_ENTRY',
-        message: `Scenario "${s.id}" entry component "${s.workload.entryComponentId}" does not exist.`,
+        message: `Scenario "${s.name}" (${s.id}) enters traffic at component "${s.workload.entryComponentId}", which does not exist.`,
         entityIds: [s.id, s.workload.entryComponentId],
       })
     }

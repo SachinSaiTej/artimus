@@ -6,7 +6,6 @@
  * persistence and catalogue layers).
  */
 import {
-  getComponentTypeDef,
   type AalComponent,
   type AalConnection,
   type AalDocument,
@@ -79,48 +78,4 @@ export function applyNodePositions(doc: AalDocument, nodes: ComponentNode[]): Aa
       return position ? { ...component, position } : component
     }),
   }
-}
-
-/** Build a new AAL component from a catalogue type dropped at a canvas position. */
-export function makeComponent(
-  type: string,
-  position: { x: number; y: number },
-  id: string,
-  existingNames: Iterable<string>,
-): AalComponent {
-  const def = getComponentTypeDef(type)
-  const label = def?.label ?? type
-  return {
-    id,
-    type,
-    name: uniqueName(label, existingNames),
-    position,
-    config: { ...(def?.defaultConfig ?? {}) },
-    metadata: {},
-  }
-}
-
-/** Copy a component under a new id, with a unique name and a small position offset. */
-export function duplicateComponent(
-  source: AalComponent,
-  id: string,
-  existingNames: Iterable<string>,
-): AalComponent {
-  return {
-    ...source,
-    id,
-    name: uniqueName(source.name, existingNames),
-    position: { x: source.position.x + 36, y: source.position.y + 36 },
-    config: { ...source.config },
-    metadata: { ...source.metadata },
-  }
-}
-
-/** "Service", "Service 2", "Service 3", … so dropped nodes never collide on name. */
-function uniqueName(base: string, existing: Iterable<string>): string {
-  const taken = new Set(existing)
-  if (!taken.has(base)) return base
-  let n = 2
-  while (taken.has(`${base} ${n}`)) n += 1
-  return `${base} ${n}`
 }
