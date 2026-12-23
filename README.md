@@ -1,5 +1,7 @@
 # Artimus
 
+> **A flight simulator for system design — Design it. Load it. Break it. Explain it.**
+
 **System Design & Architecture Engineering Platform.** Visually model software
 systems, represent them in a structured architecture language (**AAL**), and
 simulate how they behave under traffic, capacity limits, and failures.

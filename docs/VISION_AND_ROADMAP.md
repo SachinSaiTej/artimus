@@ -5,6 +5,16 @@ This is the "first step toward the ultimate project" context: read it alongside
 `ARTIMUS_MASTER_CHECKLIST.md` (PART A §1 is the canonical vision) and
 `AI_HANDOFF.md`.
 
+## Motto & positioning (decided 2026-12-23)
+
+> **A flight simulator for system design — Design it. Load it. Break it. Explain it.**
+
+Simulate before you build. **Primary persona:** system-design learners and
+interview candidates; working engineers/architects become the target once
+Phase 2 ingestion lands. **Goal:** portfolio + learning vehicle now, with a real
+product kept possible. The full future-scope backlog lives in
+`ARTIMUS_MASTER_CHECKLIST.md` **PART L (§34)**.
+
 ## The long-term product (three phases)
 
 1. **Phase 1 — Visual Architecture Engineering** *(current; substantially complete)*
