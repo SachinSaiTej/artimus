@@ -70,6 +70,9 @@ IPv4; `localhost` may resolve to IPv6 and refuse the connection).
 1. From the dashboard, **Import JSON** → pick
    `examples/ecommerce-checkout.aal.json` → opens as a new architecture.
 2. Import a **malformed** JSON file → expect a surfaced error, no partial import.
+3. In the editor, make an unsaved change → **Export** (top bar) → a
+   `<system-name>.aal.json` downloads containing that change. Back on the
+   dashboard, **Import JSON** that file → it opens identically.
 
 ## 6. Simulate
 
@@ -120,7 +123,7 @@ IPv4; `localhost` may resolve to IPv6 and refuse the connection).
 
 ## E2E smoke tests (Playwright)
 
-Five flows run against the **production build** (`vite preview` on
+Six flows run against the **production build** (`vite preview` on
 `127.0.0.1:4173`), each in a fresh browser context (empty IndexedDB):
 
 1. Load sample → editor shows all 9 components / 9 connections.
@@ -128,6 +131,7 @@ Five flows run against the **production build** (`vite preview` on
 3. Simulate → Run → metrics render.
 4. Component outage on Orders DB → node shows **DOWN**.
 5. Import: malformed JSON rejected with "Import failed"; valid AAL opens.
+6. Export: unsaved edit → Export downloads it → re-import opens it intact.
 
 ```bash
 npx playwright install chromium   # once (from apps/web)
