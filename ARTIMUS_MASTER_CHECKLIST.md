@@ -31,6 +31,11 @@
 | **M5** — Simulation dashboard (§19) | ✅ Done | In-editor Simulate mode: workload controls, canvas utilization overlay, metrics, load-sweep chart, drill-down, baseline compare. 57 web tests. | merged to `main` |
 | **M6** — Failure & recovery (§20) | ✅ Done | Fault injection as AAL document transforms (component/connection outage, capacity degradation, latency increase), run on degraded doc, baseline-vs-healthy compare, canvas DOWN/impacted overlay. 7 engine + 8 web fault tests. | merged to `main` |
 | **M7** — Hardening & public demo (§21) | ✅ Done | "Load sample" demo data, empty/error states, perf baseline doc, SECURITY.md, README rewrite, Vercel deploy config (`npm run build` verified). 67 web + 29 engine tests. | merged to `main` |
+| **M8** — Foundations (§35) | ⬜ Not started | Legacy cleanup, CI, Playwright smoke, `applyCommand`, `diffDocuments`, explanation interface, code-split | — |
+| **M9** — Learner I (§36) | ⬜ Not started | Templates, PNG/SVG export, stochastic mode, availability + SPOF | — |
+| **M10** — Phase 2: Ingestion (§37) | ⬜ Not started | Auto-layout, `packages/ingest` CLI: compose → k8s → Terraform, provenance + merge | — |
+| **M11** — Learner II (§38) | ⬜ Not started | Retries/timeouts/breakers, cost model, challenge mode, share links | — |
+| **M12** — Phase 3: AI (§39) | ⬜ Not started | FastAPI + Claude, client-run tools, BYOK, evals + tracing | — |
 
 **Legend:** ✅ done · 🚧 in progress · ⬜ not started.
 **Workflow:** each milestone is built on a `feat/mN-…` branch off `main`, then
@@ -1108,6 +1113,16 @@ was blocked (Artimus requires deletion — lift it); vendor-ish node types
 | Phase 2 fixtures | **Decided** | Trimmed, pinned public samples (awesome-compose stacks + one polyglot k8s demo) committed with source/license README. Bar: renders, validates with no errors, simulates. |
 | Source-code language | **Deferred** | Decide after manifest ingestion ships, from fixture gaps. Early lean: Python or Java (Spring). |
 
+#### Decision addendum — 2026-12-23 (grilling, round 5 — final)
+
+| Decision | Status | Notes |
+|---|---|---|
+| Milestone plan | **Decided** | M8 Foundations → M9 Learner I → M10 Phase 2 Ingestion → M11 Learner II → M12 Phase 3 AI (PART M §35–§39). One branch per slice. |
+| CI | **Decided** | GitHub Actions: `npm run verify` + `npm run build` on push/PR; later schema-drift (Zod→JSON Schema), Pydantic drift + pytest from M12. First M8 task. |
+| E2E | **Decided** | Playwright, 3–5 smoke flows against the production build, in CI. |
+| Diff semantics | **Decided** | `diffDocuments(a, b, { includeLayout? })` → `{ added, removed, changed: [{ id, kind, fieldPaths: [{ path, before, after }] }] }`; match by ID; position-only changes ignored by default. |
+| Per-milestone design | **Decided** | Detailed internals (stochastic semantics, cost data source, challenge grading, Phase 3 workflow order + evals) settled by a short grilling at each milestone start, recorded here. |
+
 ------------------------------------------------------------------------
 
 # PART I --- LEARNING & SCOPE CONTROL
@@ -1440,6 +1455,64 @@ Use this section to record meaningful progress over time.
 -   [ ] P2 [L][E] — Improve / compare: AI proposes changes, Artimus runs comparable simulations.
 -   [ ] P2 [L] — AI interviewer that grades a challenge-mode design.
 -   [ ] P2 — **Eval suites** + tracing/observability for every AI workflow (cohort §25).
+
+------------------------------------------------------------------------
+
+# PART M --- POST-PHASE-1 ROADMAP (M8–M12)
+
+> Decided in grilling rounds 1–5 (2026-12-23; see PART H). Each milestone starts
+> with a short design grilling, then ships as owner-verified slices on branches
+> merged `--no-ff` to `main`. Only the owner ticks boxes. Backlog detail: PART L §34.
+
+## 35. Milestone 8 --- Foundations
+
+-   [ ] Slice 1 `chore/remove-legacy`: delete unreachable pre-AAL tree (`App.tsx`, `canvas/`, `components/`, `store/`, `parser/`, `models/`, `types/`, `renderer/`, `canvas-adapter/`, `spike/`, `persistence-demo/`, `spike.html`, `persistence.html`) and `tldraw`/`zustand` deps.
+-   [ ] Slice 2 `ci/github-actions`: verify + build on push/PR.
+-   [ ] Slice 3 `test/e2e-smoke`: Playwright — load sample, add + connect, simulate, inject fault, export/import.
+-   [ ] Slice 4 `feat/aal-commands`: `applyCommand` + `batch` in `@artimus/aal-spec`; `EditorApp` re-pointed; no inline `docRef` mutations remain.
+-   [ ] Slice 5 `feat/aal-diff`: `diffDocuments` + version-compare UI in the snapshots panel.
+-   [ ] Slice 6 `feat/sim-explanations`: per-component evidence + metric-definitions registry; UI tooltips.
+-   [ ] Slice 7 `perf/code-split`: lazy-load the editor; main chunk below the 500 kB warning.
+
+**Acceptance:** all editor mutations flow through `applyCommand`; invalid commands leave the doc unchanged; diff + evidence are covered by unit tests; CI green on `main`; build has no chunk-size warning.
+
+## 36. Milestone 9 --- Learner I
+
+-   [ ] Template library (six PRD systems), loadable from the dashboard.
+-   [ ] Export canvas to PNG/SVG (optional simulation overlay).
+-   [ ] Stochastic / time-stepped simulation mode (seeded) alongside analytical: percentiles, drop rate, queue depth, time-series charts, temporal fault recovery. AAL 1.1 for new optional fields.
+-   [ ] Availability math (composite SLO / nines) + SPOF detection.
+
+**Acceptance:** same seed → identical stochastic results; analytical ≈ stochastic on uncongested graphs (tolerance test); every template validates and simulates.
+
+## 37. Milestone 10 --- Phase 2: Codebase intelligence (ingestion)
+
+-   [ ] `layoutDocument(doc)` (ELK) + editor "Auto-layout" button.
+-   [ ] `packages/ingest` CLI: `artimus ingest <dir> -o <file>` through `applyCommand` + validation; never executes repo code.
+-   [ ] docker-compose detector + data-driven image→catalogue rule table; connections from `depends_on` + env URLs.
+-   [ ] Kubernetes manifests detector.
+-   [ ] Terraform detector.
+-   [ ] Provenance `metadata.source` on every ingested entity; re-ingest merge via `diffDocuments`.
+-   [ ] Pinned, trimmed fixtures with source/license README.
+-   [ ] Decide source-code ingestion language (from fixture gaps).
+
+**Acceptance:** each fixture renders, validates with no errors, and simulates; re-ingest preserves manual edits.
+
+## 38. Milestone 11 --- Learner II
+
+-   [ ] Retries, timeouts, circuit breakers in both simulation modes (retry storms, cascades).
+-   [ ] Cost model ($/month per component + total).
+-   [ ] Challenge mode: constraints graded on p99, availability, cost.
+-   [ ] Read-only share links (compressed AAL in URL fragment).
+
+## 39. Milestone 12 --- Phase 3: AI-assisted architecture engineering
+
+-   [ ] `services/api` FastAPI (Docker): Claude via Anthropic Python SDK behind `LlmClient`; BYOK proxy, no key storage.
+-   [ ] Pydantic models generated from `AAL_JSON_SCHEMA.json`; CI drift check + pytest.
+-   [ ] Client-executed tool loop: `applyCommand`, validate, simulate, diff; proposals shown as diffs for user approval.
+-   [ ] Workflows (order decided at milestone start): generate, add/modify, explain results, design review, compare/improve.
+-   [ ] Eval suites (headless Node CLI over TS packages) + tracing (latency, tokens, tool calls).
+-   [ ] App remains fully usable with AI off.
 
 ------------------------------------------------------------------------
 
