@@ -22,7 +22,7 @@ blocks (so creative/in-progress designs aren't obstructed).
 | `DUPLICATE_CONNECTION_ID` | error | Two connections share an `id` | `[id]` |
 | `DANGLING_CONNECTION_SOURCE` | error | `connection.from` is not a component id | `[connectionId, from]` |
 | `DANGLING_CONNECTION_TARGET` | error | `connection.to` is not a component id | `[connectionId, to]` |
-| `SCENARIO_BAD_ENTRY` | error | A scenario's `workload.entryComponentId` is not a component | `[scenarioId, entryId]` |
+| `SCENARIO_BAD_ENTRY` | error | A scenario's `workload.entryComponentId` is not a component (message names the scenario) | `[scenarioId, entryId]` |
 | `UNKNOWN_COMPONENT_TYPE` | warning | `component.type` is not in the catalogue (renders as fallback) | `[componentId]` |
 | `ISOLATED_COMPONENT` | warning | A component has no connections (only checked when connections exist) | `[componentId]` |
 | `DANGLING_GROUP_MEMBER` | warning | A group references a missing component | `[groupId, componentId]` |
@@ -38,3 +38,12 @@ blocks (so creative/in-progress designs aren't obstructed).
   interface will consume them, so renaming a code is a breaking change.
 - This is the structured output behind spec requirement §3.5 ("Return structured
   validation issues" with severity, stable code, message, and affected entity ids).
+
+## Full check & the command layer
+
+`checkAalDocument(doc)` = structural (Zod, `AAL_SCHEMA_INVALID`, entity-scoped
+messages) + the semantic rules above. The editor's live validation and
+`applyCommand` both use it. `applyCommand` also emits `COMMAND_UNKNOWN_ENTITY`
+(error, `[id]`) when a command targets a missing component/connection/scenario.
+See `COMMANDS.md`.
+

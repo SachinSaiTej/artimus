@@ -58,8 +58,9 @@ that still need work before AI/ingestion can lean on them. Full status is in
 `docs/VISION_AND_ROADMAP.md`; the short version:
 
 - ✅ Validation, Simulation, Query — clean.
-- ⚠️ **Command interface** — mutations are inline in `apps/web/src/editor/EditorApp.tsx`.
-  **This is the #1 blocker.** Extract an `applyCommand(doc, op) → { doc, issues }`
+- ✅ **Command interface** — done in M8 slice 4: `applyCommand` + `batch` in
+  `@artimus/aal-spec` (`docs/aal/COMMANDS.md`); the editor edits only through it.
+  *(Original note:)* Extract an `applyCommand(doc, op) → { doc, issues }`
   module (operations: addComponent, updateComponent, connect, disconnect, remove,
   …) so the editor, ingestion, and AI all mutate through the same validated path.
 - ⚠️ **Version/diff** — snapshots exist; a structured AAL *diff* does not.

@@ -335,7 +335,7 @@ routing, concurrency, retries, timeouts, and metric assumptions.
 
 ### 3.9 Import and export
 
--   [ ] Export canonical AAL JSON.
+-   [x] Export canonical AAL JSON.
 -   [ ] Import AAL JSON.
 -   [ ] Validate before import.
 -   [ ] Show useful parse errors.
@@ -735,7 +735,7 @@ When using this Markdown file outside the attached bundle, keep the
 -   [ ] **FR-03 Connect components:** Directed relationship renders and
     validates.
 -   [ ] **FR-04 Save/reload:** Round-trip preserves the semantic model.
--   [ ] **FR-05 Import/export:** Exported JSON validates and re-imports
+-   [x] **FR-05 Import/export:** Exported JSON validates and re-imports
     equivalently.
 -   [ ] **FR-06 Validate architecture:** Issues include severity, stable
     code, message, and affected entity IDs.
@@ -1311,7 +1311,7 @@ Phase 1 is complete only when a user can:
 -   [ ] Connect components.
 -   [ ] Validate the architecture.
 -   [ ] Save and reload it.
--   [ ] Export and import AAL JSON.
+-   [x] Export and import AAL JSON.
 -   [ ] Configure a workload scenario.
 -   [ ] Run a deterministic simulation.
 -   [ ] Inspect global metrics.
@@ -1363,6 +1363,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-23 | M8 slice 2 — CI | `.github/workflows/ci.yml`: on push to `main`/`phase-2`, PRs, manual — Node 22, `npm ci`, `npm run verify`, `npm run build`, upload `dist`. Found + fixed a pre-existing broken lockfile (missing `idb`; no rolldown/Tailwind native bindings — npm/cli#4828) by regenerating it (minor in-range bumps: esbuild 0.28, rollup 4.71, postcss 8.5.35). Added `.nvmrc`; documented Node ≥ 22.12. | Clean `npm ci` + verify (116 pass) + build on Node 22.24 locally; first GitHub run on `phase-2` push. | M8 slice 3 — Playwright smoke. |
 | 2026-12-23 | M8 slice 3 — E2E smoke | Playwright (`apps/web/e2e/`), 5 flows vs the production build: load sample; palette DnD + connect + save + reload; simulate metrics; component outage → DOWN; import boundary (invalid rejected, valid opens). Typechecked via `typecheck:e2e` (part of `verify`); CI installs Chromium and runs after build, uploads report on failure. Found: **no export control in the UI** (`exportArchitectureJson` unwired; PRD §3.9; FEATURES.md corrected) — export flow uncovered until wired. | 5/5 pass; 30/30 with `--repeat-each=6`; mutation check (broke DOWN label) → test fails as expected. | Wire export UI (proposed) → M8 slice 4 `applyCommand`. |
 | 2026-12-23 | Export AAL JSON (PRD §3.9 gap) | Editor top-bar **Export** button: downloads the current doc incl. unsaved edits + live positions as `<slug>.aal.json` via `exportArchitectureJson`; pure `exportFileName` (slug from system name → id → `architecture`); `downloadTextFile` browser helper. FEATURES/TESTING_GUIDE updated. | 4 new unit tests (77 web); new e2e export → re-import round-trip (6/6; 30/30 with `--repeat-each=5`); visual check of top bar at 1280px. | M8 slice 4 — `applyCommand`. |
+| 2026-12-23 | M8 slice 4 — command interface | `@artimus/aal-spec`: `applyCommand` (13 ops incl. all-or-nothing `batch`), `checkAalDocument` (Zod structural + semantic, entity-scoped messages), builders (`createComponent`, `duplicateComponent`, `uniqueName`) moved from the web app. Policy: reject unknown entities and *introduced* errors; pre-existing errors never block; warnings pass. Editor: single `dispatch`; no inline doc edits remain; deletion via `onBeforeDelete` batch (veto on reject); rejection banner; live validation now also shows structural errors. **Bug fixed:** unchanged inspector re-commit on blur created an undo step (first Undo did nothing) — no-op commands now skipped. `SCENARIO_BAD_ENTRY` message names the scenario. Docs: `docs/aal/COMMANDS.md`. | aal-spec 14→49 tests (35 command/builder; 3 mutation checks caught); web 73; e2e 8/8 (new: refused delete, inspector undo), 32/32 with `--repeat-each=4`; no-op fix mutation-checked. | M8 slice 5 — `diffDocuments`. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step

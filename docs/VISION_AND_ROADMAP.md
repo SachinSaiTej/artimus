@@ -55,7 +55,7 @@ validation as user edits**. Current state of each seam:
 | **Validation** | ✅ Clean seam | `validateAalDocument` (structured issues). |
 | **Simulation** | ✅ Clean seam | `simulateWorkload`, `applyFaults`, `computeLoadSweep` (deterministic, machine-readable). |
 | **Query** (topology/components/config) | ✅ Implicit | The AAL document *is* the structured query surface; read it directly. |
-| **Command** (validated add/update/connect/disconnect/remove) | ⚠️ Partial | Mutations live inline in `EditorApp` (mutate `docRef` + revalidate). **Extract** into a reusable `applyCommand(doc, op) → { doc, issues }` module so AI/ingestion reuse the exact same validated path. This is the top pre-Phase-2 refactor. |
+| **Command** (validated add/update/connect/disconnect/remove) | ✅ Clean seam (M8) | `applyCommand(doc, cmd) → { ok, doc, issues }` in `@artimus/aal-spec` (+ `batch`); the editor edits only through it. See `docs/aal/COMMANDS.md`. |
 | **Explanation** (metric definitions, assumptions, evidence) | ⚠️ Partial | Assumptions live in `docs/simulation/SIMULATION_MODEL.md` and inline units; not yet a structured, queryable interface. |
 | **Version/diff** | ⚠️ Partial | Snapshots exist (`createVersion`/`restoreVersion`); a structured **diff** between two AAL docs is not yet implemented. |
 

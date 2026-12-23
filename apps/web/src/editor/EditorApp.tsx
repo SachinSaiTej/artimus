@@ -15,17 +15,19 @@ import {
   type Edge,
 } from '@xyflow/react'
 import {
-  validateAalDocument,
-  type AalComponent,
+  applyCommand,
+  checkAalDocument,
+  createComponent,
+  type AalCommand,
   type AalConnection,
   type AalDocument,
   type AalScenario,
-  type ConnectionType,
   type ValidationIssue,
 } from '@artimus/aal-spec'
 import { newId } from '../persistence/ids'
 import { exportArchitectureJson, exportFileName } from '../persistence/io'
 import { downloadTextFile } from './download'
+import { RejectionBanner } from './RejectionBanner'
 import type {
   Architecture,
   ArchitectureVersion,
@@ -44,9 +46,7 @@ import {
 import {
   applyNodePositions,
   documentToGraph,
-  duplicateComponent,
   edgeVisualForType,
-  makeComponent,
   type ComponentNode,
 } from './aal-mapping'
 import {
@@ -67,18 +67,6 @@ import { computeLoadSweep, type LoadSweep } from './sweep'
 
 type SelIds = { nodes: string[]; edges: string[] }
 type EditorMode = 'edit' | 'simulate'
-
-function mergeConfig(
-  base: Record<string, unknown>,
-  patch: Record<string, number | undefined>,
-): Record<string, unknown> {
-  const next = { ...base }
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === undefined) delete next[key]
-    else next[key] = value
-  }
-  return next
-}
 
 export function EditorApp({
   repo,
@@ -111,6 +99,8 @@ export function EditorApp({
   // Bumped on every mutation of docRef so validation + derived views recompute.
   const [docVersion, setDocVersion] = useState(0)
   const bumpDoc = useCallback(() => setDocVersion((v) => v + 1), [])
+  // Issues from the last rejected command (shown as a dismissable banner).
+  const [rejection, setRejection] = useState<ValidationIssue[] | null>(null)
 
   // Simulation (Simulate mode).
   const [mode, setMode] = useState<EditorMode>('edit')
@@ -209,6 +199,34 @@ export function EditorApp({
     [setNodes, setEdges, bumpDoc, markDirty],
   )
 
+  /**
+   * The single mutation path for edits (§13 command interface): validate via
+   * `applyCommand`; on success record an undo step and commit; on rejection keep
+   * the document unchanged and surface why. Returns the new document or null.
+   * Callers sync the React Flow view only after a successful dispatch.
+   */
+  const dispatch = useCallback(
+    (command: AalCommand): AalDocument | null => {
+      const doc = docRef.current
+      if (!doc) return null
+      const result = applyCommand(doc, command)
+      if (!result.ok) {
+        setRejection(result.issues)
+        return null
+      }
+      setRejection(null)
+      // No-op edits (e.g. an inspector field re-committed unchanged on blur)
+      // must not create undo steps or mark the document dirty.
+      if (JSON.stringify(result.doc) === JSON.stringify(doc)) return doc
+      recordBefore()
+      docRef.current = result.doc
+      bumpDoc()
+      markDirty()
+      return result.doc
+    },
+    [recordBefore, bumpDoc, markDirty],
+  )
+
   const doUndo = useCallback(() => {
     const doc = docRef.current
     if (!doc) return
@@ -233,27 +251,17 @@ export function EditorApp({
 
   const handleDuplicateNodes = useCallback(
     (ids: string[]) => {
-      const doc = docRef.current
-      if (!doc || ids.length === 0) return
-      const idSet = new Set(ids)
-      const sources = doc.components.filter((c) => idSet.has(c.id))
-      if (sources.length === 0) return
-      recordBefore()
-      const takenNames = new Set(doc.components.map((c) => c.name))
-      const copies: AalComponent[] = []
-      for (const source of sources) {
-        const copy = duplicateComponent(source, newId('comp'), takenNames)
-        takenNames.add(copy.name)
-        copies.push(copy)
-      }
-      docRef.current = { ...doc, components: [...doc.components, ...copies] }
+      if (ids.length === 0) return
+      const items = ids.map((sourceId) => ({ sourceId, newId: newId('comp') }))
+      const next = dispatch({ op: 'duplicateComponents', items })
+      if (!next) return
+      const newIds = new Set(items.map((i) => i.newId))
+      const copies = next.components.filter((c) => newIds.has(c.id))
       setNodes((ns: ComponentNode[]) =>
-        ns.concat(documentToGraph({ ...doc, components: copies, connections: [] }).nodes),
+        ns.concat(documentToGraph({ ...next, components: copies, connections: [] }).nodes),
       )
-      bumpDoc()
-      markDirty()
     },
-    [recordBefore, setNodes, bumpDoc, markDirty],
+    [dispatch, setNodes],
   )
 
   // Keyboard: Cmd/Ctrl+Z undo, Shift+Cmd/Ctrl+Z (or Ctrl+Y) redo — but not while
@@ -287,7 +295,7 @@ export function EditorApp({
   // --- Live validation ---
   const issues = useMemo<ValidationIssue[]>(() => {
     const doc = docRef.current
-    return doc ? validateAalDocument(doc) : []
+    return doc ? checkAalDocument(doc) : []
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docVersion])
 
@@ -381,23 +389,19 @@ export function EditorApp({
     (type: string, position: { x: number; y: number }) => {
       const doc = docRef.current
       if (!doc) return
-      recordBefore()
-      const component = makeComponent(type, position, newId('comp'), doc.components.map((c) => c.name))
-      docRef.current = { ...doc, components: [...doc.components, component] }
+      const component = createComponent(type, position, newId('comp'), doc.components.map((c) => c.name))
+      const next = dispatch({ op: 'addComponent', component })
+      if (!next) return
       setNodes((ns: ComponentNode[]) =>
-        ns.concat(documentToGraph({ ...doc, components: [component], connections: [] }).nodes),
+        ns.concat(documentToGraph({ ...next, components: [component], connections: [] }).nodes),
       )
-      bumpDoc()
-      markDirty()
     },
-    [recordBefore, setNodes, bumpDoc, markDirty],
+    [dispatch, setNodes],
   )
 
   const handleConnect = useCallback(
     (connection: Connection) => {
-      const doc = docRef.current
-      if (!doc || !connection.source || !connection.target) return
-      recordBefore()
+      if (!connection.source || !connection.target) return
       const edgeId = newId('conn')
       const aalConnection: AalConnection = {
         id: edgeId,
@@ -407,44 +411,25 @@ export function EditorApp({
         config: {},
         metadata: {},
       }
-      docRef.current = { ...doc, connections: [...doc.connections, aalConnection] }
+      if (!dispatch({ op: 'connect', connection: aalConnection })) return
       setEdges((es: Edge[]) =>
         addEdge({ ...connection, id: edgeId, ...edgeVisualForType('synchronous') }, es),
       )
-      bumpDoc()
-      markDirty()
     },
-    [recordBefore, setEdges, bumpDoc, markDirty],
+    [dispatch, setEdges],
   )
 
-  const handleNodesDelete = useCallback(
-    (deleted: ComponentNode[]) => {
-      const doc = docRef.current
-      if (!doc) return
-      recordBefore()
-      const removed = new Set(deleted.map((n) => n.id))
-      docRef.current = {
-        ...doc,
-        components: doc.components.filter((c) => !removed.has(c.id)),
-        connections: doc.connections.filter((c) => !removed.has(c.from) && !removed.has(c.to)),
-      }
-      bumpDoc()
-      markDirty()
+  /** Keyboard / toolbar deletion: one validated batch; resolving false vetoes the canvas removal. */
+  const handleBeforeDelete = useCallback(
+    async ({ nodes: delNodes, edges: delEdges }: { nodes: ComponentNode[]; edges: Edge[] }) => {
+      const commands: AalCommand[] = [
+        ...delEdges.map((e): AalCommand => ({ op: 'disconnect', id: e.id })),
+        ...delNodes.map((n): AalCommand => ({ op: 'removeComponent', id: n.id })),
+      ]
+      if (commands.length === 0) return true
+      return dispatch({ op: 'batch', commands }) !== null
     },
-    [recordBefore, bumpDoc, markDirty],
-  )
-
-  const handleEdgesDelete = useCallback(
-    (deleted: Edge[]) => {
-      const doc = docRef.current
-      if (!doc) return
-      recordBefore()
-      const removed = new Set(deleted.map((e) => e.id))
-      docRef.current = { ...doc, connections: doc.connections.filter((c) => !removed.has(c.id)) }
-      bumpDoc()
-      markDirty()
-    },
-    [recordBefore, bumpDoc, markDirty],
+    [dispatch],
   )
 
   // --- Simulation run history ---
@@ -492,7 +477,6 @@ export function EditorApp({
       const doc = docRef.current
       if (!doc) return
       const entry = simEntry ?? pickDefaultEntry(doc)
-      recordBefore()
       const scenario: AalScenario = {
         id: newId('scn'),
         name,
@@ -501,11 +485,9 @@ export function EditorApp({
         overrides: {},
         metadata: {},
       }
-      docRef.current = { ...doc, scenarios: [...doc.scenarios, scenario] }
-      bumpDoc()
-      markDirty()
+      dispatch({ op: 'addScenario', scenario })
     },
-    [simEntry, simRate, simFaults, recordBefore, bumpDoc, markDirty],
+    [simEntry, simRate, simFaults, dispatch],
   )
 
   const applyScenario = useCallback((id: string) => {
@@ -520,75 +502,44 @@ export function EditorApp({
 
   const deleteScenario = useCallback(
     (id: string) => {
-      const doc = docRef.current
-      if (!doc) return
-      recordBefore()
-      docRef.current = { ...doc, scenarios: doc.scenarios.filter((s) => s.id !== id) }
-      bumpDoc()
-      markDirty()
+      dispatch({ op: 'removeScenario', id })
     },
-    [recordBefore, bumpDoc, markDirty],
+    [dispatch],
   )
 
   // --- Inspector edits ---
   const handleComponentChange = useCallback(
     (id: string, patch: ComponentPatch) => {
-      const doc = docRef.current
-      if (!doc) return
-      recordBefore()
-      docRef.current = {
-        ...doc,
-        components: doc.components.map((c) => {
-          if (c.id !== id) return c
-          const next = { ...c }
-          if (patch.name !== undefined) next.name = patch.name
-          if (patch.config) next.config = mergeConfig(c.config, patch.config)
-          return next
-        }),
-      }
+      if (!dispatch({ op: 'updateComponent', id, patch })) return
       if (patch.name !== undefined) {
         setNodes((ns: ComponentNode[]) =>
           ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, name: patch.name! } } : n)),
         )
       }
-      bumpDoc()
-      markDirty()
     },
-    [recordBefore, setNodes, bumpDoc, markDirty],
+    [dispatch, setNodes],
   )
 
   const handleConnectionChange = useCallback(
     (id: string, patch: ConnectionPatch) => {
-      const doc = docRef.current
-      if (!doc) return
-      recordBefore()
-      let newType: ConnectionType | undefined
-      docRef.current = {
-        ...doc,
-        connections: doc.connections.map((c) => {
-          if (c.id !== id) return c
-          const next = { ...c }
-          if (patch.type !== undefined) {
-            next.type = patch.type
-            newType = patch.type
-          }
-          if ('protocol' in patch) {
-            if (patch.protocol) next.protocol = patch.protocol
-            else delete next.protocol
-          }
-          if (patch.config) next.config = mergeConfig(c.config, patch.config)
-          return next
-        }),
+      const command: AalCommand = {
+        op: 'updateConnection',
+        id,
+        patch: {
+          ...(patch.type !== undefined && { type: patch.type }),
+          ...('protocol' in patch && { protocol: patch.protocol ?? null }),
+          ...(patch.config && { config: patch.config }),
+        },
       }
+      if (!dispatch(command)) return
+      const newType = patch.type
       if (newType) {
         setEdges((es: Edge[]) =>
-          es.map((e) => (e.id === id ? { ...e, ...edgeVisualForType(newType!) } : e)),
+          es.map((e) => (e.id === id ? { ...e, ...edgeVisualForType(newType) } : e)),
         )
       }
-      bumpDoc()
-      markDirty()
     },
-    [recordBefore, setEdges, bumpDoc, markDirty],
+    [dispatch, setEdges],
   )
 
   const focusEntity = useCallback(
@@ -817,6 +768,7 @@ export function EditorApp({
       onToggleSnapshots={toggleSnapshots}
       onExport={handleExport}
     >
+      {rejection && <RejectionBanner issues={rejection} onDismiss={() => setRejection(null)} />}
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <Palette />
         <ReactFlowProvider>
@@ -826,8 +778,7 @@ export function EditorApp({
             onNodesChange={handleNodesChange}
             onEdgesChange={handleEdgesChange}
             onConnect={handleConnect}
-            onNodesDelete={handleNodesDelete}
-            onEdgesDelete={handleEdgesDelete}
+            onBeforeDelete={handleBeforeDelete}
             onSelectionChange={setSelIds}
             onNodeDragStart={recordBefore}
             onAddComponent={handleAddComponent}

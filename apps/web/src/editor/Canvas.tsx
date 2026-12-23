@@ -53,8 +53,7 @@ export function Canvas({
   onNodesChange,
   onEdgesChange,
   onConnect,
-  onNodesDelete,
-  onEdgesDelete,
+  onBeforeDelete,
   onSelectionChange: onSelectionChangeProp,
   onNodeDragStart,
   onAddComponent,
@@ -65,8 +64,8 @@ export function Canvas({
   onNodesChange: OnNodesChange<ComponentNodeType>
   onEdgesChange: OnEdgesChange
   onConnect: OnConnect
-  onNodesDelete: (deleted: ComponentNodeType[]) => void
-  onEdgesDelete: (deleted: Edge[]) => void
+  /** Applies the deletion as a validated command; resolves false to veto it. */
+  onBeforeDelete: (params: { nodes: ComponentNodeType[]; edges: Edge[] }) => Promise<boolean>
   onSelectionChange: (selection: { nodes: string[]; edges: string[] }) => void
   onNodeDragStart: () => void
   onAddComponent: (type: string, position: { x: number; y: number }) => void
@@ -131,8 +130,7 @@ export function Canvas({
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
-        onNodesDelete={onNodesDelete}
-        onEdgesDelete={onEdgesDelete}
+        onBeforeDelete={onBeforeDelete}
         onSelectionChange={onSelectionChange}
         onNodeDragStart={onNodeDragStart}
         nodeTypes={nodeTypes}
