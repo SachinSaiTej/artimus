@@ -53,6 +53,9 @@ artimus/
 Phase 1 milestones **M0–M7 complete**. Local-first; a FastAPI + Postgres backend
 is deferred behind the unchanged `ArtimusRepository` seam.
 
+Building further? Start at [PHASE_HANDOFF.md](PHASE_HANDOFF.md) (the on-ramp to
+Phase 2 codebase intelligence and Phase 3 AI assistance).
+
 ## Develop
 
 ```bash
