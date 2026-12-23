@@ -16,19 +16,12 @@
   },
   "dependencies": {
     "@artimus/aal-spec": "*",
-    "@tldraw/tlschema": "^5.2.5",
+    "@artimus/simulation-engine": "*",
     "@xyflow/react": "^12.12.1",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
     "idb": "^8.0.0",
     "lucide-react": "^1.28.0",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7",
-    "tailwind-merge": "^3.6.0",
-    "tldraw": "^5.2.5",
-    "zod": "^4.4.3",
-    "zustand": "^5.0.14",
-    "@artimus/simulation-engine": "*"
+    "react-dom": "^19.2.7"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
