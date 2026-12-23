@@ -30,3 +30,7 @@ venv/
 # Logs
 *.log
 npm-debug.log*
+
+# Private, local-only docs (repo is public)
+PERSONAL_NOTES.md
+ARTIMUS_ALL_IN_ONE_MASTER.md
