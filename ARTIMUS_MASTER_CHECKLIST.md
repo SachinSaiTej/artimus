@@ -1095,6 +1095,19 @@ was blocked (Artimus requires deletion — lift it); vendor-ish node types
 | AAL versioning | **Decided** | Optional additive fields → minor bump (1.1, …), no migration, spec changelog + per-version round-trip test. Breaking → 2.0 with written migration. |
 | Explanation interface | **Decided** | Engine returns per-component evidence (λ, μ, ρ formula inputs, upstream contribution shares, bottleneck reason) + exported metric-definitions registry (name, unit, formula, assumptions) used by UI tooltips and future AI. |
 
+#### Decision addendum — 2026-12-23 (grilling, round 4 — Phase 2 scope)
+
+| Decision | Status | Notes |
+|---|---|---|
+| Learner feature placement | **Decided** | **Split.** Before Phase 2: templates, PNG/SVG export, stochastic mode, availability + SPOF. After Phase 2 / before Phase 3: retries/timeouts/breakers, cost, challenge mode, share links. |
+| Ingestion runtime | **Decided** | Local TS CLI in new `packages/ingest` (`npx artimus ingest ./repo -o system.aal.json`) through `applyCommand` + validation; output loads via existing import. Parses files only, never executes repo code. No server. |
+| Ingestion source order | **Decided** | `docker-compose` → Kubernetes manifests → Terraform → source code. |
+| Compose mapping | **Decided** | Data-driven image→catalogue rule table; unknown → generic `service` + `metadata.provider`; connections from `depends_on` + hostnames in env URLs; catalogue defaults marked as assumed. |
+| Auto-layout | **Decided** | Pulled into Phase 2 prerequisites: pure `layoutDocument(doc)` (ELK), used by the CLI and an editor button. |
+| Provenance & re-ingest | **Decided** | `metadata.source = { file, line, detector, confidence }`; re-ingest merges via `diffDocuments`, preserving manual edits and flagging (not deleting) removed entities. |
+| Phase 2 fixtures | **Decided** | Trimmed, pinned public samples (awesome-compose stacks + one polyglot k8s demo) committed with source/license README. Bar: renders, validates with no errors, simulates. |
+| Source-code language | **Deferred** | Decide after manifest ingestion ships, from fixture gaps. Early lean: Python or Java (Spring). |
+
 ------------------------------------------------------------------------
 
 # PART I --- LEARNING & SCOPE CONTROL
