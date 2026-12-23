@@ -1072,6 +1072,16 @@ was blocked (Artimus requires deletion — lift it); vendor-ish node types
 | Legacy pre-AAL code | **Decided** | Remove unreachable spike/tldraw/zustand tree on a `chore/remove-legacy` branch before the command-interface extraction. |
 | Future scope | **Decided** | Captured as a prioritized backlog in **PART L** so no idea is lost. |
 
+#### Decision addendum — 2026-12-23 (grilling, round 2)
+
+| Decision | Status | Notes |
+|---|---|---|
+| Phase order | **Decided** | Foundations (legacy cleanup → `applyCommand` → diff → explanation interface) → learner features → **Phase 3 AI** → **Phase 2 ingestion** (infra manifests first). |
+| Backend | **Decided (reaffirmed)** | **Python + FastAPI** (+ Postgres when persistence is needed), chosen for the future AI feature set. Lands with Phase 3; the SPA stays local-first until then. Supersedes the "defer to TS" option. |
+| Simulation modes | **Decided** | Add a seeded **stochastic / time-stepped mode alongside** the analytical one (analytical stays the fast default). Same AAL + fault model; agreement test on uncongested graphs. |
+| Command interface | **Decided** | `commands/` module inside `@artimus/aal-spec`: `applyCommand(doc, cmd) → { ok, doc, issues }`. Errors reject (doc unchanged), warnings pass. Pure; caller supplies IDs. v1 ops: add/update/move/remove/duplicate component, connect/update/disconnect, add/update/remove scenario, updateSystem, all-or-nothing `batch`. Groups ops deferred to the Groups feature. Undo stays snapshot-based. |
+| Public demo | **Decided** | Vercel static SPA; prepared (`docs/DEPLOY.md`), deployed by the owner in a later session. |
+
 ------------------------------------------------------------------------
 
 # PART I --- LEARNING & SCOPE CONTROL

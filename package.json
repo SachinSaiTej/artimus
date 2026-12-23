@@ -2,7 +2,7 @@
   "name": "artimus",
   "private": true,
   "version": "0.1.0",
-  "description": "Artimus — System Design & Architecture Engineering Platform (Phase 1: no AI).",
+  "description": "Artimus \u2014 System Design & Architecture Engineering Platform (Phase 1: no AI).",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -12,5 +12,8 @@
     "build": "npm run build --workspace apps/web",
     "verify": "npm run verify --workspace apps/web && npm run typecheck --workspace packages/aal-spec && npm run test --workspace packages/aal-spec && npm run typecheck --workspace packages/simulation-engine && npm run test --workspace packages/simulation-engine",
     "verify:web": "npm run verify --workspace apps/web"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }
