@@ -117,3 +117,25 @@ IPv4; `localhost` may resolve to IPv6 and refuse the connection).
   simulate → inject fault → compare** works without console errors.
 - `npm run verify` is green (typecheck + 116 tests).
 - `npm run build` succeeds and `npm run preview` serves a working app.
+
+## E2E smoke tests (Playwright)
+
+Five flows run against the **production build** (`vite preview` on
+`127.0.0.1:4173`), each in a fresh browser context (empty IndexedDB):
+
+1. Load sample → editor shows all 9 components / 9 connections.
+2. Palette drag-and-drop → connect → Save → reload → change persisted.
+3. Simulate → Run → metrics render.
+4. Component outage on Orders DB → node shows **DOWN**.
+5. Import: malformed JSON rejected with "Import failed"; valid AAL opens.
+
+```bash
+npx playwright install chromium   # once (from apps/web)
+npm run build && npm run e2e      # from repo root
+```
+
+Specs: `apps/web/e2e/`. HTML5 drag-and-drop is driven by dispatching real
+`dragstart/dragover/drop` events (`dragPaletteItemToCanvas`) — Playwright's
+`dragTo` hangs on native DnD. CI runs the suite after the build and uploads
+the report + traces on failure.
+

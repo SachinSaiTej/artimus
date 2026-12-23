@@ -11,8 +11,10 @@
     "test:watch": "vitest",
     "lint": "oxlint",
     "check:boundaries": "node scripts/check-boundaries.mjs",
-    "verify": "npm run check:boundaries && npm run typecheck && npm run test",
-    "preview": "vite preview"
+    "verify": "npm run check:boundaries && npm run typecheck && npm run typecheck:e2e && npm run test",
+    "preview": "vite preview",
+    "typecheck:e2e": "tsc -p e2e",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@artimus/aal-spec": "*",
@@ -24,6 +26,7 @@
     "react-dom": "^19.2.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24.13.2",
     "@types/react": "^19.2.17",
