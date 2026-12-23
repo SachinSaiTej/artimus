@@ -8,8 +8,9 @@ A snapshot of what the application does today. All features are **local-first**
 - Projects: create, rename, duplicate, archive / unarchive, show-archived toggle.
 - Architectures within a project: create (blank), open, rename, delete.
 - **Load sample** — one click seeds a realistic e-commerce checkout model.
-- **Import** an AAL `.json` file (validated). *Export: serializer exists
-  (`exportArchitectureJson`) but is not yet wired to a UI control — tracked gap.*
+- **Import** an AAL `.json` file (validated); **Export** from the editor top bar
+  downloads `<system-name>.aal.json` — the current document *including unsaved
+  edits* and live node positions. Exported files re-import losslessly.
 - Cards show component/connection counts and last-updated time.
 - Empty/error states throughout.
 

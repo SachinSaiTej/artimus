@@ -24,6 +24,8 @@ import {
   type ValidationIssue,
 } from '@artimus/aal-spec'
 import { newId } from '../persistence/ids'
+import { exportArchitectureJson, exportFileName } from '../persistence/io'
+import { downloadTextFile } from './download'
 import type {
   Architecture,
   ArchitectureVersion,
@@ -616,6 +618,14 @@ export function EditorApp({
   }, [repo, architectureId, nodes])
 
   // --- Snapshots (version history) ---
+  /** Export exactly what the user sees: current doc incl. unsaved edits + live node positions. */
+  const handleExport = useCallback(() => {
+    const doc = docRef.current
+    if (!doc) return
+    const current = applyNodePositions(doc, nodes)
+    downloadTextFile(exportFileName(current), exportArchitectureJson(current))
+  }, [nodes])
+
   const refreshVersions = useCallback(async () => {
     setVersions(await repo.listVersions(architectureId))
   }, [repo, architectureId])
@@ -805,6 +815,7 @@ export function EditorApp({
       onBack={onBack}
       snapshotsOpen={showVersions}
       onToggleSnapshots={toggleSnapshots}
+      onExport={handleExport}
     >
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <Palette />
@@ -896,6 +907,7 @@ function Frame({
   onBack,
   snapshotsOpen,
   onToggleSnapshots,
+  onExport,
   children,
 }: {
   archName: string
@@ -913,6 +925,7 @@ function Frame({
   onBack: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
+  onExport?: () => void
   children: React.ReactNode
 }) {
   return (
@@ -941,6 +954,7 @@ function Frame({
         onBack={onBack}
         snapshotsOpen={snapshotsOpen}
         onToggleSnapshots={onToggleSnapshots}
+        onExport={onExport}
       />
       {children}
     </div>
