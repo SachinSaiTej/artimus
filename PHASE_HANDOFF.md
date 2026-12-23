@@ -65,38 +65,22 @@ that still need work before AI/ingestion can lean on them. Full status is in
 - ⚠️ **Version/diff** — snapshots exist; a structured AAL *diff* does not.
 - ⚠️ **Explanation** — assumptions live in docs; not yet a queryable interface.
 
-## 4. Recommended build order
+## 4. Build order (decided 2026-12-23)
 
-Each item = its own branch, with tests and a checklist reconcile.
+The order was settled in a design grilling and is the source of truth in
+`ARTIMUS_MASTER_CHECKLIST.md` **PART M (§35–§39)**; decisions + rationale are in
+**PART H**, the full idea backlog in **PART L §34**.
 
-**Foundations (do before Phase 2 proper):**
-1. **Extract `applyCommand`** into `@artimus/aal-spec` (or a new `aal-commands`
-   package). Pure, heavily tested. Re-point `EditorApp` at it. Unblocks 2 & 3.
-2. **AAL diff** — `diffDocuments(a, b)` → structured change set. Powers
-   version compare and "show me what the AI changed."
-3. **Backend slice** — implement `ArtimusRepository` over FastAPI + Postgres
-   (brief §7/§8). Reuse the AAL Zod schema server-side; add authn/authz, per-user
-   isolation, parameterized queries. Keep the seam identical.
+1. **M8 Foundations** — legacy cleanup ✔ (slice 1), CI, Playwright smoke,
+   `applyCommand` (+ `batch`), `diffDocuments`, explanation interface, code-split.
+2. **M9 Learner I** — templates, PNG/SVG export, stochastic mode, availability + SPOF.
+3. **M10 Phase 2** — auto-layout, local `artimus ingest` CLI (compose → k8s → Terraform).
+4. **M11 Learner II** — retries/timeouts/breakers, cost, challenge mode, share links.
+5. **M12 Phase 3** — FastAPI + Claude, client-run tools, BYOK, evals.
 
-**Phase 2 — Codebase Intelligence:**
-4. **Ingestion spike** — pick one language/framework; parse a small real repo
-   (imports/calls/configs) into an AAL document *through `applyCommand`*. Map
-   detected services/datastores/queues to catalogue types; leave unknowns as
-   generic components. Acceptance: a real repo renders + simulates.
-5. Iterate on mappers, dependency extraction, and end-to-end flow detection.
-
-**Enablers for better simulation (any time):**
-6. **Stochastic / time-stepped simulation mode** — unlocks percentile latency,
-   drop rate, time-series charts, queue depth over time, and temporal recovery.
-   The seeded PRNG seam (`createRng`) is already there. This closes the remaining
-   §3.6/§3.8 PRD items that the analytical model deferred.
-
-**Phase 3 — AI-assisted (only after the command interface exists):**
-7. Wire an AI layer that emits **AAL commands** (via tool/function calling with a
-   schema), each passed through `applyCommand` + `validateAalDocument` before it
-   touches state. Never let the model write the DB or raw AAL directly.
-8. Then layer the workflows in §1 (generate / explain / modify / compare /
-   improve), each with evals (brief §12 / cohort map §25).
+**Branching:** M8–M10 land on the long-lived **`phase-2`** branch (slice branches
+merge `--no-ff` into `phase-2`, which is pushed); `phase-2` merges to `main`
+once M10 is complete.
 
 ## 5. Invariants that still hold
 

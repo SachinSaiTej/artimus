@@ -54,6 +54,7 @@ latency, and failures. Phase 1 is feature-complete (milestones M0–M7 merged to
 ```
 apps/web/                         # Vite + React + TS SPA (the whole UI)
   src/app/        AppShell, Dashboard, repository, hash router
+                  (legacy pre-AAL spike/tldraw code removed in M8 slice 1)
   src/editor/     EditorApp (orchestrator) + canvas, palette, inspector,
                   topbar, simulate panel, faults editor, mappings, sim/fault views
   src/persistence/  ArtimusRepository seam: IndexedDb + InMemory impls, io (import/export)
@@ -114,6 +115,10 @@ Explicitly **deferred** (not bugs, not TODOs to silently pick up):
 - All AI features (Phase 3).
 
 ## 8. Good next features (if asked to extend)
+
+> **Superseded (2026-12-23):** the decided plan is `ARTIMUS_MASTER_CHECKLIST.md`
+> PART M (M8–M12). Work lands on the `phase-2` branch until M10 completes. The
+> list below is kept for context.
 
 Each should land on its own branch with tests and a checklist reconcile. Ordered
 roughly by leverage (see `docs/VISION_AND_ROADMAP.md` for the why):
