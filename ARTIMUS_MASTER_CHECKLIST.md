@@ -1082,6 +1082,19 @@ was blocked (Artimus requires deletion — lift it); vendor-ish node types
 | Command interface | **Decided** | `commands/` module inside `@artimus/aal-spec`: `applyCommand(doc, cmd) → { ok, doc, issues }`. Errors reject (doc unchanged), warnings pass. Pure; caller supplies IDs. v1 ops: add/update/move/remove/duplicate component, connect/update/disconnect, add/update/remove scenario, updateSystem, all-or-nothing `batch`. Groups ops deferred to the Groups feature. Undo stays snapshot-based. |
 | Public demo | **Decided** | Vercel static SPA; prepared (`docs/DEPLOY.md`), deployed by the owner in a later session. |
 
+#### Decision addendum — 2026-12-23 (grilling, round 3)
+
+| Decision | Status | Notes |
+|---|---|---|
+| Phase order | **Decided (flipped, supersedes round 2)** | Foundations → learner features (placement TBD, round 4) → **Phase 2 ingestion** → **Phase 3 AI**. Matches the PRD numbering; gives the AI real systems to reason about. |
+| AI tool execution | **Decided** | FastAPI orchestrates model calls, prompts, keys, tracing and evals; **tools run client-side in TS** (`applyCommand`, validate, simulate, diff). Evals run the TS packages headlessly via a Node CLI. Node sidecar only if a server-only workflow appears. |
+| Schema sync | **Decided** | Zod → `AAL_JSON_SCHEMA.json` → Pydantic via `datamodel-code-generator`; CI fails on drift. Never hand-edit server models. |
+| AI provider | **Decided** | Claude only, official Anthropic Python SDK, latest models (Opus/Sonnet 5.5 reasoning, Haiku 5.5 cheap tasks); thin internal `LlmClient`; no LangChain-style framework. Strict tool schemas, prompt caching. |
+| Demo AI cost | **Decided** | **Bring-your-own-key** only; FastAPI proxies the visitor's key without storing it. |
+| Learner feature order | **Decided** | Templates → PNG/SVG export → stochastic mode → retries/timeouts/breakers → availability + SPOF → cost → challenge mode → share links (URL fragment). |
+| AAL versioning | **Decided** | Optional additive fields → minor bump (1.1, …), no migration, spec changelog + per-version round-trip test. Breaking → 2.0 with written migration. |
+| Explanation interface | **Decided** | Engine returns per-component evidence (λ, μ, ρ formula inputs, upstream contribution shares, bottleneck reason) + exported metric-definitions registry (name, unit, formula, assumptions) used by UI tooltips and future AI. |
+
 ------------------------------------------------------------------------
 
 # PART I --- LEARNING & SCOPE CONTROL
