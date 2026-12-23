@@ -1061,65 +1061,23 @@ was blocked (Artimus requires deletion — lift it); vendor-ish node types
 
 ------------------------------------------------------------------------
 
-# PART I --- YOUR PERSONAL EXECUTION GUIDE
+#### Decision addendum — 2026-12-23 (post-Phase-1 grilling, round 1)
 
-## 23. Current priorities
+| Decision | Status | Notes |
+|---|---|---|
+| Positioning / motto | **Decided** | *"A flight simulator for system design — Design it. Load it. Break it. Explain it."* Simulate before you build. |
+| Primary persona | **Decided** | **System-design learners & interview candidates first.** Working engineers/architects become the target once Phase 2 ingestion lands. |
+| Project goal | **Decided** | **Portfolio + learning vehicle now**, real product kept possible. Implies: polished public demo, local-first, no accounts; backend only when a feature needs it (sharing, AI keys). |
+| Personal notes in public repo | **Decided** | Part I personal sections moved to gitignored `PERSONAL_NOTES.md` (history not rewritten). Original brief `ARTIMUS_ALL_IN_ONE_MASTER.md` kept local, gitignored. |
+| Legacy pre-AAL code | **Decided** | Remove unreachable spike/tldraw/zustand tree on a `chore/remove-legacy` branch before the command-interface extraction. |
+| Future scope | **Decided** | Captured as a prioritized backlog in **PART L** so no idea is lost. |
 
-Your current situation:
+------------------------------------------------------------------------
 
--   AI Engineering cohort: active learning commitment.
--   Artimus: active side project to build alongside the cohort.
--   LeetDocs: abandoned; do not restart during this execution period.
--   Walmart: you are planning to leave, but should maintain professional
-    performance while evaluating opportunities.
--   Job search: waiting on existing processes.
--   Fitness: consistent; preserve this habit.
--   Technical learning: AI Engineering / FDE direction.
+# PART I --- LEARNING & SCOPE CONTROL
 
-### Priority checklist
-
--   [ ] Make the AI Engineering cohort the primary structured learning
-    commitment.
--   [ ] Make Artimus the only active side project.
--   [ ] Keep LeetDocs archived.
--   [ ] Avoid starting unrelated side projects.
--   [ ] Maintain professional performance at Walmart.
--   [ ] Keep interview preparation active.
--   [ ] Evaluate opportunities based on role quality, technical
-    ownership, AI exposure, customer/problem ownership, compensation,
-    and long-term direction.
--   [ ] Prefer a suitable written offer and clear expectations before
-    resigning.
--   [ ] Preserve fitness consistency.
-
-## 24. What you personally need to focus on
-
-  -----------------------------------------------------------------------
-  Area                    Focus                   Avoid
-  ----------------------- ----------------------- -----------------------
-  AI cohort               Attend, complete        Collecting many extra
-                          assignments, keep       courses/frameworks
-                          notes, understand       
-                          concepts deeply         
-
-  Artimus                 Build small milestones, Building everything at
-                          review demos, make      once or adding AI early
-                          product decisions,      
-                          control scope           
-
-  Career                  Maintain work           Resigning without a
-                          performance, interview  suitable offer or
-                          readiness, evaluate     applying
-                          offers                  indiscriminately
-
-  Fitness                 Preserve the current    Extreme new routines
-                          consistent routine      that compete with
-                                                  work/cohort
-
-  Weekly execution        Review shipped          Measuring progress only
-                          outcomes, blockers, and by hours/tutorials
-                          next priority           
-  -----------------------------------------------------------------------
+> Personal execution notes (priorities, weekly rhythm) were moved to a local,
+> gitignored `PERSONAL_NOTES.md` on 2026-12-23 — this repository is public.
 
 ## 25. Cohort learning and Artimus application map
 
@@ -1172,30 +1130,6 @@ lesson immediately.
                      failure analysis  executions        
   ------------------------------------------------------------------------
 
-## 26. Suggested weekly operating rhythm
-
-Adjust this around cohort sessions, work demands, and personal
-commitments.
-
--   [ ] Complete 2--3 focused Artimus build sessions each week where
-    practical.
--   [ ] Attend cohort sessions.
--   [ ] Complete cohort assignments.
--   [ ] Hold one short weekly product review.
--   [ ] Hold one short technical learning review.
--   [ ] Choose one most important Artimus deliverable for the next week.
--   [ ] Preserve fitness and recovery time.
-
-### Weekly review questions
-
--   [ ] What did I actually ship or complete this week?
--   [ ] Which cohort topics or assignments did I complete?
--   [ ] What did I learn that I can explain without notes?
--   [ ] What remains incomplete, and why?
--   [ ] What blocked progress?
--   [ ] Did I add scope unnecessarily?
--   [ ] What is the single most important deliverable for next week?
-
 ## 27. Scope-control rules
 
 -   [ ] No new side projects during this execution period.
@@ -1209,8 +1143,6 @@ commitments.
 -   [ ] Every implementation task needs acceptance criteria and tests.
 -   [ ] A feature is not done until implemented, tested, and documented.
 -   [ ] Avoid unrelated refactoring during feature work.
--   [ ] Do not sacrifice sleep, health, or core job performance for an
-    unrealistic side-project schedule.
 
 ------------------------------------------------------------------------
 
@@ -1352,8 +1284,6 @@ Phase 1 is complete only when a user can:
 -   [ ] Artimus has tests and documentation.
 -   [ ] AI integration boundaries are documented for the next phase.
 -   [ ] A working demo can be shown.
--   [ ] Career opportunities are evaluated deliberately.
--   [ ] Fitness consistency is preserved.
 
 **The goal is not to promise that every ambitious feature will be
 complete in 90 days. The goal is to finish a coherent, tested foundation
@@ -1377,6 +1307,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-20 | M6 Failure & recovery | Faults as AAL document transforms (`applyFaults`): component/connection outage, capacity degradation, latency increase; engine runs on the degraded doc. UI: `FaultsEditor`, `fault-view.ts` (`computeImpactedComponents`), canvas DOWN/impacted overlay, "vs healthy" compare in the simulate panel. Temporal auto-recovery deferred to a future stochastic mode. | **7 engine + 8 web fault tests** (29 engine / 65 web total); typecheck clean. | Merge `feat/m6-failure` → `main`; start **M7 — hardening & public demo**. |
 | 2026-12-20 | M7 Hardening & public demo | Dashboard "Load sample" (bundled e-commerce AAL, validated through the import boundary) + richer empty state; `vercel.json` static-SPA deploy (build verified); `SECURITY.md`; `docs/performance/PERFORMANCE_BASELINE.md`; README rewrite; root `build`/`verify` scripts; `docs/TESTING_GUIDE.md`, `docs/FEATURES.md`, `AI_HANDOFF.md`. | **67 web + 14 aal-spec + 29 engine = 110** tests pass; typecheck + boundary clean; `npm run build` succeeds. | Phase 1 complete. Push + connect Vercel when the user is ready; Phase 2 candidates in `AI_HANDOFF.md` §8. |
 | 2026-12-23 | PRD gap closure | Closed the remaining product gaps found in a PRD audit (3 branches merged to `main`): (1) searchable palette + component duplication (⌘D) [§3.2]; (2) snapshot/version-history UI wiring the existing seam [§3.1, FR-11]; (3) simulation scenarios (on the AAL doc) + persisted run history (new `SimulationRun` entity, IndexedDB schema v2) [§3.1]. Added `docs/VISION_AND_ROADMAP.md` (Phase 1→2→3 + §13 AI-readiness interface map). Remaining §3 gaps (percentile/drop-rate/time-series/queue-depth) are the deliberate analytical-vs-discrete-event deferral → future stochastic mode. | **73 web + 14 aal-spec + 29 engine = 116** tests pass; typecheck + boundary clean; `npm run build` succeeds. | Phase 1 scope substantially complete. Next: extract the §13 command interface, then Phase 2 (codebase intelligence). |
+| 2026-12-23 | Positioning & future scope | Grilling round 1: motto, primary persona (learners/interview), project goal (portfolio + learning) recorded in PART H; personal Part I sections moved to gitignored `PERSONAL_NOTES.md`; original brief gitignored; future-scope backlog added as PART L §34. | Docs only. | Grilling round 2 → `chore/remove-legacy` → command interface. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
@@ -1400,6 +1331,79 @@ Use this section to record meaningful progress over time.
 
   YYYY-MM-DD     Public demo                                  
   --------------------------------------------------------------------------
+
+------------------------------------------------------------------------
+
+# PART L --- FUTURE SCOPE BACKLOG
+
+## 34. Future scope (post-Phase 1)
+
+> Added 2026-12-23 so these ideas are tracked, not skipped. Labels follow §27:
+> **P1** = valuable enhancement, **P2** = later phase. Persona tag: **[L]** learners /
+> interview candidates (primary), **[E]** working engineers / architects.
+> Nothing here is approved for implementation until it is scheduled into a
+> milestone; ordering is decided in grilling rounds and recorded in PART H.
+
+### 34.1 Foundations (pre-Phase 2 / 3 seams)
+
+-   [ ] P1 — Remove legacy pre-AAL code (spike, tldraw, zustand, old canvas/store/parser).
+-   [ ] P1 — **Command interface:** `applyCommand(doc, op) → { doc, issues }`; re-point the editor at it.
+-   [ ] P1 — **AAL diff:** `diffDocuments(a, b)` → structured change set; visual compare of versions.
+-   [ ] P1 — **Explanation interface:** metric definitions, assumptions, and per-component evidence as queryable data.
+-   [ ] P2 — Backend slice behind `ArtimusRepository` (needed for share links / AI keys).
+-   [ ] P1 — Code-split the editor from the dashboard (perf baseline).
+
+### 34.2 Simulation depth
+
+-   [ ] P1 [L][E] — **Stochastic / time-stepped mode** (seeded): p50/p95/p99 latency, drop/error rate, queue depth over time, time-series charts.
+-   [ ] P1 [L][E] — **Temporal fault recovery** ("recover after N seconds") on the time-stepped mode.
+-   [ ] P1 [L] — **Retries, timeouts, circuit breakers** modelled: retry storms, cascading failure, breaker trips.
+-   [ ] P1 [L][E] — **Cost model:** $/month per component and total; cost vs latency vs availability trade-offs.
+-   [ ] P1 [L] — **Availability math:** composite SLO / nines from redundancy & replicas; automatic **single-point-of-failure detection**.
+-   [ ] P2 [L][E] — **Traffic shapes:** spikes, diurnal curves, read/write mix, cache hit ratio.
+-   [ ] P2 [E] — **Autoscaling policies** (scale-out thresholds, warm-up lag).
+-   [ ] P2 [E] — Multi-region latency & replication lag modelling.
+-   [ ] P2 [E] — Catalogue capacity/latency accuracy pass from vendor docs.
+
+### 34.3 Learning & interview prep (primary persona)
+
+-   [ ] P1 [L] — **Challenge mode:** prompt + constraints (e.g. "URL shortener, 50K RPS, p99 < 100 ms, < $2K/mo"), auto-graded by the simulator.
+-   [ ] P1 [L] — **Template library:** the six PRD example systems (e-commerce, URL shortener, social feed, ride-hailing, video streaming, order management).
+-   [ ] P1 [L] — **Back-of-envelope calculator** linked to the live model (QPS, storage, bandwidth).
+-   [ ] P2 [L] — Guided walkthroughs / explainers per component and pattern (caching, sharding, queues).
+
+### 34.4 Editor
+
+-   [ ] P1 [L][E] — **Groups / boundaries** (AZ, region, VPC) rendered as canvas containers.
+-   [ ] P1 [L][E] — **Auto-layout** (e.g. ELK).
+-   [ ] P2 [E] — **C4-style zoom levels** (context → container → component).
+-   [ ] P2 [L][E] — **Side-by-side AAL text view** (edit JSON, canvas updates through validation).
+-   [ ] P2 [L][E] — **⌘K command palette** for keyboard-first editing.
+-   [ ] P2 [E] — **Architecture decision records (ADRs)** attached to components/connections.
+
+### 34.5 Sharing & interop
+
+-   [ ] P1 [L] — **Export PNG/SVG** of the canvas (with simulation overlay option).
+-   [ ] P1 [L] — **Read-only share links** (needs backend or URL-encoded AAL).
+-   [ ] P2 [L][E] — **Mermaid / C4 / Structurizr** import & export.
+-   [ ] P2 — YAML import/export (after JSON is stable, per PRD).
+
+### 34.6 Phase 2 — Codebase intelligence
+
+-   [ ] P2 [E] — **Infra-manifest ingestion first:** `docker-compose`, Kubernetes manifests, Terraform → AAL (deterministic, high signal).
+-   [ ] P2 [E] — Source-code ingestion (one language first): imports, calls, configs → components & dependencies.
+-   [ ] P2 [E] — End-to-end flow detection across services.
+-   [ ] P2 [E] — **OpenTelemetry trace import** to calibrate simulation latencies/capacities with real data.
+
+### 34.7 Phase 3 — AI-assisted architecture engineering
+
+-   [ ] P2 [L][E] — **Copilot that emits AAL commands only** (tool calling with schema → `applyCommand` → validation).
+-   [ ] P2 [L][E] — Generate an architecture from a description.
+-   [ ] P2 [L][E] — **Design-review agent:** SPOFs, bottlenecks, anti-patterns, with evidence from simulation.
+-   [ ] P2 [L] — Explain simulation results in plain language ("why is this DB overloaded?").
+-   [ ] P2 [L][E] — Improve / compare: AI proposes changes, Artimus runs comparable simulations.
+-   [ ] P2 [L] — AI interviewer that grades a challenge-mode design.
+-   [ ] P2 — **Eval suites** + tracing/observability for every AI workflow (cohort §25).
 
 ------------------------------------------------------------------------
 
