@@ -1471,7 +1471,7 @@ Use this section to record meaningful progress over time.
 
 -   [x] Slice 1 `chore/remove-legacy`: delete unreachable pre-AAL tree (`App.tsx`, `canvas/`, `components/`, `store/`, `parser/`, `models/`, `types/`, `renderer/`, `canvas-adapter/`, `spike/`, `persistence-demo/`, `spike.html`, `persistence.html`) and `tldraw`/`zustand` deps.
 -   [x] Slice 2 `ci/github-actions`: verify + build on push/PR.
--   [ ] Slice 3 `test/e2e-smoke`: Playwright — load sample, add + connect, simulate, inject fault, export/import.
+-   [x] Slice 3 `test/e2e-smoke`: Playwright — load sample, add + connect, simulate, inject fault, export/import.
 -   [ ] Slice 4 `feat/aal-commands`: `applyCommand` + `batch` in `@artimus/aal-spec`; `EditorApp` re-pointed; no inline `docRef` mutations remain.
 -   [ ] Slice 5 `feat/aal-diff`: `diffDocuments` + version-compare UI in the snapshots panel.
 -   [ ] Slice 6 `feat/sim-explanations`: per-component evidence + metric-definitions registry; UI tooltips.
