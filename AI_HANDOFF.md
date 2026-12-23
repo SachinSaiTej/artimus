@@ -80,6 +80,7 @@ npm install
 npm run dev        # http://127.0.0.1:5173  (NOT localhost — see gotchas)
 npm run verify     # typecheck + all tests (web + aal-spec + engine), 116 tests
 npm run build      # production build → apps/web/dist
+npm run e2e        # Playwright smoke vs the production build (build first)
 ```
 
 Engine dev CLI:
