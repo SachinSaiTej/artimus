@@ -12,7 +12,8 @@ This is the "first step toward the ultimate project" context: read it alongside
 Simulate before you build. **Primary persona:** system-design learners and
 interview candidates; working engineers/architects become the target once
 Phase 2 ingestion lands. **Goal:** portfolio + learning vehicle now, with a real
-product kept possible. The full future-scope backlog lives in
+product kept possible. **Build order (2026-12-23):** foundations → learner
+features → Phase 2 ingestion → Phase 3 AI. The full future-scope backlog lives in
 `ARTIMUS_MASTER_CHECKLIST.md` **PART L (§34)**.
 
 ## The long-term product (three phases)
