@@ -69,14 +69,8 @@ validation as user edits**. Current state of each seam:
   time-stepped mode. Steady-state "recovery" today = re-run without the fault.
 - **Cloud backend** (FastAPI + Postgres) — reserved behind `ArtimusRepository`.
 
-## Recommended next steps (in order)
+## Recommended next steps
 
-1. **Extract the command interface** (`applyCommand`) — unblocks both Phase 2 and
-   Phase 3 and is pure refactor with tests.
-2. **AAL diff** — structured change set between two documents (Version/diff seam).
-3. **Backend slice** — implement `ArtimusRepository` over FastAPI + Postgres;
-   reuse the AAL Zod schema server-side.
-4. **Phase 2 ingestion spike** — parse a small real repo into an AAL document
-   through the command interface.
-5. **Stochastic simulation mode** — unlock percentiles, time-series, queue depth,
-   temporal recovery.
+Superseded by the decided milestone plan (2026-12-23): see
+`ARTIMUS_MASTER_CHECKLIST.md` PART M — **M8 Foundations → M9 Learner I → M10
+Phase 2 ingestion → M11 Learner II → M12 Phase 3 AI**.
