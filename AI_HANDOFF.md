@@ -90,6 +90,14 @@ npm run simulate --workspace packages/simulation-engine -- <ABSOLUTE_PATH> [entr
 
 ## 6. Gotchas we already hit
 
+- **Node ≥ 22.12 required.** On older Node, npm silently skips optional native
+  bindings (rolldown, Tailwind oxide) whose `engines` don't match → "Cannot find
+  native binding" at build time. `nvm use` (reads `.nvmrc`), then
+  `rm -rf node_modules && npm ci`.
+- **Keep the lockfile in sync.** CI runs `npm ci`, which fails if
+  `package-lock.json` drifts from any `package.json`. After changing deps, commit
+  the updated lockfile.
+
 - **Open `127.0.0.1`, not `localhost`.** Vite binds IPv4; `localhost` can resolve
   to IPv6 `::1` and refuse the connection.
 - **Vite dep cache 504 ("Outdated Optimize Dep")** after adding a dependency
