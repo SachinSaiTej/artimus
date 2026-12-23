@@ -11,6 +11,7 @@ import {
   Pencil,
   Activity,
   History,
+  Download,
 } from 'lucide-react'
 
 export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
@@ -48,6 +49,7 @@ export function EditorTopBar({
   onBack,
   snapshotsOpen,
   onToggleSnapshots,
+  onExport,
 }: {
   archName: string
   systemName: string
@@ -64,6 +66,8 @@ export function EditorTopBar({
   onBack: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
+  /** Download the current (including unsaved) document as AAL JSON. Absent → disabled. */
+  onExport?: () => void
 }) {
   const canSave = saveState === 'dirty' || saveState === 'error'
   return (
@@ -143,6 +147,30 @@ export function EditorTopBar({
       >
         <History size={15} />
         Snapshots
+      </button>
+
+      <button
+        type="button"
+        onClick={onExport}
+        disabled={!onExport}
+        title="Export AAL JSON (includes unsaved changes)"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '6px 11px',
+          borderRadius: 8,
+          border: '1px solid var(--color-line)',
+          background: 'var(--color-surface)',
+          color: onExport ? 'var(--color-muted)' : 'var(--color-subtle)',
+          fontSize: 12.5,
+          fontWeight: 600,
+          cursor: onExport ? 'pointer' : 'default',
+          opacity: onExport ? 1 : 0.5,
+        }}
+      >
+        <Download size={15} />
+        Export
       </button>
 
       <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12 }}>

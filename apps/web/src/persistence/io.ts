@@ -14,6 +14,19 @@ export function exportArchitectureJson(aal: AalDocument): string {
   return serializeAalDocument(aal)
 }
 
+/** Download filename for an exported document: `<slug>.aal.json`, slug from system name → id. */
+export function exportFileName(aal: AalDocument): string {
+  const slug = (raw: string) =>
+    raw
+      .normalize('NFKD')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 80)
+  const base = slug(aal.system.name) || slug(aal.system.id) || 'architecture'
+  return `${base}.aal.json`
+}
+
 export type AalImportResult =
   | { ok: true; aal: AalDocument; warnings: ValidationIssue[] }
   | { ok: false; errors: ValidationIssue[]; warnings: ValidationIssue[] }
