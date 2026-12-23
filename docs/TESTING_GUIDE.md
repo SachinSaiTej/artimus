@@ -123,7 +123,7 @@ IPv4; `localhost` may resolve to IPv6 and refuse the connection).
 
 ## E2E smoke tests (Playwright)
 
-Six flows run against the **production build** (`vite preview` on
+Eight flows run against the **production build** (`vite preview` on
 `127.0.0.1:4173`), each in a fresh browser context (empty IndexedDB):
 
 1. Load sample → editor shows all 9 components / 9 connections.
@@ -132,6 +132,9 @@ Six flows run against the **production build** (`vite preview` on
 4. Component outage on Orders DB → node shows **DOWN**.
 5. Import: malformed JSON rejected with "Import failed"; valid AAL opens.
 6. Export: unsaved edit → Export downloads it → re-import opens it intact.
+7. Command layer: deleting a scenario's entry component is refused with a
+   banner; nothing changes; a valid delete still works.
+8. Inspector rename + capacity edit undo one step at a time.
 
 ```bash
 npx playwright install chromium   # once (from apps/web)

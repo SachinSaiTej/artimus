@@ -70,6 +70,8 @@ Key files worth reading before editing:
 - `apps/web/src/editor/EditorApp.tsx` — central state owner (doc ref, history,
   sim state, fault state). Most editor features touch this.
 - `apps/web/src/editor/aal-mapping.ts` — AAL ⇄ React Flow node/edge mapping.
+- `packages/aal-spec/src/commands.ts` — `applyCommand`: the ONLY way edits change a
+  document. New editor features add/extend a command, then `dispatch` it.
 - `packages/aal-spec/src/*` — schema + catalogue (component types + defaults).
 - `packages/simulation-engine/src/{simulate,graph,faults}.ts` — the model.
 
