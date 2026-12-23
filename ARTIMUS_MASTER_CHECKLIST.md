@@ -1398,7 +1398,7 @@ Use this section to record meaningful progress over time.
 
 ### 34.1 Foundations (pre-Phase 2 / 3 seams)
 
--   [ ] P1 — Remove legacy pre-AAL code (spike, tldraw, zustand, old canvas/store/parser).
+-   [x] P1 — Remove legacy pre-AAL code (spike, tldraw, zustand, old canvas/store/parser).
 -   [ ] P1 — **Command interface:** `applyCommand(doc, op) → { doc, issues }`; re-point the editor at it.
 -   [ ] P1 — **AAL diff:** `diffDocuments(a, b)` → structured change set; visual compare of versions.
 -   [ ] P1 — **Explanation interface:** metric definitions, assumptions, and per-component evidence as queryable data.
@@ -1467,7 +1467,7 @@ Use this section to record meaningful progress over time.
 
 ## 35. Milestone 8 --- Foundations
 
--   [ ] Slice 1 `chore/remove-legacy`: delete unreachable pre-AAL tree (`App.tsx`, `canvas/`, `components/`, `store/`, `parser/`, `models/`, `types/`, `renderer/`, `canvas-adapter/`, `spike/`, `persistence-demo/`, `spike.html`, `persistence.html`) and `tldraw`/`zustand` deps.
+-   [x] Slice 1 `chore/remove-legacy`: delete unreachable pre-AAL tree (`App.tsx`, `canvas/`, `components/`, `store/`, `parser/`, `models/`, `types/`, `renderer/`, `canvas-adapter/`, `spike/`, `persistence-demo/`, `spike.html`, `persistence.html`) and `tldraw`/`zustand` deps.
 -   [ ] Slice 2 `ci/github-actions`: verify + build on push/PR.
 -   [ ] Slice 3 `test/e2e-smoke`: Playwright — load sample, add + connect, simulate, inject fault, export/import.
 -   [ ] Slice 4 `feat/aal-commands`: `applyCommand` + `batch` in `@artimus/aal-spec`; `EditorApp` re-pointed; no inline `docRef` mutations remain.
