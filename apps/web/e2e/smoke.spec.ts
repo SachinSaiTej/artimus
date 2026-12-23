@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import {
   SAMPLE_COMPONENT_COUNT,
@@ -80,4 +81,33 @@ test('import validates at the boundary: valid AAL opens, invalid JSON is rejecte
 
   await fileInput.setInputFiles(EXAMPLE_AAL)
   await expect(nodes(page)).toHaveCount(SAMPLE_COMPONENT_COUNT)
+})
+
+test('export downloads the current document (incl. unsaved edits) and it re-imports', async ({ page }) => {
+  await openSample(page)
+
+  // Unsaved edit: export must reflect what the user sees, not the last save.
+  const pane = (await page.locator('.react-flow__pane').boundingBox())!
+  await dragPaletteItemToCanvas(page, page.getByTitle('Drag to add a Search Index'), {
+    x: pane.width - 160,
+    y: pane.height - 120,
+  })
+  await expect(nodes(page)).toHaveCount(SAMPLE_COMPONENT_COUNT + 1)
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export' }).click(),
+  ])
+  expect(download.suggestedFilename()).toMatch(/^[a-z0-9-]+\.aal\.json$/)
+  const exportedPath = await download.path()
+  const exported = JSON.parse(await readFile(exportedPath, 'utf8'))
+  expect(exported.aalVersion).toBe('1.0')
+  expect(exported.components).toHaveLength(SAMPLE_COMPONENT_COUNT + 1)
+  expect(exported.connections).toHaveLength(SAMPLE_CONNECTION_COUNT)
+
+  // Round-trip: the exported file passes the import boundary and opens intact.
+  await page.getByTitle('Back to all projects').click()
+  await page.locator('input[type="file"]').setInputFiles(exportedPath)
+  await expect(nodes(page)).toHaveCount(SAMPLE_COMPONENT_COUNT + 1)
+  await expect(edges(page)).toHaveCount(SAMPLE_CONNECTION_COUNT)
 })
