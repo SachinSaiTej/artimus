@@ -22,6 +22,8 @@ export interface ComponentNodeData extends Record<string, unknown> {
   sim?: { utilization: number | null; status: 'ok' | 'warning' | 'overloaded' }
   /** View-only: set in Simulate mode when a failure affects this component. */
   fault?: 'outage' | 'impacted'
+  /** View-only: Simulate mode — single point of failure on the serving path. */
+  spof?: boolean
   /** View-only: set while comparing against a snapshot. */
   diff?: 'added' | 'changed'
 }

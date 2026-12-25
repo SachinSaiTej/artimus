@@ -7,7 +7,7 @@
  * designs (spec §3.5).
  */
 import type { AalDocument } from './types'
-import { isSupportedAalVersion } from './version'
+import { SUPPORTED_AAL_VERSIONS, isSupportedAalVersion } from './version'
 import { isKnownComponentType } from './catalogue'
 
 export type IssueSeverity = 'error' | 'warning'
@@ -28,7 +28,7 @@ export function validateAalDocument(doc: AalDocument): ValidationIssue[] {
     issues.push({
       severity: 'error',
       code: 'AAL_UNSUPPORTED_VERSION',
-      message: `Unsupported aalVersion "${doc.aalVersion}". Supported: 1.0.`,
+      message: `Unsupported aalVersion "${doc.aalVersion}". Supported: ${SUPPORTED_AAL_VERSIONS.join(', ')}.`,
       entityIds: [],
     })
   }

@@ -60,7 +60,7 @@ import {
   undo as histUndo,
   type History,
 } from './history'
-import { explainComponent, simulateWorkload, type Fault, type SimulationResult } from '@artimus/simulation-engine'
+import { computeAvailability, explainComponent, simulateWorkload, type Fault, type SimulationResult } from '@artimus/simulation-engine'
 import { SimulatePanel } from './SimulatePanel'
 import { VersionsPanel } from './VersionsPanel'
 import { DEFAULT_ARRIVAL_RATE_RPS, pickDefaultEntry } from './sim-view'
@@ -325,6 +325,25 @@ export function EditorApp({
     return explainComponent(doc, simResult, selectedNodeId, { faults: simFaults })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [simResult, selectedNodeId, simFaults, docVersion])
+
+  // --- Availability / SPOF (static, from the current entry) ---
+  const availability = useMemo(() => {
+    const doc = docRef.current
+    if (!doc || mode !== 'simulate') return null
+    const entry = simEntry ?? pickDefaultEntry(doc)
+    return entry ? computeAvailability(doc, entry) : null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, simEntry, docVersion])
+
+  useEffect(() => {
+    const spof = new Set(availability?.spofIds ?? [])
+    setNodes((ns: ComponentNode[]) =>
+      ns.map((n) => {
+        const flag = spof.has(n.id) || undefined
+        return n.data.spof === flag ? n : { ...n, data: { ...n.data, spof: flag } }
+      }),
+    )
+  }, [availability, setNodes])
 
   // --- Snapshot comparison (snapshot → current, layout ignored) ---
   const compare = useMemo(() => {
@@ -831,6 +850,7 @@ export function EditorApp({
             sweep={simSweep}
             selectedComponentId={selIds.nodes[0] ?? null}
             evidence={evidence}
+            availability={availability}
             faults={simFaults}
             labelFor={labelFor}
             onEntryChange={setSimEntry}

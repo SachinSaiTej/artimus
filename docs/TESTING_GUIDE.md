@@ -123,7 +123,7 @@ IPv4; `localhost` may resolve to IPv6 and refuse the connection).
 
 ## E2E smoke tests (Playwright)
 
-Ten flows run against the **production build** (`vite preview` on
+Twelve flows run against the **production build** (`vite preview` on
 `127.0.0.1:4173`), each in a fresh browser context (empty IndexedDB):
 
 1. Load sample → editor shows all 9 components / 9 connections.
@@ -137,6 +137,8 @@ Ten flows run against the **production build** (`vite preview` on
 8. Inspector rename + capacity edit undo one step at a time.
 9. Snapshot → rename → Compare lists the change and rings the node amber.
 10. Simulate → select Orders DB → Why / Load comes from / Calculation; metric definitions on hover.
+11. Availability card lists SPOFs; setting Replicas = 3 on Orders Service removes its SPOF and raises availability.
+12. Replicas = 0 is refused with a banner.
 
 ```bash
 npx playwright install chromium   # once (from apps/web)

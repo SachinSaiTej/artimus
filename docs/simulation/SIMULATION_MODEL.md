@@ -90,3 +90,20 @@ mode; it does not affect analytical output.
 
 Select a component in Simulate mode to see its **Why / Load comes from / Calculation**.
 
+## Availability & single points of failure (M9, AAL 1.1)
+
+`computeAvailability(doc, entryId)` — a static design check, independent of load:
+
+- Per-replica availability A = `config.availability`, else the catalogue default (flagged *assumed*).
+- Effective availability with r = `config.replicas` independent replicas and perfect failover:
+  **A_eff = 1 − (1 − A)^r**.
+- A request needs every component reached over **synchronous** connections from the entry
+  (fan-out calls all of them), so **system availability = Π A_eff** over that set.
+  Async/replication connections decouple the caller and are excluded; so are clients
+  (the user's device) and group/boundary components.
+- **SPOF** = a component in that set with one replica. Report includes nines
+  (−log10(1 − A)), downtime/year, and the weakest link.
+- Limits: assumes independent failures (no correlated AZ/region outages), instant
+  failover, and no partial degradation. Shown in the Simulate panel's **Availability** card;
+  SPOFs are tagged on the canvas.
+

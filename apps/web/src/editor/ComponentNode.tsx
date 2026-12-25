@@ -70,6 +70,14 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
         <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.3 }}>{data.name}</span>
         <span style={{ fontSize: 10.5, color: 'var(--color-subtle)', letterSpacing: 0.2 }}>
           {categoryLabel}
+          {data.spof && (
+            <span
+              title="Single point of failure: every request depends on it and it has one replica"
+              style={{ marginLeft: 6, fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#fb923c' }}
+            >
+              SPOF
+            </span>
+          )}
         </span>
       </span>
       {outage ? (
