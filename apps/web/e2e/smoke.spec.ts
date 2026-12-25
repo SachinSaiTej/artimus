@@ -188,3 +188,19 @@ test('snapshot compare lists changes and tints the canvas', async ({ page }) => 
   await page.getByTitle('Close comparison').click()
   await expect(diff).toBeHidden()
 })
+
+test('simulation explains a component: reasons, load sources, calculation, definitions', async ({ page }) => {
+  await openSample(page)
+  await page.getByRole('button', { name: 'Simulate' }).click()
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await nodes(page).filter({ hasText: 'Orders DB' }).click()
+
+  const evidence = page.getByTestId('evidence')
+  await expect(evidence).toContainText('Why')
+  await expect(evidence).toContainText('Load comes from')
+  await expect(evidence).toContainText('Orders Service')
+  await expect(evidence).toContainText(/ρ = λ \/ μ = [\d,.]+ \/ [\d,.]+ = [\d.]+/)
+  // Metric labels carry their definition.
+  await expect(page.getByText('Utilization (ρ)')).toHaveAttribute('title', /Formula: ρ = λ \/ μ/)
+  await expect(page.getByText('Model assumptions')).toBeVisible()
+})
