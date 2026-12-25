@@ -9,18 +9,40 @@ import { ingestDirectory, readCandidateFiles, composeDetector, BASELINE_SCENARIO
 
 const FIXTURES = path.resolve(import.meta.dirname, '../fixtures')
 
-const expectations: Record<string, { components: string[]; connections: string[] }> = {
+const expectations: Record<string, { components: string[]; connections: string[]; detector: string; file: string }> = {
   'compose/nginx-flask-mysql': {
     components: ['backend:service', 'db:relational_database', 'proxy:load_balancer', 'users:client'],
     connections: ['backend->db', 'proxy->backend', 'users->proxy'],
+    detector: 'compose',
+    file: 'compose.yaml',
   },
   'compose/react-express-mongodb': {
     components: ['backend:service', 'frontend:service', 'mongo:nosql_database', 'users:client'],
     connections: ['backend->mongo', 'frontend->backend', 'users->frontend'],
+    detector: 'compose',
+    file: 'compose.yaml',
   },
   'compose/wordpress-mysql': {
     components: ['db:relational_database', 'users:client', 'wordpress:service'],
     connections: ['users->wordpress', 'wordpress->db'],
+    detector: 'compose',
+    file: 'compose.yaml',
+  },
+  'kubernetes/online-boutique': {
+    components: [
+      'adservice:service', 'cartservice:service', 'checkoutservice:service', 'currencyservice:service',
+      'emailservice:service', 'frontend:service', 'loadgenerator:client', 'paymentservice:service',
+      'productcatalogservice:service', 'recommendationservice:service', 'redis-cart:cache', 'shippingservice:service',
+    ],
+    connections: [
+      'cartservice->redis-cart', 'checkoutservice->cartservice', 'checkoutservice->currencyservice',
+      'checkoutservice->emailservice', 'checkoutservice->paymentservice', 'checkoutservice->productcatalogservice',
+      'checkoutservice->shippingservice', 'frontend->adservice', 'frontend->cartservice', 'frontend->checkoutservice',
+      'frontend->currencyservice', 'frontend->productcatalogservice', 'frontend->recommendationservice',
+      'frontend->shippingservice', 'loadgenerator->frontend', 'recommendationservice->productcatalogservice',
+    ],
+    detector: 'kubernetes',
+    file: 'kubernetes-manifests.yaml',
   },
 }
 
@@ -44,15 +66,15 @@ describe('fixture acceptance', () => {
       expect(result.summary.saturated).toBe(false)
 
       // Provenance on every non-synthetic component.
-      for (const c of doc.components.filter((x) => x.type !== 'client')) {
-        expect(c.metadata.source).toMatchObject({ detector: 'compose', file: 'compose.yaml' })
-        expect((c.metadata.ingest as { key: string }).key).toMatch(/^compose:compose\.yaml#/)
+      for (const c of doc.components.filter((x) => !(x.metadata.ingest as { synthetic?: boolean }).synthetic)) {
+        expect(c.metadata.source).toMatchObject({ detector: expected.detector, file: expected.file })
+        expect((c.metadata.ingest as { key: string }).key.startsWith(expected.detector === 'compose' ? 'compose:' : 'k8s:')).toBe(true)
       }
 
       // Laid out: no two components share a position.
       expect(new Set(doc.components.map((c) => `${c.position.x},${c.position.y}`)).size).toBe(doc.components.length)
 
-      const raw = readFileSync(path.join(FIXTURES, fixture, 'compose.yaml'), 'utf8')
+      const raw = readFileSync(path.join(FIXTURES, fixture, expected.file), 'utf8')
       // Env values never reach the document (skip values that are also legitimate names).
       const names = new Set(doc.components.map((c) => c.name))
       for (const [, value] of raw.matchAll(/(?:PASSWORD|_USER)=([^\s]+)/g)) {

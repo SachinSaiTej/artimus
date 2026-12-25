@@ -88,10 +88,13 @@ export function assemble(detections: Detections, options: AssembleOptions): { do
     })
   }
 
-  // A synthetic "Users" client feeding the public entry points, so the result simulates.
+  // Entry point: a detected client (e.g. a load generator), else a synthetic "Users"
+  // client feeding the public entry points, so the result simulates.
+  const detectedClient = components.find((c) => c.type === 'client')
   const candidates = components.filter((c) => isEntryCandidate(c.type) && !inbound.has(idByKey.get(c.key)!))
   const publicOnes = candidates.filter((c) => c.public)
-  const entries = publicOnes.length > 0 ? publicOnes : candidates
+  const entries = detectedClient ? [] : publicOnes.length > 0 ? publicOnes : candidates
+  if (detectedClient) commands.push(baselineScenario(idByKey.get(detectedClient.key)!))
   if (entries.length > 0) {
     const usersId = uniqueId('users', takenIds)
     idByKey.set(USERS_KEY, usersId)
@@ -117,19 +120,7 @@ export function assemble(detections: Detections, options: AssembleOptions): { do
         },
       })
     }
-    commands.push({
-      op: 'addScenario',
-      scenario: {
-        id: BASELINE_SCENARIO_ID,
-        name: 'Ingested baseline',
-        workload: { entryComponentId: usersId, arrivalRatePerSec: BASELINE_RATE_RPS },
-        seed: 42,
-        durationSeconds: 60,
-        faults: [],
-        overrides: {},
-        metadata: { ingest: { assumed: true, reason: 'Placeholder traffic; set a real rate.' } },
-      },
-    })
+    commands.push(baselineScenario(usersId))
   }
 
   const base = createEmptyAalDocument({
@@ -142,6 +133,22 @@ export function assemble(detections: Detections, options: AssembleOptions): { do
   const errors = checkAalDocument(result.doc).filter((i) => i.severity === 'error')
   if (errors.length > 0) throw new IngestError('Ingested architecture failed validation.', errors)
   return { doc: { ...result.doc, metadata: { ...result.doc.metadata, createdWith: 'artimus ingest' } }, idByKey }
+}
+
+function baselineScenario(entryComponentId: string): AalCommand {
+  return {
+    op: 'addScenario',
+    scenario: {
+      id: BASELINE_SCENARIO_ID,
+      name: 'Ingested baseline',
+      workload: { entryComponentId, arrivalRatePerSec: BASELINE_RATE_RPS },
+      seed: 42,
+      durationSeconds: 60,
+      faults: [],
+      overrides: {},
+      metadata: { ingest: { assumed: true, reason: 'Placeholder traffic; set a real rate.' } },
+    },
+  }
 }
 
 function uniqueName(name: string, taken: Set<string>): string {
