@@ -1,0 +1,68 @@
+/**
+ * artimus ingest <dir> [-o out.aal.json] [--name "System name"]
+ *
+ * Reads infrastructure manifests under <dir> and writes an AAL document. Only
+ * reads files; never runs anything from the repository.
+ */
+import { writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { serializeAalDocument } from '@artimus/aal-spec'
+import { IngestError } from './assemble'
+import { ingestDirectory } from './ingest'
+
+const USAGE = 'Usage: npm run ingest -- <dir> [-o out.aal.json] [--name "System name"]'
+
+interface Args {
+  dir: string
+  out?: string
+  name?: string
+}
+
+function parseArgs(argv: string[]): Args {
+  let dir: string | undefined
+  let out: string | undefined
+  let name: string | undefined
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]!
+    if (arg === '-o' || arg === '--out') out = argv[++i]
+    else if (arg === '--name') name = argv[++i]
+    else if (arg === '-h' || arg === '--help') {
+      process.stdout.write(`${USAGE}\n`)
+      process.exit(0)
+    } else if (arg.startsWith('-')) throw new Error(`Unknown option ${arg}`)
+    else dir = arg
+  }
+  if (!dir) throw new Error('Missing <dir>')
+  return { dir, ...(out ? { out } : {}), ...(name ? { name } : {}) }
+}
+
+async function main(): Promise<void> {
+  // npm runs workspace scripts from the package folder; resolve paths against where the user ran it.
+  const cwd = process.env.INIT_CWD ?? process.cwd()
+  const args = parseArgs(process.argv.slice(2))
+  const root = path.resolve(cwd, args.dir)
+  const { doc, report } = await ingestDirectory(root, args.name ? { systemName: args.name } : {})
+  const json = serializeAalDocument(doc)
+  if (args.out) {
+    writeFileSync(path.resolve(cwd, args.out), json)
+  } else {
+    process.stdout.write(json)
+  }
+  const log = (line: string) => process.stderr.write(`${line}\n`)
+  log(`artimus ingest: ${report.filesRead.length} file(s) → ${report.componentCount} components, ${report.connectionCount} connections`)
+  for (const f of report.filesRead) log(`  read     ${f}`)
+  for (const s of report.skipped) log(`  skipped  ${s}`)
+  for (const n of report.notes) log(`  note     ${n}`)
+  const warnings = report.issues.filter((i) => i.severity === 'warning')
+  for (const w of warnings) log(`  warning  ${w.message}`)
+  if (args.out) log(`  wrote    ${path.resolve(cwd, args.out)}`)
+}
+
+main().catch((err: unknown) => {
+  if (err instanceof IngestError) {
+    process.stderr.write(`artimus ingest: ${err.message}\n${err.issues.map((i) => `  ${i.severity} ${i.message}`).join('\n')}\n`)
+  } else {
+    process.stderr.write(`artimus ingest: ${err instanceof Error ? err.message : String(err)}\n${USAGE}\n`)
+  }
+  process.exit(1)
+})
