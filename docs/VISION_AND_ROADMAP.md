@@ -56,7 +56,7 @@ validation as user edits**. Current state of each seam:
 | **Simulation** | ✅ Clean seam | `simulateWorkload`, `applyFaults`, `computeLoadSweep` (deterministic, machine-readable). |
 | **Query** (topology/components/config) | ✅ Implicit | The AAL document *is* the structured query surface; read it directly. |
 | **Command** (validated add/update/connect/disconnect/remove) | ✅ Clean seam (M8) | `applyCommand(doc, cmd) → { ok, doc, issues }` in `@artimus/aal-spec` (+ `batch`); the editor edits only through it. See `docs/aal/COMMANDS.md`. |
-| **Explanation** (metric definitions, assumptions, evidence) | ⚠️ Partial | Assumptions live in `docs/simulation/SIMULATION_MODEL.md` and inline units; not yet a structured, queryable interface. |
+| **Explanation** (metric definitions, assumptions, evidence) | ✅ Clean seam (M8) | `METRIC_DEFINITIONS`, `MODEL_ASSUMPTIONS`, `explainComponent` in the engine; Simulate drill-down **Why**. |
 | **Version/diff** | ✅ Clean seam (M8) | Snapshots + `diffDocuments` (`docs/aal/DIFF.md`); Snapshots panel **Compare**. |
 
 ## Known Phase 1 deferrals (deliberate, not gaps to silently fix)
