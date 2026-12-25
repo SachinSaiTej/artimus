@@ -31,6 +31,7 @@ export const IMAGE_RULES: readonly TypeRule[] = [
 
 /** Fallback when there is no image (built from source): matched against the service name. */
 export const NAME_RULES: readonly TypeRule[] = [
+  { id: 'name:load-generator', pattern: /(^|[-_])(loadgenerator|load-generator|loadgen|locust|k6|traffic-generator)($|[-_])/, type: 'client' },
   { id: 'name:proxy', pattern: /(^|[-_])(proxy|nginx|lb|loadbalancer|traefik|haproxy|ingress)($|[-_])/, type: 'load_balancer' },
   { id: 'name:gateway', pattern: /(^|[-_])(gateway|api-gateway|apigw|edge)($|[-_])/, type: 'api_gateway' },
   { id: 'name:worker', pattern: /(^|[-_])(worker|consumer|processor|jobs?|queue-worker)($|[-_])/, type: 'worker' },
