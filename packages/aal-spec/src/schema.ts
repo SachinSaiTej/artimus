@@ -22,6 +22,12 @@ const componentConfigSchema = z
   .object({
     capacityRps: z.number().nonnegative().optional(),
     processingLatencyMs: z.number().nonnegative().optional(),
+    /** AAL 1.1 — redundant instances (availability only; capacityRps stays the total). */
+    replicas: z.number().int().min(1).optional(),
+    /** AAL 1.1 — single-instance availability, 0–1 (default comes from the catalogue type). */
+    availability: z.number().min(0).max(1).optional(),
+    /** AAL 1.1 — max queued requests (stochastic mode drops beyond it); unset = unbounded. */
+    queueCapacity: z.number().int().nonnegative().optional(),
   })
   .catchall(z.unknown())
   .default({})
@@ -76,7 +82,14 @@ const workloadSchema = z.object({
 })
 
 const faultSchema = z
-  .object({ kind: z.string().min(1), targetId: z.string().min(1) })
+  .object({
+    kind: z.string().min(1),
+    targetId: z.string().min(1),
+    /** AAL 1.1 — when the fault begins (stochastic mode), seconds from start. */
+    startSeconds: z.number().nonnegative().optional(),
+    /** AAL 1.1 — how long it lasts before recovery; unset = until the end. */
+    durationSeconds: z.number().positive().optional(),
+  })
   .catchall(z.unknown())
 
 const scenarioSchema = z.object({

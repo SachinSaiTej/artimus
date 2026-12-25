@@ -49,7 +49,7 @@ export function repositoryContract(label: string, makeRepo: Factory): void {
       const repo = await makeRepo()
       const project = await repo.createProject({ name: 'P' })
       const arch = await repo.createArchitecture({ projectId: project.id, name: 'A1' })
-      expect(arch.aal.aalVersion).toBe('1.0')
+      expect(arch.aal.aalVersion).toBe('1.1')
       expect(arch.aal.system.name).toBe('A1')
       expect(arch.aal.components).toEqual([])
     })
