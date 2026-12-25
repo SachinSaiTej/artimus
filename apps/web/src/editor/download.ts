@@ -11,3 +11,14 @@ export function downloadTextFile(fileName: string, text: string, mimeType = 'app
   // Revoke after the click has been dispatched so the download can start.
   setTimeout(() => URL.revokeObjectURL(url), 0)
 }
+
+/** Browser-only: trigger a download for a data: URL (e.g. a rendered image). */
+export function downloadDataUrl(fileName: string, dataUrl: string): void {
+  const anchor = document.createElement('a')
+  anchor.href = dataUrl
+  anchor.download = fileName
+  anchor.rel = 'noopener'
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+}

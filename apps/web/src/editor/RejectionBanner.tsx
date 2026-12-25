@@ -1,12 +1,14 @@
-/** Shown when an edit is refused by the command layer: explains why, nothing changed. */
+/** Shown when an edit is refused by the command layer (explains why; nothing changed), or another action fails. */
 import { CircleAlert, X } from 'lucide-react'
 import type { ValidationIssue } from '@artimus/aal-spec'
 
 export function RejectionBanner({
   issues,
   onDismiss,
+  title = 'Change not applied — it would leave the architecture invalid:',
 }: {
-  issues: ValidationIssue[]
+  issues: Pick<ValidationIssue, 'message'>[]
+  title?: string
   onDismiss: () => void
 }) {
   return (
@@ -25,7 +27,7 @@ export function RejectionBanner({
     >
       <CircleAlert size={15} style={{ flexShrink: 0, marginTop: 1 }} />
       <div style={{ flex: 1 }}>
-        <strong>Change not applied — it would leave the architecture invalid:</strong>{' '}
+        <strong>{title}</strong>{' '}
         {issues.map((issue) => issue.message).join(' ')}
       </div>
       <button
