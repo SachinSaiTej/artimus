@@ -73,3 +73,20 @@ one is clamped to what its bottleneck admits.
 Pure function of (document, workload, options). Same inputs ⇒ identical
 `SimulationResult`. The `seed` is stored and reserved for the future stochastic
 mode; it does not affect analytical output.
+
+## Explanations (M8)
+
+`@artimus/simulation-engine` exports the §13 explanation interface:
+
+- `METRIC_DEFINITIONS` — label, symbol, unit, formula, description for every metric
+  (shown as hover definitions on metric labels in the Simulate panel).
+- `MODEL_ASSUMPTIONS` — the assumptions above as data (the panel's "Model assumptions").
+- `explainComponent(doc, result, componentId, { faults })` → `ComponentEvidence`:
+  inflows (which callers contribute how much load, with shares), the model formulas
+  with this component's numbers substituted, and plain-language reasons (fan-in,
+  overload + the fix, hot-running queueing multiplier, bottleneck rank, uncapped,
+  unreachable). Derived after the run, so stored results are unchanged; pass the
+  same `faults` the run used.
+
+Select a component in Simulate mode to see its **Why / Load comes from / Calculation**.
+
