@@ -1,0 +1,13 @@
+# Ingest fixtures
+
+Trimmed copies of public infrastructure manifests, used by the ingest tests and
+acceptance checks (each must render, validate with no errors, and simulate).
+Only the manifest files are kept; application code, Dockerfiles, and secrets
+files are not. Fixtures are data: the ingester reads them and never executes
+anything.
+
+| Fixture | Source | Commit | License | Changes |
+|---|---|---|---|---|
+| `compose/nginx-flask-mysql` | [docker/awesome-compose](https://github.com/docker/awesome-compose/tree/2fee7d3e736cd8a6576bdbc8ac8b85508b5f5959/nginx-flask-mysql) | `2fee7d3` | CC0-1.0 | `compose.yaml` only |
+| `compose/react-express-mongodb` | [docker/awesome-compose](https://github.com/docker/awesome-compose/tree/2fee7d3e736cd8a6576bdbc8ac8b85508b5f5959/react-express-mongodb) | `2fee7d3` | CC0-1.0 | `compose.yaml` only |
+| `compose/wordpress-mysql` | [docker/awesome-compose](https://github.com/docker/awesome-compose/tree/2fee7d3e736cd8a6576bdbc8ac8b85508b5f5959/wordpress-mysql) | `2fee7d3` | CC0-1.0 | `compose.yaml` only; trailing whitespace removed. Contains the upstream *example* passwords; the ingester never copies environment values |
