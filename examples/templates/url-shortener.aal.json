@@ -1,0 +1,251 @@
+{
+  "aalVersion": "1.1",
+  "system": {
+    "id": "url-shortener",
+    "name": "URL Shortener",
+    "description": "Read-heavy redirect service with a cache in front of the URL store and async click analytics."
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "client",
+      "name": "Users",
+      "position": {
+        "x": 80,
+        "y": 300.0
+      },
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "cdn",
+      "type": "cdn",
+      "name": "CDN",
+      "position": {
+        "x": 340,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 80000,
+        "processingLatencyMs": 1,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "lb",
+      "type": "load_balancer",
+      "name": "Load Balancer",
+      "position": {
+        "x": 600,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 40000,
+        "processingLatencyMs": 1,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "redirect",
+      "type": "service",
+      "name": "Redirect Service",
+      "position": {
+        "x": 860,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 30000,
+        "processingLatencyMs": 4,
+        "replicas": 4
+      },
+      "metadata": {}
+    },
+    {
+      "id": "cache",
+      "type": "cache",
+      "name": "URL Cache",
+      "position": {
+        "x": 1120,
+        "y": 170.0
+      },
+      "config": {
+        "capacityRps": 60000,
+        "processingLatencyMs": 1,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "urls",
+      "type": "nosql_database",
+      "name": "URL Store",
+      "position": {
+        "x": 1120,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 4000,
+        "processingLatencyMs": 6,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "clicks",
+      "type": "event_stream",
+      "name": "Click Stream",
+      "position": {
+        "x": 1120,
+        "y": 430.0
+      },
+      "config": {
+        "capacityRps": 50000,
+        "processingLatencyMs": 2,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "analytics",
+      "type": "worker",
+      "name": "Analytics Worker",
+      "position": {
+        "x": 1380,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 30000,
+        "processingLatencyMs": 5,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "warehouse",
+      "type": "object_storage",
+      "name": "Analytics Lake",
+      "position": {
+        "x": 1640,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 40000,
+        "processingLatencyMs": 15
+      },
+      "metadata": {}
+    }
+  ],
+  "connections": [
+    {
+      "id": "client-to-cdn",
+      "from": "client",
+      "to": "cdn",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "HTTPS"
+    },
+    {
+      "id": "cdn-to-lb",
+      "from": "cdn",
+      "to": "lb",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.7
+      },
+      "metadata": {},
+      "protocol": "HTTPS"
+    },
+    {
+      "id": "lb-to-redirect",
+      "from": "lb",
+      "to": "redirect",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "HTTP"
+    },
+    {
+      "id": "redirect-to-cache",
+      "from": "redirect",
+      "to": "cache",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "tcp"
+    },
+    {
+      "id": "redirect-to-urls",
+      "from": "redirect",
+      "to": "urls",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.05
+      },
+      "metadata": {}
+    },
+    {
+      "id": "redirect-to-clicks",
+      "from": "redirect",
+      "to": "clicks",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "stream"
+    },
+    {
+      "id": "clicks-to-analytics",
+      "from": "clicks",
+      "to": "analytics",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "stream"
+    },
+    {
+      "id": "analytics-to-warehouse",
+      "from": "analytics",
+      "to": "warehouse",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.1
+      },
+      "metadata": {}
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "url-shortener-peak",
+      "name": "Viral link spike",
+      "workload": {
+        "entryComponentId": "client",
+        "arrivalRatePerSec": 20000
+      },
+      "seed": 42,
+      "durationSeconds": 60,
+      "faults": [],
+      "overrides": {},
+      "metadata": {}
+    }
+  ],
+  "metadata": {
+    "createdWith": "Artimus",
+    "template": {
+      "id": "url-shortener",
+      "title": "URL Shortener",
+      "tags": [
+        "read-heavy",
+        "caching",
+        "async"
+      ],
+      "learn": [
+        "A cache absorbs most redirects: the URL store only sees cache misses (callsPerRequest 0.05 = 95% hit ratio).",
+        "Click analytics are asynchronous, so they never add latency to a redirect.",
+        "Try a component outage on the cache: the URL store gets the full load and saturates."
+      ]
+    }
+  }
+}

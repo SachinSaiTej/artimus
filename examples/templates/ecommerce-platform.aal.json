@@ -1,0 +1,389 @@
+{
+  "aalVersion": "1.1",
+  "system": {
+    "id": "ecommerce-platform",
+    "name": "E-commerce Platform",
+    "description": "Browse, search, cart, and checkout paths with very different traffic shares and data stores."
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "client",
+      "name": "Shoppers",
+      "position": {
+        "x": 80,
+        "y": 300.0
+      },
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "cdn",
+      "type": "cdn",
+      "name": "CDN",
+      "position": {
+        "x": 340,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 100000,
+        "processingLatencyMs": 1,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "gateway",
+      "type": "api_gateway",
+      "name": "API Gateway",
+      "position": {
+        "x": 600,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 20000,
+        "processingLatencyMs": 2,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "catalog",
+      "type": "service",
+      "name": "Catalog Service",
+      "position": {
+        "x": 860,
+        "y": 105.0
+      },
+      "config": {
+        "capacityRps": 6000,
+        "processingLatencyMs": 12,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "catalog-cache",
+      "type": "cache",
+      "name": "Product Cache",
+      "position": {
+        "x": 1120,
+        "y": -25.0
+      },
+      "config": {
+        "capacityRps": 50000,
+        "processingLatencyMs": 1,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "products",
+      "type": "relational_database",
+      "name": "Product DB",
+      "position": {
+        "x": 1120,
+        "y": 105.0
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 10,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "search",
+      "type": "service",
+      "name": "Search Service",
+      "position": {
+        "x": 860,
+        "y": 235.0
+      },
+      "config": {
+        "capacityRps": 3000,
+        "processingLatencyMs": 20,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "search-index",
+      "type": "search_index",
+      "name": "Search Index",
+      "position": {
+        "x": 1120,
+        "y": 235.0
+      },
+      "config": {
+        "capacityRps": 4000,
+        "processingLatencyMs": 12,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "cart",
+      "type": "service",
+      "name": "Cart Service",
+      "position": {
+        "x": 860,
+        "y": 365.0
+      },
+      "config": {
+        "capacityRps": 2500,
+        "processingLatencyMs": 10,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "cart-db",
+      "type": "nosql_database",
+      "name": "Cart Store",
+      "position": {
+        "x": 1120,
+        "y": 365.0
+      },
+      "config": {
+        "capacityRps": 6000,
+        "processingLatencyMs": 4,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "checkout",
+      "type": "service",
+      "name": "Checkout Service",
+      "position": {
+        "x": 860,
+        "y": 495.0
+      },
+      "config": {
+        "capacityRps": 600,
+        "processingLatencyMs": 40,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "orders-db",
+      "type": "relational_database",
+      "name": "Orders DB",
+      "position": {
+        "x": 1120,
+        "y": 495.0
+      },
+      "config": {
+        "capacityRps": 1200,
+        "processingLatencyMs": 12,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "fulfil-queue",
+      "type": "message_queue",
+      "name": "Fulfilment Queue",
+      "position": {
+        "x": 1120,
+        "y": 625.0
+      },
+      "config": {
+        "capacityRps": 10000,
+        "processingLatencyMs": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "fulfilment",
+      "type": "worker",
+      "name": "Fulfilment Worker",
+      "position": {
+        "x": 1380,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 400,
+        "processingLatencyMs": 80,
+        "replicas": 2
+      },
+      "metadata": {}
+    }
+  ],
+  "connections": [
+    {
+      "id": "client-to-cdn",
+      "from": "client",
+      "to": "cdn",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "HTTPS"
+    },
+    {
+      "id": "cdn-to-gateway",
+      "from": "cdn",
+      "to": "gateway",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.6
+      },
+      "metadata": {},
+      "protocol": "HTTPS"
+    },
+    {
+      "id": "gateway-to-catalog",
+      "from": "gateway",
+      "to": "catalog",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.6
+      },
+      "metadata": {},
+      "protocol": "HTTP"
+    },
+    {
+      "id": "catalog-to-catalog-cache",
+      "from": "catalog",
+      "to": "catalog-cache",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "tcp"
+    },
+    {
+      "id": "catalog-to-products",
+      "from": "catalog",
+      "to": "products",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.15
+      },
+      "metadata": {},
+      "protocol": "SQL"
+    },
+    {
+      "id": "gateway-to-search",
+      "from": "gateway",
+      "to": "search",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.25
+      },
+      "metadata": {},
+      "protocol": "HTTP"
+    },
+    {
+      "id": "search-to-search-index",
+      "from": "search",
+      "to": "search-index",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "gateway-to-cart",
+      "from": "gateway",
+      "to": "cart",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.1
+      },
+      "metadata": {},
+      "protocol": "HTTP"
+    },
+    {
+      "id": "cart-to-cart-db",
+      "from": "cart",
+      "to": "cart-db",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "gateway-to-checkout",
+      "from": "gateway",
+      "to": "checkout",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.05
+      },
+      "metadata": {},
+      "protocol": "HTTP"
+    },
+    {
+      "id": "checkout-to-cart-db",
+      "from": "checkout",
+      "to": "cart-db",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "checkout-to-orders-db",
+      "from": "checkout",
+      "to": "orders-db",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 2
+      },
+      "metadata": {},
+      "protocol": "SQL"
+    },
+    {
+      "id": "checkout-to-fulfil-queue",
+      "from": "checkout",
+      "to": "fulfil-queue",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "queue"
+    },
+    {
+      "id": "fulfil-queue-to-fulfilment",
+      "from": "fulfil-queue",
+      "to": "fulfilment",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "queue"
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "ecommerce-platform-peak",
+      "name": "Holiday traffic",
+      "workload": {
+        "entryComponentId": "client",
+        "arrivalRatePerSec": 8000
+      },
+      "seed": 42,
+      "durationSeconds": 60,
+      "faults": [],
+      "overrides": {},
+      "metadata": {}
+    }
+  ],
+  "metadata": {
+    "createdWith": "Artimus",
+    "template": {
+      "id": "ecommerce-platform",
+      "title": "E-commerce Platform",
+      "tags": [
+        "read-heavy",
+        "search",
+        "checkout"
+      ],
+      "learn": [
+        "Browsing (60%) is cache-backed; search (25%) has its own index; checkout is only 5% of traffic.",
+        "Cart lives in a NoSQL store for fast writes; orders need a relational DB.",
+        "Fulfilment is decoupled with a queue so checkout latency stays low."
+      ]
+    }
+  }
+}
