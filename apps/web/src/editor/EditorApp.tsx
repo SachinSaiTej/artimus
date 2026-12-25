@@ -17,7 +17,9 @@ import {
 import {
   applyCommand,
   checkAalDocument,
+  componentChangeSets,
   createComponent,
+  diffDocuments,
   type AalCommand,
   type AalConnection,
   type AalDocument,
@@ -116,6 +118,7 @@ export function EditorApp({
   const [showVersions, setShowVersions] = useState(false)
   const [versions, setVersions] = useState<ArchitectureVersion[]>([])
   const [versionsBusy, setVersionsBusy] = useState(false)
+  const [compareVersionId, setCompareVersionId] = useState<string | null>(null)
 
   // Simulation run history.
   const [simRuns, setSimRuns] = useState<SimulationRun[]>([])
@@ -148,6 +151,7 @@ export function EditorApp({
         setSimFaults([])
         setSimHealthy(null)
         setShowVersions(false)
+        setCompareVersionId(null)
         setVersions([])
         repo
           .listSimulationRuns(architectureId)
@@ -312,6 +316,25 @@ export function EditorApp({
       }),
     )
   }, [issues, setNodes])
+
+  // --- Snapshot comparison (snapshot → current, layout ignored) ---
+  const compare = useMemo(() => {
+    const version = versions.find((v) => v.id === compareVersionId)
+    const doc = docRef.current
+    if (!version || !doc) return null
+    return { versionId: version.id, label: version.label, diff: diffDocuments(version.aal, doc) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compareVersionId, versions, docVersion])
+
+  useEffect(() => {
+    const sets = compare ? componentChangeSets(compare.diff) : null
+    setNodes((ns: ComponentNode[]) =>
+      ns.map((n) => {
+        const diff = sets?.added.has(n.id) ? 'added' : sets?.changed.has(n.id) ? 'changed' : undefined
+        return n.data.diff === diff ? n : { ...n, data: { ...n.data, diff } }
+      }),
+    )
+  }, [compare, setNodes])
 
   // --- Simulation ---
   const runSimulation = useCallback(() => {
@@ -584,6 +607,7 @@ export function EditorApp({
   const toggleSnapshots = useCallback(() => {
     setShowVersions((open) => {
       const next = !open
+      if (!next) setCompareVersionId(null)
       if (next) refreshVersions().catch((e) => console.error('[editor] list versions failed', e))
       return next
     })
@@ -622,6 +646,7 @@ export function EditorApp({
         setEdges(graph.edges)
         setSystemName(restored.aal.system.name)
         setSelIds({ nodes: [], edges: [] })
+        setCompareVersionId(null)
         historyRef.current = emptyHistory()
         setHistoryVersion((v) => v + 1)
         setSimFaults([])
@@ -834,7 +859,12 @@ export function EditorApp({
             busy={versionsBusy}
             onCapture={captureVersion}
             onRestore={restoreVersion}
-            onClose={() => setShowVersions(false)}
+            compare={compare}
+            onCompare={setCompareVersionId}
+            onClose={() => {
+              setShowVersions(false)
+              setCompareVersionId(null)
+            }}
           />
         )}
       </div>
