@@ -118,7 +118,7 @@ IPv4; `localhost` may resolve to IPv6 and refuse the connection).
 
 - The full loop **create → load sample → edit → validate → save → reload →
   simulate → inject fault → compare** works without console errors.
-- `npm run verify` is green (typecheck + 116 tests).
+- `npm run verify` is green (typecheck + unit tests in all three packages).
 - `npm run build` succeeds and `npm run preview` serves a working app.
 
 ## E2E smoke tests (Playwright)
@@ -139,6 +139,7 @@ Twelve flows run against the **production build** (`vite preview` on
 10. Simulate → select Orders DB → Why / Load comes from / Calculation; metric definitions on hover.
 11. Availability card lists SPOFs; setting Replicas = 3 on Orders Service removes its SPOF and raises availability.
 12. Replicas = 0 is refused with a banner.
+13. Templates gallery → URL Shortener opens with 9 components and simulates.
 
 ```bash
 npx playwright install chromium   # once (from apps/web)

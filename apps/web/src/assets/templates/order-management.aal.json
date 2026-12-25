@@ -1,0 +1,297 @@
+{
+  "aalVersion": "1.1",
+  "system": {
+    "id": "order-management",
+    "name": "Order Management System",
+    "description": "Transactional order flow with inventory reservation, a slow external payment provider, and event-driven fulfilment."
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "client",
+      "name": "Shoppers",
+      "position": {
+        "x": 80,
+        "y": 300.0
+      },
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "gateway",
+      "type": "api_gateway",
+      "name": "API Gateway",
+      "position": {
+        "x": 340,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 10000,
+        "processingLatencyMs": 2,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "lb",
+      "type": "load_balancer",
+      "name": "Load Balancer",
+      "position": {
+        "x": 600,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 20000,
+        "processingLatencyMs": 1,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "orders",
+      "type": "service",
+      "name": "Order Service",
+      "position": {
+        "x": 860,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 1500,
+        "processingLatencyMs": 25,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "orders-db",
+      "type": "relational_database",
+      "name": "Orders DB",
+      "position": {
+        "x": 1120,
+        "y": 105.0
+      },
+      "config": {
+        "capacityRps": 2500,
+        "processingLatencyMs": 12,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "inventory",
+      "type": "service",
+      "name": "Inventory Service",
+      "position": {
+        "x": 1120,
+        "y": 235.0
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 15,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "inventory-db",
+      "type": "relational_database",
+      "name": "Inventory DB",
+      "position": {
+        "x": 1380,
+        "y": 170.0
+      },
+      "config": {
+        "capacityRps": 1500,
+        "processingLatencyMs": 10,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "payments",
+      "type": "service",
+      "name": "Payment Provider (external)",
+      "position": {
+        "x": 1120,
+        "y": 365.0
+      },
+      "config": {
+        "capacityRps": 1200,
+        "processingLatencyMs": 300,
+        "availability": 0.999
+      },
+      "metadata": {}
+    },
+    {
+      "id": "order-events",
+      "type": "event_stream",
+      "name": "Order Events",
+      "position": {
+        "x": 1120,
+        "y": 495.0
+      },
+      "config": {
+        "capacityRps": 20000,
+        "processingLatencyMs": 2,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "fulfilment",
+      "type": "worker",
+      "name": "Fulfilment Worker",
+      "position": {
+        "x": 1380,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 1000,
+        "processingLatencyMs": 60,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "notifications",
+      "type": "worker",
+      "name": "Notification Worker",
+      "position": {
+        "x": 1380,
+        "y": 430.0
+      },
+      "config": {
+        "capacityRps": 1500,
+        "processingLatencyMs": 30
+      },
+      "metadata": {}
+    }
+  ],
+  "connections": [
+    {
+      "id": "client-to-gateway",
+      "from": "client",
+      "to": "gateway",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "HTTPS"
+    },
+    {
+      "id": "gateway-to-lb",
+      "from": "gateway",
+      "to": "lb",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "HTTP"
+    },
+    {
+      "id": "lb-to-orders",
+      "from": "lb",
+      "to": "orders",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "HTTP"
+    },
+    {
+      "id": "orders-to-orders-db",
+      "from": "orders",
+      "to": "orders-db",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 2
+      },
+      "metadata": {},
+      "protocol": "SQL"
+    },
+    {
+      "id": "orders-to-inventory",
+      "from": "orders",
+      "to": "inventory",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "gRPC"
+    },
+    {
+      "id": "inventory-to-inventory-db",
+      "from": "inventory",
+      "to": "inventory-db",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "SQL"
+    },
+    {
+      "id": "orders-to-payments",
+      "from": "orders",
+      "to": "payments",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "HTTPS"
+    },
+    {
+      "id": "orders-to-order-events",
+      "from": "orders",
+      "to": "order-events",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "event"
+    },
+    {
+      "id": "order-events-to-fulfilment",
+      "from": "order-events",
+      "to": "fulfilment",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "event"
+    },
+    {
+      "id": "order-events-to-notifications",
+      "from": "order-events",
+      "to": "notifications",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "event"
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "order-management-peak",
+      "name": "Flash sale",
+      "workload": {
+        "entryComponentId": "client",
+        "arrivalRatePerSec": 800
+      },
+      "seed": 42,
+      "durationSeconds": 60,
+      "faults": [],
+      "overrides": {},
+      "metadata": {}
+    }
+  ],
+  "metadata": {
+    "createdWith": "Artimus",
+    "template": {
+      "id": "order-management",
+      "title": "Order Management System",
+      "tags": [
+        "transactions",
+        "external-dependency",
+        "event-driven"
+      ],
+      "learn": [
+        "The external payment provider is slow (300 ms) \u2014 it sets the floor for checkout latency.",
+        "Orders and inventory are separate databases owned by separate services.",
+        "Fulfilment and notifications consume order events asynchronously."
+      ]
+    }
+  }
+}

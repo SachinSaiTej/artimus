@@ -235,3 +235,16 @@ test('invalid replica count is refused by the command layer', async ({ page }) =
   await replicas.press('Enter')
   await expect(page.getByRole('alert')).toContainText('replicas')
 })
+
+test('new from template opens a ready-to-simulate architecture', async ({ page }) => {
+  await createProject(page)
+  await page.getByRole('button', { name: 'Templates', exact: true }).click()
+  const gallery = page.getByRole('dialog', { name: 'New from template' })
+  await expect(gallery.getByRole('button')).toHaveCount(7) // six templates + close
+  await gallery.getByTestId('template-url-shortener').click()
+  await expect(nodes(page)).toHaveCount(9)
+  await expect(page.getByText('Redirect Service')).toBeVisible()
+  await page.getByRole('button', { name: 'Simulate' }).click()
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(page.getByText('Throughput', { exact: true })).toBeVisible()
+})

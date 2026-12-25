@@ -17,9 +17,12 @@ import {
   Upload,
   FileJson,
   Sparkles,
+  LayoutTemplate,
 } from 'lucide-react'
 import { parseAalText } from '../persistence/io'
 import sampleAal from '../assets/ecommerce-checkout.aal.json'
+import { TEMPLATES, type TemplateInfo } from './templates'
+import { TemplateGallery } from './TemplateGallery'
 import type { Architecture, ArtimusRepository, Project } from '../persistence/repository'
 
 export function Dashboard({
@@ -34,6 +37,7 @@ export function Dashboard({
   const [architectures, setArchitectures] = useState<Architecture[]>([])
   const [showArchived, setShowArchived] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showTemplates, setShowTemplates] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const selected = projects.find((p) => p.id === selectedId) ?? null
@@ -100,21 +104,26 @@ export function Dashboard({
     if (selectedId) await loadArchitectures(selectedId)
   }
 
-  const loadSample = async () => {
+  /** Bundled documents go through the same validation boundary as a user import. */
+  const createFromBundled = async (raw: unknown, fallbackName: string, label: string) => {
     if (!selectedId) return
     setError(null)
-    // Validate the bundled sample through the same boundary as a user import.
-    const result = parseAalText(JSON.stringify(sampleAal))
+    const result = parseAalText(JSON.stringify(raw))
     if (!result.ok) {
-      setError(`Sample failed to load: ${result.errors.map((e) => e.message).join('; ')}`)
+      setError(`${label} failed to load: ${result.errors.map((e) => e.message).join('; ')}`)
       return
     }
     const arch = await repo.createArchitecture({
       projectId: selectedId,
-      name: result.aal.system.name || 'E-commerce Checkout (sample)',
+      name: result.aal.system.name || fallbackName,
       aal: result.aal,
     })
     onOpenArchitecture(arch.id)
+  }
+  const loadSample = () => createFromBundled(sampleAal, 'E-commerce Checkout (sample)', 'Sample')
+  const createFromTemplate = (t: TemplateInfo) => {
+    setShowTemplates(false)
+    return createFromBundled(t.raw, t.title, `Template "${t.title}"`)
   }
 
   const importFromFile = async (file: File) => {
@@ -194,6 +203,7 @@ export function Dashboard({
           onDelete={deleteArchitecture}
           onImportClick={() => fileInputRef.current?.click()}
           onLoadSample={loadSample}
+          onOpenTemplates={() => setShowTemplates(true)}
         />
       </div>
 
@@ -208,6 +218,15 @@ export function Dashboard({
           if (file) importFromFile(file).catch((err) => setError(String(err)))
         }}
       />
+      {showTemplates && (
+        <TemplateGallery
+          templates={TEMPLATES}
+          onPick={(t) => {
+            createFromTemplate(t).catch((err) => setError(String(err)))
+          }}
+          onClose={() => setShowTemplates(false)}
+        />
+      )}
     </div>
   )
 }
@@ -408,6 +427,7 @@ function ArchitecturesPanel({
   onDelete,
   onImportClick,
   onLoadSample,
+  onOpenTemplates,
 }: {
   project: Project | null
   architectures: Architecture[]
@@ -417,6 +437,7 @@ function ArchitecturesPanel({
   onDelete: (id: string) => void
   onImportClick: () => void
   onLoadSample: () => void
+  onOpenTemplates: () => void
 }) {
   const [creating, setCreating] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -439,6 +460,9 @@ function ArchitecturesPanel({
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
         <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{project.name}</h1>
         <div style={{ flex: 1 }} />
+        <SecondaryButton onClick={onOpenTemplates}>
+          <LayoutTemplate size={14} /> Templates
+        </SecondaryButton>
         <SecondaryButton onClick={onLoadSample}>
           <Sparkles size={14} /> Load sample
         </SecondaryButton>
@@ -487,10 +511,15 @@ function ArchitecturesPanel({
               fontSize: 13,
             }}
           >
-            <span>No architectures yet. Start from the sample, create a blank one, or import JSON.</span>
-            <PrimaryButton onClick={onLoadSample} small>
-              <Sparkles size={14} /> Load sample architecture
-            </PrimaryButton>
+            <span>No architectures yet. Start from a template or the sample, create a blank one, or import JSON.</span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <PrimaryButton onClick={onOpenTemplates} small>
+                <LayoutTemplate size={14} /> Browse templates
+              </PrimaryButton>
+              <PrimaryButton onClick={onLoadSample} small>
+                <Sparkles size={14} /> Load sample architecture
+              </PrimaryButton>
+            </div>
           </div>
         )}
 
