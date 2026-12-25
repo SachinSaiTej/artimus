@@ -6,4 +6,7 @@ export { assemble, slug, IngestError, USERS_KEY, BASELINE_SCENARIO_ID, BASELINE_
 export { ingestDirectory, detectAll, DETECTORS, type IngestReport, type IngestOptions } from './ingest'
 export { composeDetector } from './detectors/compose'
 export { kubernetesDetector } from './detectors/kubernetes'
+export { terraformDetector } from './detectors/terraform'
+export { parseHcl, literal, type HclBlock, type HclAttribute } from './hcl'
+export { RESOURCE_RULES, LINK_RULES, NON_RUNTIME_ATTRIBUTES } from './terraform-rules'
 export { readCandidateFiles, SKIPPED_DIRECTORIES, MAX_FILE_BYTES } from './walk'

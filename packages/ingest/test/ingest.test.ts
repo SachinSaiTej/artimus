@@ -44,6 +44,12 @@ const expectations: Record<string, { components: string[]; connections: string[]
     detector: 'kubernetes',
     file: 'kubernetes-manifests.yaml',
   },
+  'terraform/aws-asg': {
+    components: ['terramino-autoscaling-group:service', 'terramino-lb:load_balancer', 'users:client'],
+    connections: ['terramino-lb->terramino-autoscaling-group', 'users->terramino-lb'],
+    detector: 'terraform',
+    file: 'main.tf',
+  },
 }
 
 describe('fixture acceptance', () => {
@@ -68,7 +74,8 @@ describe('fixture acceptance', () => {
       // Provenance on every non-synthetic component.
       for (const c of doc.components.filter((x) => !(x.metadata.ingest as { synthetic?: boolean }).synthetic)) {
         expect(c.metadata.source).toMatchObject({ detector: expected.detector, file: expected.file })
-        expect((c.metadata.ingest as { key: string }).key.startsWith(expected.detector === 'compose' ? 'compose:' : 'k8s:')).toBe(true)
+        const prefix = { compose: 'compose:', kubernetes: 'k8s:', terraform: 'tf:' }[expected.detector]!
+        expect((c.metadata.ingest as { key: string }).key.startsWith(prefix)).toBe(true)
       }
 
       // Laid out: no two components share a position.

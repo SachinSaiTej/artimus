@@ -6,10 +6,11 @@ import { layoutDocument } from '@artimus/layout'
 import { assemble } from './assemble'
 import { composeDetector } from './detectors/compose'
 import { kubernetesDetector } from './detectors/kubernetes'
+import { terraformDetector } from './detectors/terraform'
 import { emptyDetections, type Detections, type Detector } from './types'
 import { readCandidateFiles } from './walk'
 
-export const DETECTORS: readonly Detector[] = [composeDetector, kubernetesDetector]
+export const DETECTORS: readonly Detector[] = [composeDetector, kubernetesDetector, terraformDetector]
 
 export interface IngestReport {
   filesRead: string[]
