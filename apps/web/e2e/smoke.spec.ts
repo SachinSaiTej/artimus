@@ -94,9 +94,10 @@ test('export downloads the current document (incl. unsaved edits) and it re-impo
   })
   await expect(nodes(page)).toHaveCount(SAMPLE_COMPONENT_COUNT + 1)
 
+  await page.getByRole('button', { name: /^Export/ }).click()
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Export' }).click(),
+    page.getByRole('menuitem', { name: /AAL JSON/ }).click(),
   ])
   expect(download.suggestedFilename()).toMatch(/^[a-z0-9-]+\.aal\.json$/)
   const exportedPath = await download.path()
@@ -247,4 +248,33 @@ test('new from template opens a ready-to-simulate architecture', async ({ page }
   await page.getByRole('button', { name: 'Simulate' }).click()
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(page.getByText('Throughput', { exact: true })).toBeVisible()
+})
+
+test('export the diagram as PNG and SVG, including the simulation overlay', async ({ page }) => {
+  await openSample(page)
+  await page.getByRole('button', { name: 'Simulate' }).click()
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(page.getByText('Throughput', { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: /^Export/ }).click()
+  const [png] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('menuitem', { name: /PNG image/ }).click(),
+  ])
+  expect(png.suggestedFilename()).toBe('e-commerce-checkout.png')
+  const pngBytes = await readFile(await png.path())
+  expect(pngBytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a') // PNG signature
+  expect(pngBytes.length).toBeGreaterThan(20_000)
+
+  await page.getByRole('button', { name: /^Export/ }).click()
+  const [svg] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('menuitem', { name: /SVG image/ }).click(),
+  ])
+  expect(svg.suggestedFilename()).toBe('e-commerce-checkout.svg')
+  const svgText = await readFile(await svg.path(), 'utf8')
+  expect(svgText).toContain('<svg')
+  // Every component is in the image, not just the ones in the visible viewport.
+  for (const name of ['Web / Mobile Client', 'Orders DB', 'Fulfilment Worker']) expect(svgText).toContain(name)
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })

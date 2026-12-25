@@ -12,9 +12,13 @@ A snapshot of what the application does today. All features are **local-first**
   platform, URL shortener, social feed, ride-hailing, video streaming, order
   management). Each ships with a peak-traffic scenario that runs unsaturated, so
   Simulate works immediately. Copies live in `examples/templates/`.
-- **Import** an AAL `.json` file (validated); **Export** from the editor top bar
-  downloads `<system-name>.aal.json` — the current document *including unsaved
-  edits* and live node positions. Exported files re-import losslessly.
+- **Import** an AAL `.json` file (validated). The editor's **Export** menu offers:
+  - **AAL JSON** — `<system-name>.aal.json`, the current document *including
+    unsaved edits* and live node positions. Re-imports losslessly.
+  - **PNG / SVG image** — the *whole* diagram (not just the visible viewport) with
+    whatever overlay is on screen: simulation heat, faults, compare tints, SPOF
+    tags. PNG is 2× (scaled down for very large diagrams); `html-to-image` is
+    loaded only when you export an image.
 - Cards show component/connection counts and last-updated time.
 - Empty/error states throughout.
 
