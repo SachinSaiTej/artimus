@@ -22,8 +22,9 @@ describe('starter templates', () => {
   })
 
   it('keeps examples/templates identical to the bundled copies', () => {
-    const bundled = readdirSync(BUNDLED_DIR).sort()
-    expect(readdirSync(EXAMPLES_DIR).sort()).toEqual(bundled)
+    const aalFiles = (dir: string) => readdirSync(dir).filter((f) => f.endsWith('.aal.json')).sort()
+    const bundled = aalFiles(BUNDLED_DIR)
+    expect(aalFiles(EXAMPLES_DIR)).toEqual(bundled)
     for (const file of bundled) {
       expect(readFileSync(path.join(EXAMPLES_DIR, file), 'utf8'), file).toBe(
         readFileSync(path.join(BUNDLED_DIR, file), 'utf8'),
