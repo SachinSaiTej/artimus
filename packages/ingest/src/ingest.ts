@@ -4,6 +4,7 @@ import type { AalDocument, ValidationIssue } from '@artimus/aal-spec'
 import { checkAalDocument } from '@artimus/aal-spec'
 import { layoutDocument } from '@artimus/layout'
 import { assemble } from './assemble'
+import { mergeIngest, type MergeSummary } from './merge'
 import { composeDetector } from './detectors/compose'
 import { kubernetesDetector } from './detectors/kubernetes'
 import { terraformDetector } from './detectors/terraform'
@@ -19,11 +20,15 @@ export interface IngestReport {
   componentCount: number
   connectionCount: number
   issues: ValidationIssue[]
+  /** Present when merging into a previous document. */
+  merge?: MergeSummary
 }
 
 export interface IngestOptions {
   detectors?: readonly Detector[]
   systemName?: string
+  /** A previous ingest (possibly hand-edited) to merge into. */
+  previous?: AalDocument
 }
 
 export function detectAll(root: string, detectors: readonly Detector[]): { detections: Detections; filesRead: string[]; skipped: string[] } {
@@ -52,10 +57,19 @@ export async function ingestDirectory(root: string, options: IngestOptions = {})
     systemName: name,
     description: `Ingested from ${filesRead.length} manifest file(s) by artimus ingest.`,
   })
-  const laidOut = await layoutDocument(doc)
+  let laidOut: AalDocument
+  let merge: MergeSummary | undefined
+  if (options.previous) {
+    const merged = await mergeIngest(options.previous, doc)
+    laidOut = merged.doc
+    merge = merged.summary
+  } else {
+    laidOut = await layoutDocument(doc)
+  }
   return {
     doc: laidOut,
     report: {
+      ...(merge ? { merge } : {}),
       filesRead,
       skipped,
       notes: detections.notes,

@@ -130,6 +130,32 @@ export function validateAalDocument(doc: AalDocument): ValidationIssue[] {
     }
   }
 
+  // Re-ingest marked these as no longer found in the source (never auto-deleted).
+  const isStale = (metadata: Record<string, unknown>) => {
+    const ingest = metadata.ingest
+    return typeof ingest === 'object' && ingest !== null && (ingest as { stale?: unknown }).stale === true
+  }
+  for (const c of doc.components) {
+    if (isStale(c.metadata)) {
+      issues.push({
+        severity: 'warning',
+        code: 'INGEST_STALE',
+        message: `Component "${c.name}" (${c.id}) was not found in the source on the last ingest; delete it if it is gone.`,
+        entityIds: [c.id],
+      })
+    }
+  }
+  for (const k of doc.connections) {
+    if (isStale(k.metadata)) {
+      issues.push({
+        severity: 'warning',
+        code: 'INGEST_STALE',
+        message: `Connection ${k.from} → ${k.to} (${k.id}) was not found in the source on the last ingest; delete it if it is gone.`,
+        entityIds: [k.id],
+      })
+    }
+  }
+
   // Scenario workload entry must be a real component.
   for (const s of doc.scenarios) {
     if (s.workload && !componentIds.has(s.workload.entryComponentId)) {
