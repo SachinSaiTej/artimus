@@ -5,6 +5,7 @@
  * and surfaced here; clicking an issue focuses the offending entity.
  */
 import {
+  baseAvailabilityOf,
   getComponentTypeDef,
   CONNECTION_TYPES,
   type AalComponent,
@@ -145,6 +146,24 @@ function ComponentForm({
         label="Processing latency (ms)"
         value={component.config.processingLatencyMs}
         onCommit={(v) => onChange(component.id, { config: { processingLatencyMs: v } })}
+      />
+      <NumberField
+        label="Replicas"
+        value={component.config.replicas}
+        placeholder="1"
+        onCommit={(v) => onChange(component.id, { config: { replicas: v } })}
+      />
+      <NumberField
+        label="Availability (0–1, per replica)"
+        value={component.config.availability}
+        placeholder={String(baseAvailabilityOf(component.type, undefined).value)}
+        onCommit={(v) => onChange(component.id, { config: { availability: v } })}
+      />
+      <NumberField
+        label="Queue capacity (stochastic)"
+        value={component.config.queueCapacity}
+        placeholder="unbounded"
+        onCommit={(v) => onChange(component.id, { config: { queueCapacity: v } })}
       />
       <Row label="Type id" value={component.type} mono />
       <Row label="ID" value={component.id} mono />
@@ -374,10 +393,12 @@ function TextField({
 function NumberField({
   label,
   value,
+  placeholder = '—',
   onCommit,
 }: {
   label: string
   value: number | undefined
+  placeholder?: string
   onCommit: (value: number | undefined) => void
 }) {
   return (
@@ -388,7 +409,8 @@ function NumberField({
         min={0}
         defaultValue={value ?? ''}
         key={value ?? ''}
-        placeholder="—"
+        step="any"
+        placeholder={placeholder}
         onBlur={(e) => {
           const raw = e.target.value.trim()
           if (raw === '') return onCommit(undefined)

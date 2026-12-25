@@ -16,6 +16,12 @@ export interface ComponentConfig {
   capacityRps?: number
   /** Fixed per-request processing time, milliseconds. */
   processingLatencyMs?: number
+  /** AAL 1.1 — redundant instances; affects availability only (capacityRps is the total). */
+  replicas?: number
+  /** AAL 1.1 — single-instance availability 0–1; defaults per catalogue type. */
+  availability?: number
+  /** AAL 1.1 — max queued requests in stochastic mode; unset = unbounded. */
+  queueCapacity?: number
   [key: string]: unknown
 }
 
@@ -76,6 +82,10 @@ export interface AalWorkload {
 export interface AalFault {
   kind: string
   targetId: string
+  /** AAL 1.1 — stochastic mode: when the fault starts (s). */
+  startSeconds?: number
+  /** AAL 1.1 — stochastic mode: how long it lasts before recovery (s). */
+  durationSeconds?: number
   [key: string]: unknown
 }
 

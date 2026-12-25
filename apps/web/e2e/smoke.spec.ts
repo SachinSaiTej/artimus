@@ -204,3 +204,34 @@ test('simulation explains a component: reasons, load sources, calculation, defin
   await expect(page.getByText('Utilization (ρ)')).toHaveAttribute('title', /Formula: ρ = λ \/ μ/)
   await expect(page.getByText('Model assumptions')).toBeVisible()
 })
+
+test('availability: SPOFs are flagged and adding replicas removes them', async ({ page }) => {
+  await openSample(page)
+  await page.getByRole('button', { name: 'Simulate' }).click()
+  const card = page.getByTestId('availability')
+  await expect(card).toContainText('System availability')
+  await expect(card.getByRole('button', { name: 'Orders Service' })).toBeVisible()
+  await expect(nodes(page).filter({ hasText: 'Orders Service' })).toContainText('SPOF')
+  const before = Number((await card.getByText(/%$/).first().textContent())!.replace('%', ''))
+
+  await page.getByRole('button', { name: 'Edit' }).click()
+  await nodes(page).filter({ hasText: 'Orders Service' }).click()
+  const replicas = page.getByLabel('Replicas')
+  await replicas.fill('3')
+  await replicas.press('Enter')
+  await page.getByRole('button', { name: 'Simulate' }).click()
+
+  await expect(card.getByRole('button', { name: 'Orders Service' })).toHaveCount(0)
+  await expect(nodes(page).filter({ hasText: 'Orders Service' })).not.toContainText('SPOF')
+  const after = Number((await card.getByText(/%$/).first().textContent())!.replace('%', ''))
+  expect(after).toBeGreaterThan(before)
+})
+
+test('invalid replica count is refused by the command layer', async ({ page }) => {
+  await openSample(page)
+  await nodes(page).filter({ hasText: 'Orders Service' }).click()
+  const replicas = page.getByLabel('Replicas')
+  await replicas.fill('0')
+  await replicas.press('Enter')
+  await expect(page.getByRole('alert')).toContainText('replicas')
+})
