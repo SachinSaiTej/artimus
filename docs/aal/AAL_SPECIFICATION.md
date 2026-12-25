@@ -15,7 +15,7 @@ layout styling. Any renderer or provider mapping sits on top of it.
 ## Serialization & versioning
 
 - Canonical serialization is **JSON** (YAML deferred until JSON stabilizes).
-- Every document carries `aalVersion` (current: **`"1.0"`**).
+- Every document carries `aalVersion` (current: **`"1.1"`**; supported: `1.0`, `1.1`).
 - **Unknown-field policy:** unknown keys inside `config` and `metadata` are
   **preserved**, not rejected — documents are forward-compatible.
 - **Unsupported version policy:** a document with an unknown `aalVersion` parses
@@ -23,6 +23,17 @@ layout styling. Any renderer or provider mapping sits on top of it.
   Migrations (older → current) will be added as pure functions in
   `packages/aal-spec/src/version.ts` as new versions land, so old documents are
   upgraded on load rather than rejected.
+- **Minor versions are additive.** New optional fields bump the minor version with
+  no migration; every older 1.x document stays valid. Breaking changes require 2.0
+  plus a written migration.
+
+### Changelog
+
+| Version | Date | Changes |
+|---|---|---|
+| 1.0 | 2026-12-06 | Initial AAL. |
+| 1.1 | 2026-12-25 | Optional component `config.replicas` (int ≥ 1; availability only — `capacityRps` stays the total), `config.availability` (0–1 per replica; default from the catalogue type), `config.queueCapacity` (int ≥ 0; stochastic mode drops beyond it). Optional fault `startSeconds` (≥ 0) and `durationSeconds` (> 0) for temporal faults/recovery in stochastic mode. |
+
 - **Round-trip guarantee:** `parse(serialize(doc))` yields a document deep-equal
   to `doc`. Export → import never loses information (covered by tests).
 

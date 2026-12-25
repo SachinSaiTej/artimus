@@ -7,6 +7,7 @@ import { Play, Zap, TriangleAlert, Flag, X } from 'lucide-react'
 import {
   METRIC_DEFINITIONS,
   MODEL_ASSUMPTIONS,
+  type AvailabilityReport,
   type ComponentEvidence,
   type ComponentMetrics,
   type Fault,
@@ -43,6 +44,7 @@ export function SimulatePanel({
   sweep,
   selectedComponentId,
   evidence,
+  availability,
   faults,
   labelFor,
   onEntryChange,
@@ -75,6 +77,8 @@ export function SimulatePanel({
   selectedComponentId: string | null
   /** Explanation for the selected component (same run, same faults). */
   evidence: ComponentEvidence | null
+  /** Static availability / SPOF report for the current entry. */
+  availability: AvailabilityReport | null
   faults: Fault[]
   labelFor: (id: string) => string
   onEntryChange: (id: string) => void
@@ -208,6 +212,7 @@ export function SimulatePanel({
           <>
             {selected && <DrillDown metrics={selected} evidence={evidence} />}
             <Summary result={result} baseline={baseline} comparisonLabel={comparisonLabel} />
+            {availability && <AvailabilityCard report={availability} onFocusEntity={onFocusEntity} />}
             {sweep && sweep.points.length > 1 && (
               <div style={{ margin: '14px 0' }}>
                 <SweepChart sweep={sweep} currentRate={rate} />
@@ -288,6 +293,66 @@ function Summary({
       <Metric metric="entryRateRps" label="Entry rate" value={fmt(s.entryRateRps, ' rps')} delta={null} />
     </div>
   )
+}
+
+function AvailabilityCard({
+  report,
+  onFocusEntity,
+}: {
+  report: AvailabilityReport
+  onFocusEntity: (id: string) => void
+}) {
+  const nameOf = new Map(report.components.map((c) => [c.componentId, c.name]))
+  const pct = (report.systemAvailability * 100).toFixed(report.systemAvailability > 0.999 ? 3 : 2)
+  const anyAssumed = report.components.some((c) => c.critical && c.assumed)
+  return (
+    <div data-testid="availability" style={{ marginTop: 14 }}>
+      <div style={{ ...labelStyle, marginBottom: 4 }}>Availability</div>
+      <Metric label="System availability" value={`${pct}%`} delta={null} />
+      <Metric
+        label="Nines · downtime / year"
+        value={`${Number.isFinite(report.nines) ? report.nines.toFixed(1) : '∞'} · ${formatDowntime(report.downtimeMinutesPerYear)}`}
+        delta={null}
+      />
+      {report.spofIds.length > 0 ? (
+        <div style={{ marginTop: 8, fontSize: 11.5 }}>
+          <div style={{ color: '#fb923c', fontWeight: 700, marginBottom: 4 }}>
+            Single points of failure ({report.spofIds.length})
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+            {report.spofIds.map((id) => (
+              <button key={id} type="button" onClick={() => onFocusEntity(id)} style={chipStyle} title="Add replicas to remove this SPOF">
+                {nameOf.get(id) ?? id}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div style={{ marginTop: 8, fontSize: 11.5, color: '#34d399' }}>No single points of failure on the serving path.</div>
+      )}
+      <div style={{ marginTop: 6, fontSize: 10.5, color: 'var(--color-subtle)' }}>
+        Product of 1 − (1 − A)^replicas over components reached synchronously from the entry.
+        {anyAssumed && ' Some A values are catalogue defaults (assumed).'}
+      </div>
+    </div>
+  )
+}
+
+function formatDowntime(minutes: number): string {
+  if (minutes < 1) return `${Math.round(minutes * 60)} s`
+  if (minutes < 120) return `${minutes.toFixed(minutes < 10 ? 1 : 0)} min`
+  if (minutes < 48 * 60) return `${(minutes / 60).toFixed(1)} h`
+  return `${(minutes / 1440).toFixed(1)} d`
+}
+
+const chipStyle: React.CSSProperties = {
+  padding: '3px 8px',
+  borderRadius: 999,
+  border: '1px solid color-mix(in srgb, #fb923c 45%, transparent)',
+  background: 'color-mix(in srgb, #fb923c 12%, transparent)',
+  color: 'var(--color-foreground)',
+  fontSize: 11,
+  cursor: 'pointer',
 }
 
 function DrillDown({ metrics, evidence }: { metrics: ComponentMetrics; evidence: ComponentEvidence | null }) {
