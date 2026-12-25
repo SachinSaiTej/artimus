@@ -14,6 +14,8 @@ export interface SimEdge {
   type: ConnectionType
   /** Downstream calls generated per request that reaches `from` (default 1). */
   callsPerRequest: number
+  /** Caller gives up after this long (ms); stochastic mode only. */
+  timeoutMs?: number
 }
 
 export interface CompiledGraph {
@@ -49,6 +51,9 @@ export function buildGraph(doc: AalDocument): CompiledGraph {
       to: connection.to,
       type: connection.type,
       callsPerRequest: callsPerRequest(connection),
+      ...(typeof connection.config.timeoutMs === 'number' && connection.config.timeoutMs > 0
+        ? { timeoutMs: connection.config.timeoutMs }
+        : {}),
     })
   }
 

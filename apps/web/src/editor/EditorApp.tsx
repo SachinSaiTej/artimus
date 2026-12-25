@@ -62,8 +62,16 @@ import {
   undo as histUndo,
   type History,
 } from './history'
-import { computeAvailability, explainComponent, simulateWorkload, type Fault, type SimulationResult } from '@artimus/simulation-engine'
-import { SimulatePanel } from './SimulatePanel'
+import {
+  computeAvailability,
+  explainComponent,
+  simulateWorkload,
+  type Fault,
+  type SimulationResult,
+  type StochasticResult,
+} from '@artimus/simulation-engine'
+import { SimulatePanel, type SimEngine, type StochasticPanelState } from './SimulatePanel'
+import { runStochastic, type StochasticRun } from './stochastic-runner'
 import { VersionsPanel } from './VersionsPanel'
 import { DEFAULT_ARRIVAL_RATE_RPS, pickDefaultEntry } from './sim-view'
 import { computeImpactedComponents } from './fault-view'
@@ -115,6 +123,14 @@ export function EditorApp({
   const [simSweep, setSimSweep] = useState<LoadSweep | null>(null)
   const [simFaults, setSimFaults] = useState<Fault[]>([])
   const [simHealthy, setSimHealthy] = useState<SimulationResult | null>(null)
+  const [simEngine, setSimEngine] = useState<SimEngine>('analytical')
+  const [stochResult, setStochResult] = useState<StochasticResult | null>(null)
+  const [stochRunning, setStochRunning] = useState(false)
+  const [stochError, setStochError] = useState<string | null>(null)
+  const [stochSeed, setStochSeed] = useState(42)
+  const [stochDuration, setStochDuration] = useState(60)
+  const [stochRunKey, setStochRunKey] = useState<string | null>(null)
+  const stochRunRef = useRef<StochasticRun | null>(null)
 
   // Snapshots (version history).
   const [showVersions, setShowVersions] = useState(false)
@@ -323,10 +339,10 @@ export function EditorApp({
   const selectedNodeId = selIds.nodes[0] ?? null
   const evidence = useMemo(() => {
     const doc = docRef.current
-    if (!doc || !simResult || !selectedNodeId) return null
+    if (!doc || !simResult || !selectedNodeId || simEngine !== 'analytical') return null
     return explainComponent(doc, simResult, selectedNodeId, { faults: simFaults })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [simResult, selectedNodeId, simFaults, docVersion])
+  }, [simResult, selectedNodeId, simFaults, docVersion, simEngine])
 
   // --- Availability / SPOF (static, from the current entry) ---
   const availability = useMemo(() => {
@@ -383,6 +399,54 @@ export function EditorApp({
     setSimSweep(computeLoadSweep(doc, entry, { referenceRate: simRate }))
   }, [simEntry, simRate, simFaults])
 
+  // --- Stochastic simulation (explicit runs, in a Web Worker) ---
+  const stochInputsKey = `${docVersion}|${simEntry}|${simRate}|${stochSeed}|${stochDuration}|${JSON.stringify(simFaults)}`
+  const runStochasticNow = useCallback(() => {
+    const doc = docRef.current
+    if (!doc) return
+    const entry = simEntry ?? pickDefaultEntry(doc)
+    if (!entry) return
+    if (entry !== simEntry) setSimEntry(entry)
+    stochRunRef.current?.cancel()
+    const key = `${docVersion}|${entry}|${simRate}|${stochSeed}|${stochDuration}|${JSON.stringify(simFaults)}`
+    const run = runStochastic({
+      doc,
+      workload: { entryComponentId: entry, arrivalRatePerSec: simRate },
+      options: { seed: stochSeed, durationSeconds: stochDuration, faults: simFaults },
+    })
+    stochRunRef.current = run
+    setStochRunning(true)
+    setStochError(null)
+    run.promise.then(
+      (result) => {
+        if (stochRunRef.current !== run) return
+        setStochResult(result)
+        setStochRunKey(key)
+        setStochRunning(false)
+      },
+      (err: Error) => {
+        if (stochRunRef.current !== run || err.message === 'cancelled') return
+        setStochError(err.message)
+        setStochRunning(false)
+      },
+    )
+  }, [simEntry, simRate, simFaults, stochSeed, stochDuration, docVersion])
+
+  // Never leave a worker running after the editor unmounts.
+  useEffect(() => () => stochRunRef.current?.cancel(), [])
+
+  const stochasticState: StochasticPanelState = {
+    result: stochResult,
+    running: stochRunning,
+    stale: stochResult !== null && stochRunKey !== stochInputsKey,
+    error: stochError,
+    seed: stochSeed,
+    durationSeconds: stochDuration,
+    onSeedChange: setStochSeed,
+    onDurationChange: setStochDuration,
+  }
+  const shownResult: SimulationResult | null = simEngine === 'stochastic' ? stochResult : simResult
+
   // Auto-run in Simulate mode whenever the workload or document changes.
   useEffect(() => {
     if (mode !== 'simulate') return
@@ -391,13 +455,13 @@ export function EditorApp({
 
   // Overlay per-component simulation status + fault state onto the nodes (Simulate mode).
   useEffect(() => {
-    const active = mode === 'simulate' && simResult
-    const metricsById = new Map(simResult?.components.map((c) => [c.componentId, c]) ?? [])
+    const active = mode === 'simulate' && shownResult
+    const metricsById = new Map(shownResult?.components.map((c) => [c.componentId, c]) ?? [])
     const outageIds = new Set(
       simFaults.filter((f) => f.kind === 'component_outage').map((f) => f.targetId),
     )
     const impacted =
-      active && simFaults.length && simHealthy && simResult
+      active && simEngine === 'analytical' && simFaults.length && simHealthy && simResult
         ? computeImpactedComponents(simHealthy, simResult)
         : new Set<string>()
 
@@ -419,7 +483,7 @@ export function EditorApp({
         return { ...n, data: { ...n.data, sim, fault } }
       }),
     )
-  }, [simResult, simHealthy, simFaults, mode, setNodes])
+  }, [shownResult, simResult, simHealthy, simFaults, simEngine, mode, setNodes])
 
   // --- Canvas event handlers ---
   const handleNodesChange = useCallback<typeof onNodesChange>(
@@ -535,12 +599,13 @@ export function EditorApp({
         name,
         workload: entry ? { entryComponentId: entry, arrivalRatePerSec: simRate } : undefined,
         faults: simFaults.map((f) => ({ ...f })),
+        ...(simEngine === 'stochastic' ? { seed: stochSeed, durationSeconds: stochDuration } : {}),
         overrides: {},
         metadata: {},
       }
       dispatch({ op: 'addScenario', scenario })
     },
-    [simEntry, simRate, simFaults, dispatch],
+    [simEntry, simRate, simFaults, simEngine, stochSeed, stochDuration, dispatch],
   )
 
   const applyScenario = useCallback((id: string) => {
@@ -551,6 +616,8 @@ export function EditorApp({
       setSimRate(scenario.workload.arrivalRatePerSec)
     }
     setSimFaults(scenario.faults as unknown as Fault[])
+    if (typeof scenario.seed === 'number') setStochSeed(scenario.seed)
+    if (typeof scenario.durationSeconds === 'number') setStochDuration(Math.min(600, Math.max(5, scenario.durationSeconds)))
   }, [])
 
   const deleteScenario = useCallback(
@@ -884,7 +951,10 @@ export function EditorApp({
             labelFor={labelFor}
             onEntryChange={setSimEntry}
             onRateChange={setSimRate}
-            onRun={runSimulation}
+            onRun={simEngine === 'stochastic' ? runStochasticNow : runSimulation}
+            engine={simEngine}
+            onEngineChange={setSimEngine}
+            stochastic={stochasticState}
             onFocusEntity={focusEntity}
             onSetBaseline={() => setSimBaseline(simResult)}
             onClearBaseline={() => setSimBaseline(null)}

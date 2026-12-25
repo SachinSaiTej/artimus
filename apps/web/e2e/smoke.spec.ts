@@ -278,3 +278,59 @@ test('export the diagram as PNG and SVG, including the simulation overlay', asyn
   for (const name of ['Web / Mobile Client', 'Orders DB', 'Fulfilment Worker']) expect(svgText).toContain(name)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
+
+test('stochastic mode runs in a worker, is reproducible, and shows percentiles and charts', async ({ page }) => {
+  await createProject(page)
+  await page.getByRole('button', { name: 'Templates', exact: true }).click()
+  await page.getByTestId('template-url-shortener').click()
+  await page.getByRole('button', { name: 'Simulate' }).click()
+  await page.getByRole('radio', { name: 'Stochastic' }).click()
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+
+  const results = page.getByTestId('stochastic-results')
+  await expect(results).toBeVisible({ timeout: 20_000 })
+  await expect(results.getByText('Latency p50 / p95 / p99')).toBeVisible()
+  await expect(page.getByTestId('chart-latency')).toBeVisible()
+  await expect(page.getByTestId('chart-throughput')).toBeVisible()
+  await expect(results.getByText('Healthy')).toBeVisible()
+  const first = await results.getByText(/events$/).textContent()
+  const firstLatency = await results.getByText(/ ms$/).first().textContent()
+
+  // Same seed ⇒ identical run; a new seed changes it.
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled({ timeout: 20_000 })
+  await expect(results.getByText(/events$/)).toHaveText(first!)
+  await expect(results.getByText(/ ms$/).first()).toHaveText(firstLatency!)
+
+  await page.getByLabel('Seed').fill('7')
+  await expect(results.getByText('Inputs changed — run again to update.')).toBeVisible()
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(results.getByText(/seed 7/)).toBeVisible({ timeout: 20_000 })
+  await expect(results.getByText(/ ms$/).first()).not.toHaveText(firstLatency!)
+})
+
+test('a timed outage in stochastic mode shows errors during the window and recovery after', async ({ page }) => {
+  await createProject(page)
+  await page.getByRole('button', { name: 'Templates', exact: true }).click()
+  await page.getByTestId('template-url-shortener').click()
+  await page.getByRole('button', { name: 'Simulate' }).click()
+  await page.getByRole('radio', { name: 'Stochastic' }).click()
+  await page.getByLabel('Duration (s)').fill('20')
+
+  const target = page.locator('select').filter({ has: page.locator('option', { hasText: 'Redirect Service' }) }).last()
+  await target.selectOption({ label: 'Redirect Service' })
+  await page.getByLabel('Starts at (seconds)').fill('8')
+  await page.getByLabel('Lasts (seconds)').fill('4')
+  await page.getByRole('button', { name: 'Add failure' }).click()
+  await expect(page.getByText('Redirect Service down @8s for 4s')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  const results = page.getByTestId('stochastic-results')
+  await expect(results.getByText('Errors', { exact: true })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByTestId('chart-errors')).toBeVisible()
+  // 4 s down out of an 18 s measured window ⇒ roughly 22% errors, not 100%.
+  const errorText = await results.getByText(/%$/).first().textContent()
+  const errorPct = Number(errorText!.replace('%', ''))
+  expect(errorPct).toBeGreaterThan(15)
+  expect(errorPct).toBeLessThan(30)
+})

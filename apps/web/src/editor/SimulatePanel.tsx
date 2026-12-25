@@ -1,7 +1,9 @@
 /**
  * Right-rail simulation dashboard (Simulate mode). Controls the workload, runs the
  * analytical engine, and shows overall + per-component metrics, a load-sweep chart,
- * component drill-down, and A/B comparison against a captured baseline.
+ * component drill-down, and A/B comparison against a captured baseline. The
+ * stochastic engine (seeded discrete-event, run in a Web Worker) adds percentiles,
+ * errors, drops, and time series.
  */
 import { Play, Zap, TriangleAlert, Flag, X } from 'lucide-react'
 import {
@@ -13,13 +15,32 @@ import {
   type Fault,
   type MetricKey,
   type SimulationResult,
+  type StochasticComponentMetrics,
+  type StochasticResult,
 } from '@artimus/simulation-engine'
 import { STATUS_COLOR, formatUtilization } from './sim-view'
 import { SweepChart } from './SweepChart'
+import { TimeSeriesChart, type ShadedWindow } from './TimeSeriesChart'
+import { describeFault } from './fault-view'
 import { FaultsEditor } from './FaultsEditor'
 import { ScenarioRunsPanel } from './ScenarioRunsPanel'
 import type { LoadSweep } from './sweep'
 import type { SimulationRun } from '../persistence/repository'
+
+export type SimEngine = 'analytical' | 'stochastic'
+
+/** Stochastic-mode state owned by the editor (runs are explicit: they take ~1 s). */
+export interface StochasticPanelState {
+  result: StochasticResult | null
+  running: boolean
+  /** Inputs changed since the shown run. */
+  stale: boolean
+  error: string | null
+  seed: number
+  durationSeconds: number
+  onSeedChange: (seed: number) => void
+  onDurationChange: (seconds: number) => void
+}
 
 function fmt(n: number | null, unit = ''): string {
   if (n === null) return '∞'
@@ -65,7 +86,13 @@ export function SimulatePanel({
   onApplyRun,
   onDeleteRun,
   onClearRuns,
+  engine,
+  onEngineChange,
+  stochastic,
 }: {
+  engine: SimEngine
+  onEngineChange: (engine: SimEngine) => void
+  stochastic: StochasticPanelState
   entryId: string | null
   rate: number
   components: { id: string; name: string }[]
@@ -100,8 +127,10 @@ export function SimulatePanel({
   onDeleteRun: (id: string) => void
   onClearRuns: () => void
 }) {
+  const isStochastic = engine === 'stochastic'
+  const shown: SimulationResult | null = isStochastic ? stochastic.result : result
   const selected = selectedComponentId
-    ? result?.components.find((c) => c.componentId === selectedComponentId) ?? null
+    ? shown?.components.find((c) => c.componentId === selectedComponentId) ?? null
     : null
 
   return (
@@ -134,6 +163,30 @@ export function SimulatePanel({
           <Zap size={13} color="var(--color-accent)" /> Simulation
         </div>
 
+        <div role="radiogroup" aria-label="Simulation engine" style={segmentWrap}>
+          {(['analytical', 'stochastic'] as const).map((e) => (
+            <button
+              key={e}
+              type="button"
+              role="radio"
+              aria-checked={engine === e}
+              onClick={() => onEngineChange(e)}
+              title={
+                e === 'analytical'
+                  ? 'Instant steady-state queueing math (M/M/1)'
+                  : 'Seeded request-level simulation: percentiles, errors, drops, recovery over time'
+              }
+              style={{
+                ...segmentBtn,
+                background: engine === e ? 'var(--color-accent-muted)' : 'transparent',
+                color: engine === e ? 'var(--color-accent)' : 'var(--color-muted)',
+              }}
+            >
+              {e === 'analytical' ? 'Analytical' : 'Stochastic'}
+            </button>
+          ))}
+        </div>
+
         <label style={{ display: 'block', marginBottom: 10 }}>
           <span style={labelStyle}>Traffic enters at</span>
           <select value={entryId ?? ''} onChange={(e) => onEntryChange(e.target.value)} style={inputStyle}>
@@ -157,11 +210,41 @@ export function SimulatePanel({
           />
         </label>
 
+        {isStochastic && (
+          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+            <label style={{ flex: 1 }}>
+              <span style={labelStyle}>Duration (s)</span>
+              <input
+                type="number"
+                min={5}
+                max={600}
+                value={stochastic.durationSeconds}
+                onChange={(e) => stochastic.onDurationChange(Math.min(600, Math.max(5, Number(e.target.value) || 60)))}
+                style={inputStyle}
+              />
+            </label>
+            <label style={{ flex: 1 }}>
+              <span style={labelStyle}>Seed</span>
+              <input
+                type="number"
+                value={stochastic.seed}
+                onChange={(e) => stochastic.onSeedChange(Math.trunc(Number(e.target.value) || 0))}
+                style={inputStyle}
+              />
+            </label>
+          </div>
+        )}
+
         <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" onClick={onRun} style={primaryBtn}>
-            <Play size={15} /> Run
+          <button
+            type="button"
+            onClick={onRun}
+            style={{ ...primaryBtn, opacity: isStochastic && stochastic.running ? 0.7 : 1 }}
+            disabled={isStochastic && stochastic.running}
+          >
+            <Play size={15} /> {isStochastic && stochastic.running ? 'Running…' : 'Run'}
           </button>
-          {baseline ? (
+          {isStochastic ? null : baseline ? (
             <button type="button" onClick={onClearBaseline} style={secondaryBtn} title="Clear baseline">
               <X size={14} /> Baseline
             </button>
@@ -184,6 +267,7 @@ export function SimulatePanel({
         components={components}
         connections={connections}
         labelFor={labelFor}
+        timed={isStochastic}
         onAdd={onAddFault}
         onRemove={onRemoveFault}
         onClear={onClearFaults}
@@ -192,7 +276,7 @@ export function SimulatePanel({
       <ScenarioRunsPanel
         scenarios={scenarios}
         runs={runs}
-        canSave={result !== null}
+        canSave={shown !== null}
         onSaveScenario={onSaveScenario}
         onApplyScenario={onApplyScenario}
         onDeleteScenario={onDeleteScenario}
@@ -204,7 +288,16 @@ export function SimulatePanel({
 
       {/* Results */}
       <div style={{ flex: 1, overflowY: 'auto', padding: 14 }}>
-        {!result ? (
+        {isStochastic ? (
+          <StochasticResults
+            state={stochastic}
+            faults={faults}
+            labelFor={labelFor}
+            selected={selected as StochasticComponentMetrics | null}
+            selectedComponentId={selectedComponentId}
+            onFocusEntity={onFocusEntity}
+          />
+        ) : !result ? (
           <div style={{ fontSize: 12.5, color: 'var(--color-subtle)' }}>
             Set a workload and run to see utilization, latency, and bottlenecks.
           </div>
@@ -250,8 +343,9 @@ export function SimulatePanel({
           lineHeight: 1.5,
         }}
       >
-        λ=arrival, μ=capacity, ρ=utilization, Rc=response time. Steady-state M/M/1
-        approximation — a design aid, not a production prediction.
+        {isStochastic
+          ? 'Seeded discrete-event simulation: Poisson arrivals, M/M/c stations, exponential service. Same seed ⇒ same result. A design aid, not a production prediction.'
+          : 'λ=arrival, μ=capacity, ρ=utilization, Rc=response time. Steady-state M/M/1 approximation — a design aid, not a production prediction.'}
       </div>
     </aside>
   )
@@ -574,6 +668,196 @@ const secondaryBtn: React.CSSProperties = {
   background: 'var(--color-surface)',
   color: 'var(--color-foreground)',
   fontSize: 12.5,
+  fontWeight: 600,
+  cursor: 'pointer',
+}
+
+/* ------------------------------------------------------------- stochastic UI */
+
+const pct = (v: number) => `${Math.round(v * 1000) / 10}%`
+const WARMUP_SHADE = 'color-mix(in srgb, var(--color-subtle) 14%, transparent)'
+const FAULT_SHADE = 'color-mix(in srgb, #f87171 16%, transparent)'
+
+function StochasticResults({
+  state,
+  faults,
+  labelFor,
+  selected,
+  selectedComponentId,
+  onFocusEntity,
+}: {
+  state: StochasticPanelState
+  faults: Fault[]
+  labelFor: (id: string) => string
+  selected: StochasticComponentMetrics | null
+  selectedComponentId: string | null
+  onFocusEntity: (id: string) => void
+}) {
+  const r = state.result
+  if (state.error) {
+    return <div role="alert" style={{ fontSize: 12.5, color: '#f87171' }}>Simulation failed: {state.error}</div>
+  }
+  if (!r) {
+    return (
+      <div style={{ fontSize: 12.5, color: 'var(--color-subtle)' }}>
+        {state.running
+          ? 'Simulating…'
+          : 'Press Run to simulate individual requests: tail latency, errors, dropped requests, and how the system recovers from timed failures.'}
+      </div>
+    )
+  }
+  const s = r.summary
+  const total = r.simulatedSeconds
+  const windows: ShadedWindow[] = [
+    { fromSeconds: 0, toSeconds: r.warmupSeconds, color: WARMUP_SHADE, label: 'warm-up (excluded)' },
+    ...faults.map((f) => {
+      const from = f.startSeconds ?? 0
+      return {
+        fromSeconds: from,
+        toSeconds: f.durationSeconds === undefined ? total : from + f.durationSeconds,
+        color: FAULT_SHADE,
+        label: describeFault(f, labelFor),
+      }
+    }),
+  ]
+  const b = r.timeSeries.buckets
+  const queued = r.components
+    .filter((c) => c.maxQueueDepth > 0)
+    .sort((x, y) => y.maxQueueDepth - x.maxQueueDepth)
+    .slice(0, 3)
+  const QUEUE_COLORS = ['#f87171', '#fbbf24', '#60a5fa']
+  const anyErrors = b.some((x) => x.errorRate > 0)
+
+  return (
+    <div data-testid="stochastic-results" style={{ opacity: state.stale || state.running ? 0.6 : 1 }}>
+      {selected && <StochasticDrillDown metrics={selected} />}
+      {state.stale && !state.running && (
+        <div style={{ fontSize: 11.5, color: '#fbbf24', marginBottom: 8 }}>Inputs changed — run again to update.</div>
+      )}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 7,
+          marginBottom: 4,
+          fontSize: 12.5,
+          fontWeight: 600,
+          color: s.saturated || s.errorRate > 0 ? '#f87171' : '#34d399',
+        }}
+      >
+        {s.saturated || s.errorRate > 0 ? <TriangleAlert size={14} /> : <Zap size={14} />}
+        {s.saturated ? 'Saturated' : s.errorRate > 0 ? 'Errors' : 'Healthy'}
+      </div>
+      <div style={{ fontSize: 10.5, color: 'var(--color-subtle)', marginBottom: 8 }}>
+        {total}s simulated · first {r.warmupSeconds}s excluded · seed {r.seed} · {r.eventsProcessed.toLocaleString('en-US')} events
+      </div>
+      <Metric label="Throughput" value={fmt(s.throughputRps, ' rps')} delta={null} />
+      <Metric label="Error rate" value={pct(s.errorRate)} delta={null} />
+      <Metric label="Latency p50 / p95 / p99" value={s.latency ? `${fmt(s.latency.p50Ms)} / ${fmt(s.latency.p95Ms)} / ${fmt(s.latency.p99Ms)} ms` : '—'} delta={null} />
+      <Metric label="Dropped (queue full)" value={s.droppedRequests.toLocaleString('en-US')} delta={null} />
+      <Metric label="Timed-out calls" value={s.timedOutCalls.toLocaleString('en-US')} delta={null} />
+
+      <TimeSeriesChart
+        testId="chart-latency"
+        title="End-to-end latency over time"
+        unit=" ms"
+        bucketSeconds={r.timeSeries.bucketSeconds}
+        totalSeconds={total}
+        windows={windows}
+        series={[
+          { label: 'p50', color: '#34d399', values: b.map((x) => x.p50Ms) },
+          { label: 'p95', color: '#fbbf24', values: b.map((x) => x.p95Ms) },
+          { label: 'p99', color: '#f87171', values: b.map((x) => x.p99Ms), dashed: true },
+        ]}
+      />
+      <TimeSeriesChart
+        testId="chart-throughput"
+        title="Successful requests / sec"
+        unit=" rps"
+        bucketSeconds={r.timeSeries.bucketSeconds}
+        totalSeconds={total}
+        windows={windows}
+        series={[{ label: 'throughput', color: '#34d399', values: b.map((x) => x.throughputRps) }]}
+      />
+      {anyErrors && (
+        <TimeSeriesChart
+          testId="chart-errors"
+          title="Error rate"
+          unit="%"
+          bucketSeconds={r.timeSeries.bucketSeconds}
+          totalSeconds={total}
+          windows={windows}
+          series={[{ label: 'errors', color: '#f87171', values: b.map((x) => x.errorRate * 100) }]}
+        />
+      )}
+      {queued.length > 0 && (
+        <TimeSeriesChart
+          testId="chart-queue"
+          title="Queue depth (deepest components)"
+          unit=""
+          bucketSeconds={r.timeSeries.bucketSeconds}
+          totalSeconds={total}
+          windows={windows}
+          series={queued.map((c, i) => ({
+            label: c.name,
+            color: QUEUE_COLORS[i]!,
+            values: r.timeSeries.queueDepth[c.componentId] ?? [],
+          }))}
+        />
+      )}
+
+      <ComponentList result={r} onFocusEntity={onFocusEntity} selectedId={selectedComponentId} />
+      {r.warnings.length > 0 && (
+        <div style={{ marginTop: 14 }}>
+          <div style={{ ...labelStyle, marginBottom: 4 }}>Warnings</div>
+          {r.warnings.map((w, i) => (
+            <div key={i} style={{ fontSize: 11.5, color: '#fbbf24', marginBottom: 4 }}>
+              {w.message}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function StochasticDrillDown({ metrics }: { metrics: StochasticComponentMetrics }) {
+  const l = metrics.latency
+  return (
+    <div
+      data-testid="stochastic-drilldown"
+      style={{ marginBottom: 14, padding: 12, borderRadius: 9, border: '1px solid var(--color-line)', background: 'var(--color-surface)' }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+        <span style={{ width: 9, height: 9, borderRadius: '50%', background: metrics.utilization === null ? 'var(--color-muted)' : STATUS_COLOR[metrics.status] }} />
+        <span style={{ fontSize: 13, fontWeight: 600 }}>{metrics.name}</span>
+      </div>
+      <Metric label="Workers (c)" value={metrics.workers === null ? '— (uncapped)' : String(metrics.workers)} delta={null} />
+      <Metric label="Arrivals" value={fmt(metrics.arrivalRateRps, ' rps')} delta={null} />
+      <Metric label="Utilization" value={formatUtilization(metrics.utilization)} delta={null} />
+      <Metric label="Latency p50 / p95 / p99" value={l ? `${fmt(l.p50Ms)} / ${fmt(l.p95Ms)} / ${fmt(l.p99Ms)} ms` : '—'} delta={null} />
+      <Metric label="Queue mean / max" value={`${fmt(metrics.meanQueueDepth)} / ${metrics.maxQueueDepth}`} delta={null} />
+      <Metric label="Dropped · failed" value={`${metrics.dropped} · ${metrics.failed}`} delta={null} />
+    </div>
+  )
+}
+
+const segmentWrap: React.CSSProperties = {
+  display: 'flex',
+  gap: 2,
+  padding: 2,
+  marginBottom: 12,
+  borderRadius: 8,
+  border: '1px solid var(--color-line)',
+  background: 'var(--color-surface)',
+}
+
+const segmentBtn: React.CSSProperties = {
+  flex: 1,
+  padding: '6px 8px',
+  borderRadius: 6,
+  border: 0,
+  fontSize: 12,
   fontWeight: 600,
   cursor: 'pointer',
 }

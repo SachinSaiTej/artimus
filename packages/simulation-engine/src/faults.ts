@@ -6,11 +6,24 @@
  */
 import type { AalComponent, AalDocument } from '@artimus/aal-spec'
 
-export type Fault =
-  | { kind: 'component_outage'; targetId: string }
-  | { kind: 'connection_outage'; targetId: string }
-  | { kind: 'capacity_degradation'; targetId: string; remainingFraction: number }
-  | { kind: 'latency_increase'; targetId: string; addMs?: number; factor?: number }
+/**
+ * Optional time window (AAL 1.1). Only the stochastic engine uses it: the fault is
+ * active from `startSeconds` (default 0) for `durationSeconds` (default: the rest
+ * of the run). The analytical engine is steady-state and treats every fault as
+ * permanently active.
+ */
+export interface FaultWindow {
+  startSeconds?: number
+  durationSeconds?: number
+}
+
+export type Fault = FaultWindow &
+  (
+    | { kind: 'component_outage'; targetId: string }
+    | { kind: 'connection_outage'; targetId: string }
+    | { kind: 'capacity_degradation'; targetId: string; remainingFraction: number }
+    | { kind: 'latency_increase'; targetId: string; addMs?: number; factor?: number }
+  )
 
 export type FaultKind = Fault['kind']
 

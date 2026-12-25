@@ -25,6 +25,18 @@ export function defaultFault(kind: FaultKind, targetId: string): Fault {
 }
 
 export function describeFault(fault: Fault, label: (id: string) => string): string {
+  return describeFaultEffect(fault, label) + describeFaultWindow(fault)
+}
+
+/** " @20s for 10s" / " from 20s" / "" — the optional stochastic-mode time window. */
+export function describeFaultWindow(fault: Fault): string {
+  const { startSeconds, durationSeconds } = fault
+  if (startSeconds === undefined && durationSeconds === undefined) return ''
+  const start = startSeconds ?? 0
+  return durationSeconds === undefined ? ` from ${start}s` : ` @${start}s for ${durationSeconds}s`
+}
+
+function describeFaultEffect(fault: Fault, label: (id: string) => string): string {
   switch (fault.kind) {
     case 'component_outage':
       return `${label(fault.targetId)} down`
