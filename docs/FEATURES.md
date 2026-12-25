@@ -68,6 +68,20 @@ A snapshot of what the application does today. All features are **local-first**
 - **Canvas overlay** colors nodes by utilization with a ρ badge.
 - **Load-sweep chart**: throughput vs arrival rate with the saturation point.
 - **Baseline comparison**: deltas against a prior run.
+
+## Simulation (stochastic engine, M9)
+
+- **Analytical | Stochastic** toggle in the Simulate panel. Stochastic is a seeded,
+  request-level discrete-event simulation run in a Web Worker on **Run**.
+- Shows **p50/p95/p99** latency, **error rate**, **dropped** requests (bounded
+  `queueCapacity`), **timed-out** calls (connection `timeoutMs`), and per-second
+  charts of latency, throughput, errors and queue depth.
+- **Timed failures**: give a failure a start time and duration to watch the
+  system degrade and recover; the window is shaded on every chart.
+- Duration and seed inputs; same seed ⇒ identical run; an "Inputs changed" note
+  when the shown run is out of date. Saving a scenario in stochastic mode stores
+  its seed and duration.
+- Model and how it differs from analytical: `docs/simulation/SIMULATION_MODEL.md`.
 - **Scenarios**: save the current workload + faults as a named scenario on the
   AAL document (exports/imports with it); apply or delete.
 - **Run history**: persist each run's config + summary; re-apply a past run's
@@ -89,7 +103,7 @@ A snapshot of what the application does today. All features are **local-first**
 
 - Monorepo (npm workspaces): `apps/web`, `packages/aal-spec`,
   `packages/simulation-engine`.
-- **116 tests** (73 web + 14 aal-spec + 29 engine), typecheck, and an
+- Unit tests in all three packages, Playwright e2e smoke tests, typecheck, and an
   architecture-boundary check — all via `npm run verify`.
 - Static SPA build; Vercel deploy config (`vercel.json`).
 - `SECURITY.md` + `docs/performance/PERFORMANCE_BASELINE.md`.
@@ -97,6 +111,5 @@ A snapshot of what the application does today. All features are **local-first**
 ## Not in Phase 1 (deferred, by design)
 
 - Cloud backend (FastAPI + Postgres) — seam reserved (`ArtimusRepository`).
-- Stochastic / time-stepped simulation and temporal auto-recovery.
 - Any AI/LLM features (Phase 3).
 - Catalogue capacity/latency accuracy pass from vendor docs.
