@@ -1123,6 +1123,23 @@ was blocked (Artimus requires deletion — lift it); vendor-ish node types
 | Diff semantics | **Decided** | `diffDocuments(a, b, { includeLayout? })` → `{ added, removed, changed: [{ id, kind, fieldPaths: [{ path, before, after }] }] }`; match by ID; position-only changes ignored by default. |
 | Per-milestone design | **Decided** | Detailed internals (stochastic semantics, cost data source, challenge grading, Phase 3 workflow order + evals) settled by a short grilling at each milestone start, recorded here. |
 
+#### Decision addendum — 2026-12-25 (grilling, round 6 — rest of Phase 2)
+
+| Decision | Status | Notes |
+|---|---|---|
+| Execution | **Decided** | Remaining M8 slices, M9, M10 built back-to-back on `phase-2` (branch per slice, CI green before next); one consolidated test list at the end; owner ticks and merges `phase-2` → `main`. |
+| Diff UI | **Decided** | Snapshots panel "Compare to current": added/removed/changed list (field before → after); canvas tints added (green) / changed (amber) while open. |
+| Stochastic semantics | **Decided** | Request-level DES, Poisson arrivals, seeded. Component = c parallel workers, c = max(1, round(capacityRps × processingLatencyMs / 1000)); exponential service, mean = processingLatencyMs. Sync fan-out parallel wait-all (mirrors analytical); async fire-and-forget. 60 s sim, 10 % warm-up, 1 s buckets; Web Worker; event cap + warning. Analytical unchanged (M/M/1, conservative); divergence documented. |
+| AAL 1.1 | **Decided** | Optional: component `replicas` (int ≥ 1, availability only; `capacityRps` stays total), `availability` (0–1, per-type default), `queueCapacity` (default unbounded; drops when full); connection `timeoutMs` → timeouts count as errors (stochastic); fault `startSeconds`/`durationSeconds` (temporal recovery). |
+| Availability & SPOF | **Decided** | A_eff = 1 − (1 − A)^replicas (independent, perfect failover); system = product over components sync-reachable from entry; SPOF = sync-reachable with replicas = 1. Defaults (assumptions): client/DNS/CDN/object storage 0.9999 · LB/gateway/queue/stream 0.9995 · service/worker/DBs/cache 0.999. |
+| Templates | **Decided** | Six PRD systems bundled + in `examples/`, dashboard "New from template", each with a scenario; CI checks validate + simulate. |
+| Image export | **Decided** | `html-to-image`; Export menu: AAL JSON / PNG / SVG; full diagram incl. current overlay. |
+| Auto-layout | **Decided** | `elkjs` layered L→R in new `@artimus/layout`; lazy-loaded in the editor; Auto-layout = one undo step (batch of `moveComponent`). |
+| Ingest CLI | **Decided** | `packages/ingest`, unpublished; `npm run ingest -- <dir> -o out.aal.json [--merge prev.aal.json]`. compose (`yaml`), k8s raw manifests (workloads/Service/Ingress/HPA), Terraform via own HCL block scanner (AWS + common GCP/Azure); infra-only resources ignored; Helm/Kustomize out of scope. |
+| Re-ingest merge | **Decided** | Match by provenance key; manual edits win; new entities added; vanished → `metadata.ingest.stale = true` + `INGEST_STALE` warning. Never delete. |
+| Fixtures | **Decided** | 3 awesome-compose stacks + microservices-demo k8s + one small Terraform example; trimmed; source/commit/license README. |
+| Phase 2 done | **Decided** | Manifest ingestion + written source-language recommendation (owner decides; no source parser in Phase 2). |
+
 ------------------------------------------------------------------------
 
 # PART I --- LEARNING & SCOPE CONTROL
