@@ -5,7 +5,7 @@ AAL document you can open in the editor, validate, and simulate.
 
 ```bash
 npm run ingest -- path/to/repo -o repo.aal.json          # write a file
-npm run ingest -- path/to/repo --name "Checkout" > x.json # or stdout
+npm run -s ingest -- path/to/repo --name "Checkout" > x.json # stdout needs -s (npm's banner)
 ```
 
 Then **Import JSON** on the dashboard.
@@ -28,7 +28,7 @@ Then **Import JSON** on the dashboard.
 |---|---|---|---|
 | docker-compose (`compose.yaml`, `docker-compose*.yml`) | ✅ | one per service | `depends_on`, env values naming another service |
 | Kubernetes manifests (plain YAML, multi-document, `List`) | ✅ | Deployment / StatefulSet / DaemonSet / ReplicaSet / Job / CronJob / Pod; an Ingress becomes a load balancer | container env values naming a Service (`svc`, `svc.ns`, `svc.ns.svc.cluster.local`), resolved to workloads by label selector; Ingress → backends |
-| Terraform | M10 slice 4 | | |
+| Terraform (`*.tf`, AWS + common GCP/Azure) | ✅ | mapped resources (`packages/ingest/src/terraform-rules.ts`); IAM, security groups, VPCs, subnets, DNS records and other infra-only resources are skipped and counted | runtime references between mapped resources (configuration attributes such as `role`, `subnet_ids`, `s3_bucket` ignored); glue resources — listeners, target-group attachments, API integrations, event-source mappings, SNS subscriptions — resolved through aliases |
 
 `*.override.*` compose files are skipped (their base file is ingested).
 
@@ -40,6 +40,14 @@ Then **Import JSON** on the dashboard.
 - **Load generators.** A load generator (`loadgenerator`, `locust`, `k6`, …) becomes the `client` entry point instead of a synthetic Users client.
 - **Unresolved hosts.** Env hosts that point at no Service are reported as notes.
 - **Helm and Kustomize** sources are reported and skipped; render them first (`helm template …`, `kustomize build …`) and ingest the output.
+
+**Terraform specifics**
+
+- **Parser.** A small HCL scanner (`src/hcl.ts`) reads blocks, nested attribute paths, literals and references. It never evaluates expressions, variables or functions.
+- **Modules** are not expanded; each one is reported with its source.
+- **Replicas** come from literal `desired_capacity` / `min_size`, `desired_count`, `num_cache_clusters`, `target_size`, `instances`, or `count`.
+- **Public load balancers.** `internal = true` makes a load balancer non-public.
+- **Duplicate names.** When names repeat across types (`aws_lb.web`, `aws_autoscaling_group.web`), each gets its short type as a suffix (`web-lb`, `web-autoscaling-group`).
 
 ### Typing components
 
