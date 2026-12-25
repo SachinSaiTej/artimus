@@ -4,7 +4,15 @@
  * component drill-down, and A/B comparison against a captured baseline.
  */
 import { Play, Zap, TriangleAlert, Flag, X } from 'lucide-react'
-import type { ComponentMetrics, Fault, SimulationResult } from '@artimus/simulation-engine'
+import {
+  METRIC_DEFINITIONS,
+  MODEL_ASSUMPTIONS,
+  type ComponentEvidence,
+  type ComponentMetrics,
+  type Fault,
+  type MetricKey,
+  type SimulationResult,
+} from '@artimus/simulation-engine'
 import { STATUS_COLOR, formatUtilization } from './sim-view'
 import { SweepChart } from './SweepChart'
 import { FaultsEditor } from './FaultsEditor'
@@ -34,6 +42,7 @@ export function SimulatePanel({
   comparisonLabel,
   sweep,
   selectedComponentId,
+  evidence,
   faults,
   labelFor,
   onEntryChange,
@@ -64,6 +73,8 @@ export function SimulatePanel({
   comparisonLabel: string
   sweep: LoadSweep | null
   selectedComponentId: string | null
+  /** Explanation for the selected component (same run, same faults). */
+  evidence: ComponentEvidence | null
   faults: Fault[]
   labelFor: (id: string) => string
   onEntryChange: (id: string) => void
@@ -195,7 +206,7 @@ export function SimulatePanel({
           </div>
         ) : (
           <>
-            {selected && <DrillDown metrics={selected} />}
+            {selected && <DrillDown metrics={selected} evidence={evidence} />}
             <Summary result={result} baseline={baseline} comparisonLabel={comparisonLabel} />
             {sweep && sweep.points.length > 1 && (
               <div style={{ margin: '14px 0' }}>
@@ -213,6 +224,14 @@ export function SimulatePanel({
                 ))}
               </div>
             )}
+            <details style={{ marginTop: 14, fontSize: 11.5, color: 'var(--color-muted)' }}>
+              <summary style={{ cursor: 'pointer', ...labelStyle }}>Model assumptions</summary>
+              <ul style={{ margin: '6px 0 0', paddingLeft: 16, lineHeight: 1.5 }}>
+                {MODEL_ASSUMPTIONS.map((a) => (
+                  <li key={a}>{a}</li>
+                ))}
+              </ul>
+            </details>
           </>
         )}
       </div>
@@ -264,14 +283,14 @@ function Summary({
         )}
       </div>
 
-      <Metric label="Throughput" value={fmt(s.throughputRps, ' rps')} delta={delta(s.throughputRps, b?.throughputRps ?? null, ' rps')} />
-      <Metric label="End-to-end latency" value={fmt(s.endToEndLatencyMs, ' ms')} delta={delta(s.endToEndLatencyMs, b?.endToEndLatencyMs ?? null, ' ms')} />
-      <Metric label="Entry rate" value={fmt(s.entryRateRps, ' rps')} delta={null} />
+      <Metric metric="throughputRps" label="Throughput" value={fmt(s.throughputRps, ' rps')} delta={delta(s.throughputRps, b?.throughputRps ?? null, ' rps')} />
+      <Metric metric="endToEndLatencyMs" label="End-to-end latency" value={fmt(s.endToEndLatencyMs, ' ms')} delta={delta(s.endToEndLatencyMs, b?.endToEndLatencyMs ?? null, ' ms')} />
+      <Metric metric="entryRateRps" label="Entry rate" value={fmt(s.entryRateRps, ' rps')} delta={null} />
     </div>
   )
 }
 
-function DrillDown({ metrics }: { metrics: ComponentMetrics }) {
+function DrillDown({ metrics, evidence }: { metrics: ComponentMetrics; evidence: ComponentEvidence | null }) {
   const color =
     metrics.utilization === null ? 'var(--color-muted)' : STATUS_COLOR[metrics.status]
   return (
@@ -288,11 +307,44 @@ function DrillDown({ metrics }: { metrics: ComponentMetrics }) {
         <span style={{ width: 9, height: 9, borderRadius: '50%', background: color }} />
         <span style={{ fontSize: 13, fontWeight: 600 }}>{metrics.name}</span>
       </div>
-      <Metric label="Arrival (λ)" value={fmt(metrics.arrivalRateRps, ' rps')} delta={null} />
-      <Metric label="Capacity (μ)" value={metrics.serviceRateRps === null ? '— (uncapped)' : fmt(metrics.serviceRateRps, ' rps')} delta={null} />
-      <Metric label="Utilization (ρ)" value={formatUtilization(metrics.utilization)} delta={null} />
-      <Metric label="Wait (Wq)" value={fmt(metrics.waitTimeMs, ' ms')} delta={null} />
-      <Metric label="Response (Rc)" value={fmt(metrics.responseTimeMs, ' ms')} delta={null} />
+      <Metric metric="arrivalRateRps" label="Arrival (λ)" value={fmt(metrics.arrivalRateRps, ' rps')} delta={null} />
+      <Metric metric="serviceRateRps" label="Capacity (μ)" value={metrics.serviceRateRps === null ? '— (uncapped)' : fmt(metrics.serviceRateRps, ' rps')} delta={null} />
+      <Metric metric="utilization" label="Utilization (ρ)" value={formatUtilization(metrics.utilization)} delta={null} />
+      <Metric metric="waitTimeMs" label="Wait (Wq)" value={fmt(metrics.waitTimeMs, ' ms')} delta={null} />
+      <Metric metric="responseTimeMs" label="Response (Rc)" value={fmt(metrics.responseTimeMs, ' ms')} delta={null} />
+      {evidence && <Evidence evidence={evidence} />}
+    </div>
+  )
+}
+
+function Evidence({ evidence }: { evidence: ComponentEvidence }) {
+  return (
+    <div data-testid="evidence" style={{ marginTop: 10, fontSize: 11.5, lineHeight: 1.5 }}>
+      <div style={{ ...labelStyle, marginBottom: 4 }}>Why</div>
+      <ul style={{ margin: 0, paddingLeft: 16, color: 'var(--color-foreground)' }}>
+        {evidence.reasons.map((r) => (
+          <li key={r}>{r}</li>
+        ))}
+      </ul>
+      {evidence.inflows.length > 0 && (
+        <>
+          <div style={{ ...labelStyle, margin: '8px 0 4px' }}>Load comes from</div>
+          {evidence.inflows.map((i) => (
+            <div key={i.connectionId} style={{ display: 'flex', gap: 8, justifyContent: 'space-between', color: 'var(--color-muted)', paddingRight: 2 }}>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.fromName}</span>
+              <span style={{ fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                {fmt(i.rateRps, ' rps')} · {Math.round(i.share * 100)}%
+              </span>
+            </div>
+          ))}
+        </>
+      )}
+      <div style={{ ...labelStyle, margin: '8px 0 4px' }}>Calculation</div>
+      {evidence.calculations.map((c) => (
+        <div key={c.metric} style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--color-muted)' }}>
+          {c.expression}
+        </div>
+      ))}
     </div>
   )
 }
@@ -370,14 +422,18 @@ function ComponentList({
 }
 
 function Metric({
+  metric,
   label,
   value,
   delta: deltaStr,
 }: {
+  /** When set, the label shows the metric's definition (unit + formula) on hover. */
+  metric?: MetricKey
   label: string
   value: string
   delta: string | null
 }) {
+  const def = metric ? METRIC_DEFINITIONS[metric] : undefined
   return (
     <div
       style={{
@@ -389,7 +445,15 @@ function Metric({
         borderBottom: '1px solid var(--color-line)',
       }}
     >
-      <span style={{ color: 'var(--color-muted)' }}>{label}</span>
+      <span
+        title={def ? `${def.description}\nFormula: ${def.formula}\nUnit: ${def.unit}` : undefined}
+        style={{
+          color: 'var(--color-muted)',
+          ...(def && { textDecoration: 'underline dotted', textUnderlineOffset: 3, cursor: 'help' }),
+        }}
+      >
+        {label}
+      </span>
       <span style={{ display: 'flex', gap: 8, alignItems: 'baseline' }}>
         {deltaStr && <span style={{ fontSize: 11, color: 'var(--color-subtle)' }}>{deltaStr}</span>}
         <span style={{ fontWeight: 600 }}>{value}</span>

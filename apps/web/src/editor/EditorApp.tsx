@@ -60,7 +60,7 @@ import {
   undo as histUndo,
   type History,
 } from './history'
-import { simulateWorkload, type Fault, type SimulationResult } from '@artimus/simulation-engine'
+import { explainComponent, simulateWorkload, type Fault, type SimulationResult } from '@artimus/simulation-engine'
 import { SimulatePanel } from './SimulatePanel'
 import { VersionsPanel } from './VersionsPanel'
 import { DEFAULT_ARRIVAL_RATE_RPS, pickDefaultEntry } from './sim-view'
@@ -316,6 +316,15 @@ export function EditorApp({
       }),
     )
   }, [issues, setNodes])
+
+  // --- Explanation for the selected component (same document + faults as the run) ---
+  const selectedNodeId = selIds.nodes[0] ?? null
+  const evidence = useMemo(() => {
+    const doc = docRef.current
+    if (!doc || !simResult || !selectedNodeId) return null
+    return explainComponent(doc, simResult, selectedNodeId, { faults: simFaults })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [simResult, selectedNodeId, simFaults, docVersion])
 
   // --- Snapshot comparison (snapshot → current, layout ignored) ---
   const compare = useMemo(() => {
@@ -821,6 +830,7 @@ export function EditorApp({
             comparisonLabel={simFaults.length ? 'vs healthy' : 'vs baseline'}
             sweep={simSweep}
             selectedComponentId={selIds.nodes[0] ?? null}
+            evidence={evidence}
             faults={simFaults}
             labelFor={labelFor}
             onEntryChange={setSimEntry}
