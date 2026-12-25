@@ -123,7 +123,7 @@ IPv4; `localhost` may resolve to IPv6 and refuse the connection).
 
 ## E2E smoke tests (Playwright)
 
-Eight flows run against the **production build** (`vite preview` on
+Nine flows run against the **production build** (`vite preview` on
 `127.0.0.1:4173`), each in a fresh browser context (empty IndexedDB):
 
 1. Load sample → editor shows all 9 components / 9 connections.
@@ -135,6 +135,7 @@ Eight flows run against the **production build** (`vite preview` on
 7. Command layer: deleting a scenario's entry component is refused with a
    banner; nothing changes; a valid delete still works.
 8. Inspector rename + capacity edit undo one step at a time.
+9. Snapshot → rename → Compare lists the change and rings the node amber.
 
 ```bash
 npx playwright install chromium   # once (from apps/web)
