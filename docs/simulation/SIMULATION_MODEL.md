@@ -107,3 +107,46 @@ Select a component in Simulate mode to see its **Why / Load comes from / Calcula
   failover, and no partial degradation. Shown in the Simulate panel's **Availability** card;
   SPOFs are tagged on the canvas.
 
+
+## Stochastic mode (M9, discrete-event)
+
+Opt-in from the Simulate panel (**Analytical | Stochastic**). It runs in a Web
+Worker (`apps/web/src/editor/stochastic.worker.ts`, ~9 kB) and only when you
+press **Run**, because a run takes up to ~2 s. Engine entry point:
+`simulateStochastic(doc, workload, options)` in `packages/simulation-engine`.
+
+| Aspect | Rule |
+|---|---|
+| Arrivals | Poisson at the entry, rate = workload arrival rate |
+| Station | Capped component = M/M/c: `c = max(1, round(capacityRps × S/1000))` workers, exponential service with mean `c / capacityRps`, so total capacity is exactly `capacityRps` (mean ≈ S). Uncapped = pure delay with mean S |
+| Queue | FIFO. `queueCapacity` bounds the waiting line; arrivals beyond it are **dropped** (request fails). Unset = unbounded |
+| Fan-out | After its own service a request calls each dependency. `callsPerRequest` is sampled: 2.3 ⇒ 2 calls plus a 3rd with probability 0.3; 0.05 ⇒ a call 5% of the time |
+| Sync vs async | Synchronous calls run in parallel and the caller waits for all of them. Asynchronous calls are fire-and-forget: they load the target but never add latency or errors upstream |
+| Workers | Freed after their own service (non-blocking servers); they do not wait on downstream calls |
+| Failures | A dropped, down, or timed-out synchronous call fails its caller immediately, all the way to the end user |
+| Timeouts | Connection `timeoutMs`: the caller gives up and fails; the downstream work still runs (and still loads the target) |
+| Faults | Same four kinds as analytical. Optional `startSeconds` / `durationSeconds` window; without one a fault lasts the whole run. Capacity degradation scales service time by `1 / remainingFraction`; latency increase applies `× factor + addMs` |
+| Run | Default 60 s simulated, first 10% excluded from metrics (warm-up), 1 s time-series buckets. Seeded (mulberry32); same seed ⇒ identical result |
+| Budget | Up to 3 M events. If a run would exceed it, the duration is shortened (never below 5 s) with a `STOCHASTIC_SHORTENED` warning; a hard stop adds `STOCHASTIC_EVENT_CAP` |
+
+**Outputs**: throughput, error rate, dropped requests, timed-out calls,
+end-to-end latency mean/p50/p95/p99/max (successful requests, nearest-rank
+percentiles), per-component workers / utilization (busy time ÷ (c × window)) /
+latency percentiles / mean and max queue depth / drops / failures, and
+per-second series of throughput, error rate, p50/p95/p99 and queue depth. The
+result type extends the analytical `SimulationResult`, so the canvas heat
+overlay works unchanged.
+
+### How it differs from the analytical engine (expected)
+
+- **Utilization and throughput agree** (tested: within 0.03 ρ and about 2 rps).
+- **Mean latency agrees on single-worker (M/M/1) chains** (tested: within 7%).
+- **Latency is usually lower than analytical** on real templates, for two reasons:
+  - the analytical model treats every component as one server with service time S;
+    M/M/c with many workers queues far less at the same ρ;
+  - analytical end-to-end latency puts every synchronous edge on the path, while
+    the stochastic run only calls a dependency as often as `callsPerRequest` says.
+- **Overload behaves differently:**
+  - analytical reports ∞ latency at ρ ≥ 1;
+  - stochastic shows a queue growing for the length of the run (unbounded), or
+    drops plus errors (bounded).

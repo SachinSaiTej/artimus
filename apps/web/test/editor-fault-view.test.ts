@@ -104,3 +104,13 @@ describe('computeImpactedComponents', () => {
     expect(computeImpactedComponents(healthy, degraded).size).toBe(0)
   })
 })
+
+describe('describeFaultWindow', () => {
+  it('describes the optional stochastic time window', () => {
+    const label = (id: string) => id
+    expect(describeFault({ kind: 'component_outage', targetId: 'db' }, label)).toBe('db down')
+    expect(describeFault({ kind: 'component_outage', targetId: 'db', startSeconds: 20, durationSeconds: 10 }, label)).toBe('db down @20s for 10s')
+    expect(describeFault({ kind: 'component_outage', targetId: 'db', startSeconds: 20 }, label)).toBe('db down from 20s')
+    expect(describeFault({ kind: 'component_outage', targetId: 'db', durationSeconds: 5 }, label)).toBe('db down @0s for 5s')
+  })
+})

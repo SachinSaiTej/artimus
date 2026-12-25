@@ -141,6 +141,8 @@ Twelve flows run against the **production build** (`vite preview` on
 12. Replicas = 0 is refused with a banner.
 13. Templates gallery → URL Shortener opens with 9 components and simulates.
 14. Simulate → Export PNG and SVG: valid files containing every component, no error banner.
+15. Stochastic mode (URL Shortener): results, percentiles, charts; same seed reproduces; new seed changes it.
+16. Stochastic timed outage (Redirect Service @8s for 4s): error chart, ~15–30% error rate, not 100%.
 
 ```bash
 npx playwright install chromium   # once (from apps/web)
