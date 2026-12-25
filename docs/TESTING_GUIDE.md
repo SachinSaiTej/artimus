@@ -143,6 +143,7 @@ Twelve flows run against the **production build** (`vite preview` on
 14. Simulate → Export PNG and SVG: valid files containing every component, no error banner.
 15. Stochastic mode (URL Shortener): results, percentiles, charts; same seed reproduces; new seed changes it.
 16. Stochastic timed outage (Redirect Service @8s for 4s): error chart, ~15–30% error rate, not 100%.
+17. Auto-layout rearranges the sample with no overlapping nodes; one Undo restores it.
 
 ```bash
 npx playwright install chromium   # once (from apps/web)

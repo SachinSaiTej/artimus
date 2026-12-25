@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@artimus/aal-spec": "*",
+    "@artimus/layout": "*",
     "@artimus/simulation-engine": "*",
     "@xyflow/react": "^12.12.1",
     "html-to-image": "1.11.11",

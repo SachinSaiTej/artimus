@@ -8,6 +8,8 @@ A snapshot of what the application does today. All features are **local-first**
 - Projects: create, rename, duplicate, archive / unarchive, show-archived toggle.
 - Architectures within a project: create (blank), open, rename, delete.
 - **Load sample** — one click seeds a realistic e-commerce checkout model.
+- **Auto-layout** (canvas, top right) — ELK layered layout, left to right along
+  connections, no overlaps; one undo step. ELK loads on first click.
 - **Templates** — "New from template" gallery with the six PRD systems (e-commerce
   platform, URL shortener, social feed, ride-hailing, video streaming, order
   management). Each ships with a peak-traffic scenario that runs unsaturated, so
