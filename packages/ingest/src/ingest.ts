@@ -5,10 +5,11 @@ import { checkAalDocument } from '@artimus/aal-spec'
 import { layoutDocument } from '@artimus/layout'
 import { assemble } from './assemble'
 import { composeDetector } from './detectors/compose'
+import { kubernetesDetector } from './detectors/kubernetes'
 import { emptyDetections, type Detections, type Detector } from './types'
 import { readCandidateFiles } from './walk'
 
-export const DETECTORS: readonly Detector[] = [composeDetector]
+export const DETECTORS: readonly Detector[] = [composeDetector, kubernetesDetector]
 
 export interface IngestReport {
   filesRead: string[]

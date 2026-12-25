@@ -27,10 +27,19 @@ Then **Import JSON** on the dashboard.
 | Source | Status | Components | Connections |
 |---|---|---|---|
 | docker-compose (`compose.yaml`, `docker-compose*.yml`) | ✅ | one per service | `depends_on`, env values naming another service |
-| Kubernetes manifests | M10 slice 3 | | |
+| Kubernetes manifests (plain YAML, multi-document, `List`) | ✅ | Deployment / StatefulSet / DaemonSet / ReplicaSet / Job / CronJob / Pod; an Ingress becomes a load balancer | container env values naming a Service (`svc`, `svc.ns`, `svc.ns.svc.cluster.local`), resolved to workloads by label selector; Ingress → backends |
 | Terraform | M10 slice 4 | | |
 
 `*.override.*` compose files are skipped (their base file is ingested).
+
+**Kubernetes specifics**
+
+- **Replicas.** `HorizontalPodAutoscaler.minReplicas` takes precedence over `spec.replicas`.
+- **Public entry points.** `LoadBalancer` / `NodePort` Services and Ingress backends count as public.
+- **Workload typing.** CronJobs default to `scheduler` and Jobs to `worker` when no image rule matches.
+- **Load generators.** A load generator (`loadgenerator`, `locust`, `k6`, …) becomes the `client` entry point instead of a synthetic Users client.
+- **Unresolved hosts.** Env hosts that point at no Service are reported as notes.
+- **Helm and Kustomize** sources are reported and skipped; render them first (`helm template …`, `kustomize build …`) and ingest the output.
 
 ### Typing components
 
