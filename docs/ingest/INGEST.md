@@ -141,3 +141,8 @@ README. Each fixture is checked to:
 - simulate unsaturated;
 - carry provenance;
 - leak no environment values.
+
+## Next: source code
+
+What manifests cannot capture, and which language source-code ingestion should
+start with: [SOURCE_LANGUAGE_RECOMMENDATION.md](SOURCE_LANGUAGE_RECOMMENDATION.md).
