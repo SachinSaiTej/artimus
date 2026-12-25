@@ -140,6 +140,7 @@ Twelve flows run against the **production build** (`vite preview` on
 11. Availability card lists SPOFs; setting Replicas = 3 on Orders Service removes its SPOF and raises availability.
 12. Replicas = 0 is refused with a banner.
 13. Templates gallery → URL Shortener opens with 9 components and simulates.
+14. Simulate → Export PNG and SVG: valid files containing every component, no error banner.
 
 ```bash
 npx playwright install chromium   # once (from apps/web)

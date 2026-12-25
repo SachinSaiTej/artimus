@@ -28,7 +28,9 @@ import {
 } from '@artimus/aal-spec'
 import { newId } from '../persistence/ids'
 import { exportArchitectureJson, exportFileName } from '../persistence/io'
-import { downloadTextFile } from './download'
+import { downloadDataUrl, downloadTextFile } from './download'
+import { renderDiagramImage } from './image-export'
+import type { ExportFormat } from './ExportMenu'
 import { RejectionBanner } from './RejectionBanner'
 import type {
   Architecture,
@@ -621,12 +623,31 @@ export function EditorApp({
 
   // --- Snapshots (version history) ---
   /** Export exactly what the user sees: current doc incl. unsaved edits + live node positions. */
-  const handleExport = useCallback(() => {
-    const doc = docRef.current
-    if (!doc) return
-    const current = applyNodePositions(doc, nodes)
-    downloadTextFile(exportFileName(current), exportArchitectureJson(current))
-  }, [nodes])
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const handleExport = useCallback(
+    async (format: ExportFormat) => {
+      const doc = docRef.current
+      if (!doc) return
+      if (format === 'json') {
+        const current = applyNodePositions(doc, nodes)
+        downloadTextFile(exportFileName(current), exportArchitectureJson(current))
+        return
+      }
+      setExporting(true)
+      setExportError(null)
+      try {
+        const background = getComputedStyle(document.documentElement).getPropertyValue('--color-canvas').trim()
+        const dataUrl = await renderDiagramImage(format, nodes, background || '#0b0c0e')
+        downloadDataUrl(exportFileName(doc, format), dataUrl)
+      } catch (err) {
+        setExportError(err instanceof Error ? err.message : String(err))
+      } finally {
+        setExporting(false)
+      }
+    },
+    [nodes],
+  )
 
   const refreshVersions = useCallback(async () => {
     setVersions(await repo.listVersions(architectureId))
@@ -820,8 +841,16 @@ export function EditorApp({
       snapshotsOpen={showVersions}
       onToggleSnapshots={toggleSnapshots}
       onExport={handleExport}
+      exporting={exporting}
     >
       {rejection && <RejectionBanner issues={rejection} onDismiss={() => setRejection(null)} />}
+      {exportError && (
+        <RejectionBanner
+          title="Image export failed:"
+          issues={[{ message: exportError }]}
+          onDismiss={() => setExportError(null)}
+        />
+      )}
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <Palette />
         <ReactFlowProvider>
@@ -919,6 +948,7 @@ function Frame({
   snapshotsOpen,
   onToggleSnapshots,
   onExport,
+  exporting,
   children,
 }: {
   archName: string
@@ -936,7 +966,8 @@ function Frame({
   onBack: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
-  onExport?: () => void
+  onExport?: (format: ExportFormat) => void
+  exporting?: boolean
   children: React.ReactNode
 }) {
   return (
@@ -966,6 +997,7 @@ function Frame({
         snapshotsOpen={snapshotsOpen}
         onToggleSnapshots={onToggleSnapshots}
         onExport={onExport}
+        exporting={exporting}
       />
       {children}
     </div>
