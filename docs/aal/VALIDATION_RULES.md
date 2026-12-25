@@ -25,6 +25,7 @@ blocks (so creative/in-progress designs aren't obstructed).
 | `SCENARIO_BAD_ENTRY` | error | A scenario's `workload.entryComponentId` is not a component (message names the scenario) | `[scenarioId, entryId]` |
 | `UNKNOWN_COMPONENT_TYPE` | warning | `component.type` is not in the catalogue (renders as fallback) | `[componentId]` |
 | `ISOLATED_COMPONENT` | warning | A component has no connections (only checked when connections exist) | `[componentId]` |
+| `INGEST_STALE` | warning | A component or connection has `metadata.ingest.stale = true`: re-ingest no longer found it in the source. Never deleted automatically | `[componentId]` or `[connectionId]` |
 | `DANGLING_GROUP_MEMBER` | warning | A group references a missing component | `[groupId, componentId]` |
 
 ## Design notes

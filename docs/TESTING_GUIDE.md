@@ -144,6 +144,7 @@ Twelve flows run against the **production build** (`vite preview` on
 15. Stochastic mode (URL Shortener): results, percentiles, charts; same seed reproduces; new seed changes it.
 16. Stochastic timed outage (Redirect Service @8s for 4s): error chart, ~15–30% error rate, not 100%.
 17. Auto-layout rearranges the sample with no overlapping nodes; one Undo restores it.
+18. Ingest → change source → merge → import: STALE tag, INGEST_STALE warning, provenance card (file:line, detector · confidence, evidence).
 
 ```bash
 npx playwright install chromium   # once (from apps/web)
