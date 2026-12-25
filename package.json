@@ -10,9 +10,10 @@
   "scripts": {
     "dev": "npm run dev --workspace apps/web",
     "build": "npm run build --workspace apps/web",
-    "verify": "npm run verify --workspace apps/web && npm run typecheck --workspace packages/aal-spec && npm run test --workspace packages/aal-spec && npm run typecheck --workspace packages/simulation-engine && npm run test --workspace packages/simulation-engine && npm run typecheck --workspace packages/layout && npm run test --workspace packages/layout",
+    "verify": "npm run verify --workspace apps/web && npm run typecheck --workspace packages/aal-spec && npm run test --workspace packages/aal-spec && npm run typecheck --workspace packages/simulation-engine && npm run test --workspace packages/simulation-engine && npm run typecheck --workspace packages/layout && npm run test --workspace packages/layout && npm run typecheck --workspace packages/ingest && npm run test --workspace packages/ingest",
     "verify:web": "npm run verify --workspace apps/web",
-    "e2e": "npm run test:e2e --workspace apps/web"
+    "e2e": "npm run test:e2e --workspace apps/web",
+    "ingest": "npm run cli --silent --workspace packages/ingest --"
   },
   "engines": {
     "node": "22.x"
