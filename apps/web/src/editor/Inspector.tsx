@@ -15,6 +15,7 @@ import {
 } from '@artimus/aal-spec'
 import { AlertTriangle, CircleAlert, CheckCircle2 } from 'lucide-react'
 import { CATEGORY_PRESENTATION, getPresentation } from './presentation'
+import { readIngest } from './provenance'
 
 export type ComponentPatch = { name?: string; config?: Record<string, number | undefined> }
 export type ConnectionPatch = {
@@ -167,6 +168,37 @@ function ComponentForm({
       />
       <Row label="Type id" value={component.type} mono />
       <Row label="ID" value={component.id} mono />
+      <ProvenanceCard metadata={component.metadata} />
+    </div>
+  )
+}
+
+/** Where an ingested entity came from, and whether re-ingest still finds it. */
+function ProvenanceCard({ metadata }: { metadata: Record<string, unknown> }) {
+  const view = readIngest(metadata)
+  if (!view) return null
+  return (
+    <div data-testid="provenance" style={{ marginTop: 14, fontSize: 11.5, lineHeight: 1.5 }}>
+      <SectionLabel>Ingested from</SectionLabel>
+      {view.stale && (
+        <div style={{ margin: '6px 0', padding: '6px 8px', borderRadius: 7, background: 'color-mix(in srgb, #fbbf24 14%, transparent)', color: '#fbbf24' }}>
+          Not found in the source on the last ingest. Delete it if it is gone.
+        </div>
+      )}
+      {view.synthetic && <div style={{ color: 'var(--color-muted)', marginTop: 4 }}>Added by ingest so the system can be simulated.</div>}
+      {view.source && (
+        <>
+          <Row label="File" value={`${view.source.file}:${view.source.line}`} mono />
+          <Row label="Detector · confidence" value={`${view.source.detector} · ${Math.round(view.source.confidence * 100)}%`} />
+          {view.source.evidence && <div style={{ color: 'var(--color-muted)', marginTop: 6 }}>{view.source.evidence}</div>}
+        </>
+      )}
+      {view.detectedType && (
+        <div style={{ color: '#fbbf24', marginTop: 6 }}>The source now suggests type “{view.detectedType}”; your type was kept.</div>
+      )}
+      {view.assumedConfig.length > 0 && (
+        <div style={{ color: 'var(--color-subtle)', marginTop: 6 }}>Assumed defaults: {view.assumedConfig.join(', ')}. Replace with real numbers.</div>
+      )}
     </div>
   )
 }
@@ -214,6 +246,7 @@ function ConnectionForm({
         value={connection.config.retries}
         onCommit={(v) => onChange(connection.id, { config: { retries: v } })}
       />
+      <ProvenanceCard metadata={connection.metadata} />
     </div>
   )
 }

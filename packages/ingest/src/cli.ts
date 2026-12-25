@@ -4,28 +4,31 @@
  * Reads infrastructure manifests under <dir> and writes an AAL document. Only
  * reads files; never runs anything from the repository.
  */
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { serializeAalDocument } from '@artimus/aal-spec'
+import { parseAalDocument, serializeAalDocument } from '@artimus/aal-spec'
 import { IngestError } from './assemble'
 import { ingestDirectory } from './ingest'
 
-const USAGE = 'Usage: npm run ingest -- <dir> [-o out.aal.json] [--name "System name"]'
+const USAGE = 'Usage: npm run ingest -- <dir> [-o out.aal.json] [--name "System name"] [--merge previous.aal.json]'
 
 interface Args {
   dir: string
   out?: string
   name?: string
+  merge?: string
 }
 
 function parseArgs(argv: string[]): Args {
   let dir: string | undefined
   let out: string | undefined
   let name: string | undefined
+  let merge: string | undefined
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!
     if (arg === '-o' || arg === '--out') out = argv[++i]
     else if (arg === '--name') name = argv[++i]
+    else if (arg === '--merge') merge = argv[++i]
     else if (arg === '-h' || arg === '--help') {
       process.stdout.write(`${USAGE}\n`)
       process.exit(0)
@@ -33,7 +36,7 @@ function parseArgs(argv: string[]): Args {
     else dir = arg
   }
   if (!dir) throw new Error('Missing <dir>')
-  return { dir, ...(out ? { out } : {}), ...(name ? { name } : {}) }
+  return { dir, ...(out ? { out } : {}), ...(name ? { name } : {}), ...(merge ? { merge } : {}) }
 }
 
 async function main(): Promise<void> {
@@ -41,7 +44,16 @@ async function main(): Promise<void> {
   const cwd = process.env.INIT_CWD ?? process.cwd()
   const args = parseArgs(process.argv.slice(2))
   const root = path.resolve(cwd, args.dir)
-  const { doc, report } = await ingestDirectory(root, args.name ? { systemName: args.name } : {})
+  let previous
+  if (args.merge) {
+    const parsed = parseAalDocument(JSON.parse(readFileSync(path.resolve(cwd, args.merge), 'utf8')))
+    if (!parsed.ok) throw new Error(`--merge file is not a valid AAL document: ${parsed.errors.map((e) => e.message).join('; ')}`)
+    previous = parsed.document
+  }
+  const { doc, report } = await ingestDirectory(root, {
+    ...(args.name ? { systemName: args.name } : {}),
+    ...(previous ? { previous } : {}),
+  })
   const json = serializeAalDocument(doc)
   if (args.out) {
     writeFileSync(path.resolve(cwd, args.out), json)
@@ -55,6 +67,11 @@ async function main(): Promise<void> {
   for (const n of report.notes) log(`  note     ${n}`)
   const warnings = report.issues.filter((i) => i.severity === 'warning')
   for (const w of warnings) log(`  warning  ${w.message}`)
+  if (report.merge) {
+    const m = report.merge
+    log(`  merged   +${m.added.length} new, ${m.refreshed.length} refreshed, ${m.revived.length} revived, ${m.stale.length} marked stale (never deleted)`)
+    for (const c of m.typeConflicts) log(`  kept     ${c.id} as ${c.kept} (source now suggests ${c.detected})`)
+  }
   if (args.out) log(`  wrote    ${path.resolve(cwd, args.out)}`)
 }
 

@@ -61,9 +61,11 @@ A snapshot of what the application does today. All features are **local-first**
 
 - `npm run ingest -- <dir> -o out.aal.json` turns infrastructure manifests into an
   AAL document (read-only; never runs repo code; never copies env values).
-- docker-compose today; Kubernetes and Terraform next. Typed by a data-driven
+- docker-compose, Kubernetes manifests, and Terraform (AWS + common GCP/Azure). Typed by a data-driven
   rule table, with provenance (`metadata.source`: file, line, confidence,
-  evidence) on every entity. See `docs/ingest/INGEST.md`.
+  evidence) on every entity, shown in the Inspector. See `docs/ingest/INGEST.md`.
+- `--merge previous.aal.json` re-ingests into a hand-edited document: your edits
+  win, new services are added, vanished ones are marked STALE (never deleted).
 
 ## Simulation (analytical engine)
 

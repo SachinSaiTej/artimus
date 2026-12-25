@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseAalDocument } from '../src/index'
+import { createEmptyAalDocument, parseAalDocument, validateAalDocument } from '../src/index'
 import type { ValidationIssue } from '../src/index'
 import duplicateIds from '../fixtures/invalid/duplicate-component-id.json'
 import danglingConnection from '../fixtures/invalid/dangling-connection.json'
@@ -91,5 +91,21 @@ describe('AAL semantic validation', () => {
       expect(issue.message.length).toBeGreaterThan(0)
       expect(Array.isArray(issue.entityIds)).toBe(true)
     }
+  })
+})
+
+describe('INGEST_STALE', () => {
+  it('warns about components and connections a re-ingest no longer found', () => {
+    const doc = createEmptyAalDocument({ id: 's', name: 'S' })
+    doc.components.push(
+      { id: 'a', type: 'service', name: 'A', position: { x: 0, y: 0 }, config: {}, metadata: { ingest: { key: 'k:a', stale: true } } },
+      { id: 'b', type: 'service', name: 'B', position: { x: 0, y: 0 }, config: {}, metadata: { ingest: { key: 'k:b' } } },
+    )
+    doc.connections.push({ id: 'ab', from: 'a', to: 'b', type: 'synchronous', config: {}, metadata: { ingest: { stale: true } } })
+    const stale = validateAalDocument(doc).filter((i) => i.code === 'INGEST_STALE')
+    expect(stale.map((i) => [i.severity, i.entityIds[0]])).toEqual([
+      ['warning', 'a'],
+      ['warning', 'ab'],
+    ])
   })
 })

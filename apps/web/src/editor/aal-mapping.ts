@@ -12,6 +12,7 @@ import {
   type ConnectionType,
 } from '@artimus/aal-spec'
 import { MarkerType, type Edge, type Node } from '@xyflow/react'
+import { readIngest } from './provenance'
 
 export interface ComponentNodeData extends Record<string, unknown> {
   name: string
@@ -26,6 +27,8 @@ export interface ComponentNodeData extends Record<string, unknown> {
   spof?: boolean
   /** View-only: set while comparing against a snapshot. */
   diff?: 'added' | 'changed'
+  /** Re-ingest no longer found this component in the source. */
+  stale?: boolean
 }
 export type ComponentNode = Node<ComponentNodeData, 'component'>
 
@@ -34,7 +37,12 @@ export function componentToNode(component: AalComponent): ComponentNode {
     id: component.id,
     type: 'component',
     position: component.position,
-    data: { name: component.name, type: component.type, invalid: false },
+    data: {
+      name: component.name,
+      type: component.type,
+      invalid: false,
+      ...(readIngest(component.metadata)?.stale ? { stale: true } : {}),
+    },
   }
 }
 
