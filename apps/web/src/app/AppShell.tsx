@@ -3,12 +3,15 @@
  * dashboard and the editor. Both views are deep-linkable via the hash router, so
  * a refresh restores the current view (dashboard, or the open architecture).
  */
-import { useRef } from 'react'
+import { lazy, Suspense, useRef } from 'react'
 import { Dashboard } from './Dashboard'
-import { EditorApp } from '../editor/EditorApp'
 import { createRepository } from './repository'
 import { navigate, toDashboard, toEditor, useRoute } from './router'
 import type { ArtimusRepository } from '../persistence/repository'
+
+// The editor (React Flow, simulation engine, panels) is the heavy part of the app;
+// load it on demand so the dashboard paints from a small initial bundle.
+const EditorApp = lazy(() => import('../editor/EditorApp').then((m) => ({ default: m.EditorApp })))
 
 export function AppShell() {
   const repoRef = useRef<ArtimusRepository | null>(null)
@@ -19,14 +22,36 @@ export function AppShell() {
 
   if (route.name === 'editor') {
     return (
-      <EditorApp
-        key={route.architectureId}
-        repo={repo}
-        architectureId={route.architectureId}
-        onBack={() => navigate(toDashboard())}
-      />
+      <Suspense fallback={<LoadingEditor />}>
+        <EditorApp
+          key={route.architectureId}
+          repo={repo}
+          architectureId={route.architectureId}
+          onBack={() => navigate(toDashboard())}
+        />
+      </Suspense>
     )
   }
 
   return <Dashboard repo={repo} onOpenArchitecture={(id) => navigate(toEditor(id))} />
+}
+
+function LoadingEditor() {
+  return (
+    <div
+      role="status"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        display: 'grid',
+        placeItems: 'center',
+        background: 'var(--color-background)',
+        color: 'var(--color-subtle)',
+        fontFamily: 'var(--font-sans)',
+        fontSize: 13,
+      }}
+    >
+      Loading editor…
+    </div>
+  )
 }

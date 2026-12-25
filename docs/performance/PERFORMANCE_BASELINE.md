@@ -9,15 +9,17 @@ budgets — use them to catch regressions.
 |---|---|---|
 | `index.html` | ~0.49 kB | ~0.32 kB |
 | CSS | ~32 kB | ~6.7 kB |
-| JS (single chunk) | ~575 kB | ~176 kB |
+| JS — initial (dashboard, `index-*.js`) | ~348 kB | ~105 kB |
+| JS — editor (lazy, `EditorApp-*.js`) | ~261 kB | ~81 kB |
 
-The JS bundle is dominated by React, React Flow (`@xyflow/react`), and the
-lucide icon set. It exceeds Vite's 500 kB warning threshold but ships as one
-cacheable chunk; gzip (~176 kB) is the number that matters over the wire.
+*Updated 2026-12-25 (M8 slice 7).* The editor (React Flow, simulation engine,
+panels) is loaded with `React.lazy` + dynamic `import()` only when an
+architecture is opened, so the dashboard paints from the smaller initial chunk.
+No chunk exceeds Vite's 500 kB warning. Before the split: one ~593 kB chunk (~180 kB gzip).
 
 ### Known regression risks / future wins
-- **Code-split the editor** from the dashboard with `React.lazy` + dynamic
-  `import()` so the landing view doesn't pull in React Flow.
+- ~~Code-split the editor~~ — done (M8). Keep new heavy deps (elkjs, image export)
+  behind dynamic `import()` too.
 - **Tree-shake lucide** — already importing named icons (good); verify the
   bundler isn't pulling the full set.
 - Raise the chunk-size warning threshold only after splitting, not to silence it.
