@@ -334,3 +334,26 @@ test('a timed outage in stochastic mode shows errors during the window and recov
   expect(errorPct).toBeGreaterThan(15)
   expect(errorPct).toBeLessThan(30)
 })
+
+test('auto-layout arranges the diagram without overlaps and undoes in one step', async ({ page }) => {
+  await openSample(page)
+  const positions = () =>
+    nodes(page).evaluateAll((els) => els.map((el) => (el as HTMLElement).style.transform).join('|'))
+  const before = await positions()
+
+  await page.getByRole('button', { name: 'Auto-layout' }).click()
+  await expect.poll(positions).not.toBe(before)
+  await expect(page.getByText('Unsaved changes')).toBeVisible()
+
+  const boxes = await nodes(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i]!
+      const b = boxes[j]!
+      const overlap = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+      expect(overlap, `nodes ${i} and ${j} overlap`).toBe(false)
+    }
+
+  await page.getByTitle(/^Undo/).click()
+  await expect.poll(positions).toBe(before)
+})

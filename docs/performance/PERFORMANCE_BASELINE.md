@@ -9,13 +9,16 @@ budgets — use them to catch regressions.
 |---|---|---|
 | `index.html` | ~0.49 kB | ~0.32 kB |
 | CSS | ~32 kB | ~6.7 kB |
-| JS — initial (dashboard, `index-*.js`) | ~348 kB | ~105 kB |
-| JS — editor (lazy, `EditorApp-*.js`) | ~261 kB | ~81 kB |
+| JS — initial (dashboard, `index-*.js`) | ~372 kB | ~109 kB |
+| JS — editor (lazy, `EditorApp-*.js`) | ~293 kB | ~90 kB |
+| JS — image export (lazy, `html-to-image`) | ~12 kB | ~5 kB |
+| JS — stochastic worker (lazy, on Run) | ~9 kB | ~3 kB |
+| JS — auto-layout (lazy, `elkjs`, on first click) | ~1.45 MB | ~445 kB |
 
 *Updated 2026-12-25 (M8 slice 7).* The editor (React Flow, simulation engine,
 panels) is loaded with `React.lazy` + dynamic `import()` only when an
 architecture is opened, so the dashboard paints from the smaller initial chunk.
-No chunk exceeds Vite's 500 kB warning. Before the split: one ~593 kB chunk (~180 kB gzip).
+Only the ELK chunk exceeds Vite's 500 kB warning, and it never loads at startup, so `chunkSizeWarningLimit` is 1500 kB in `vite.config.ts`. Any *startup* chunk growing past 500 kB is still a regression to fix. Before the split: one ~593 kB chunk (~180 kB gzip). `sideEffects: false` on the workspace packages keeps Zod out of the worker (106 → 9 kB).
 
 ### Known regression risks / future wins
 - ~~Code-split the editor~~ — done (M8). Keep new heavy deps (elkjs, image export)

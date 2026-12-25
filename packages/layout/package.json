@@ -1,0 +1,25 @@
+{
+  "name": "@artimus/layout",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Deterministic auto-layout of AAL documents (ELK layered, left to right). Used by the editor and the ingest CLI.",
+  "main": "src/index.ts",
+  "sideEffects": false,
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@artimus/aal-spec": "*",
+    "elkjs": "0.12.2"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.2",
+    "vitest": "^3.2.4"
+  }
+}

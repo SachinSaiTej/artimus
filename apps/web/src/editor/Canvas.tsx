@@ -20,7 +20,7 @@ import {
   type OnSelectionChangeParams,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Trash2, Copy } from 'lucide-react'
+import { Trash2, Copy, Network } from 'lucide-react'
 import { ComponentNode } from './ComponentNode'
 import { EDITOR_DND_MIME } from './presentation'
 import type { ComponentNode as ComponentNodeType } from './aal-mapping'
@@ -58,6 +58,7 @@ export function Canvas({
   onNodeDragStart,
   onAddComponent,
   onDuplicateNodes,
+  onAutoLayout,
 }: {
   nodes: ComponentNodeType[]
   edges: Edge[]
@@ -70,8 +71,20 @@ export function Canvas({
   onNodeDragStart: () => void
   onAddComponent: (type: string, position: { x: number; y: number }) => void
   onDuplicateNodes: (ids: string[]) => void
+  /** Re-arrange every component; resolves true when positions changed. */
+  onAutoLayout?: () => Promise<boolean>
 }) {
-  const { screenToFlowPosition, deleteElements } = useReactFlow()
+  const { screenToFlowPosition, deleteElements, fitView } = useReactFlow()
+  const [layingOut, setLayingOut] = useState(false)
+  const autoLayout = useCallback(async () => {
+    if (!onAutoLayout) return
+    setLayingOut(true)
+    try {
+      if (await onAutoLayout()) requestAnimationFrame(() => void fitView({ padding: 0.3, maxZoom: 1, duration: 300 }))
+    } finally {
+      setLayingOut(false)
+    }
+  }, [onAutoLayout, fitView])
   const [selection, setSelection] = useState<{ nodes: string[]; edges: string[] }>({
     nodes: [],
     edges: [],
@@ -145,6 +158,27 @@ export function Canvas({
         <Controls showInteractive={false} />
         <MiniMap pannable zoomable style={{ background: 'var(--color-surface)' }} />
       </ReactFlow>
+
+      {onAutoLayout && nodes.length > 1 && (
+        <button
+          type="button"
+          onClick={() => void autoLayout()}
+          disabled={layingOut}
+          title="Arrange components left to right along their connections (undoable)"
+          style={{
+            ...toolbarButtonStyle,
+            position: 'absolute',
+            top: 14,
+            right: 14,
+            zIndex: 5,
+            color: 'var(--color-foreground)',
+            opacity: layingOut ? 0.6 : 1,
+          }}
+        >
+          <Network size={15} />
+          {layingOut ? 'Arranging…' : 'Auto-layout'}
+        </button>
+      )}
 
       {selectedCount > 0 && (
         <div
