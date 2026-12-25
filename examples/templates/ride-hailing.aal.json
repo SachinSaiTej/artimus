@@ -1,0 +1,312 @@
+{
+  "aalVersion": "1.1",
+  "system": {
+    "id": "ride-hailing",
+    "name": "Ride-Hailing Backend",
+    "description": "Trips, real-time driver locations, and matching \u2014 location updates dominate the traffic."
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "client",
+      "name": "Riders & Drivers",
+      "position": {
+        "x": 80,
+        "y": 300.0
+      },
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "gateway",
+      "type": "api_gateway",
+      "name": "API Gateway",
+      "position": {
+        "x": 340,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 40000,
+        "processingLatencyMs": 2,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "location",
+      "type": "service",
+      "name": "Location Service",
+      "position": {
+        "x": 600,
+        "y": 235.0
+      },
+      "config": {
+        "capacityRps": 15000,
+        "processingLatencyMs": 5,
+        "replicas": 4
+      },
+      "metadata": {}
+    },
+    {
+      "id": "geo",
+      "type": "cache",
+      "name": "Geo Index",
+      "position": {
+        "x": 1120,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 60000,
+        "processingLatencyMs": 1,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "location-events",
+      "type": "event_stream",
+      "name": "Location Events",
+      "position": {
+        "x": 860,
+        "y": 105.0
+      },
+      "config": {
+        "capacityRps": 50000,
+        "processingLatencyMs": 2,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "pricing",
+      "type": "worker",
+      "name": "Surge Pricing",
+      "position": {
+        "x": 1120,
+        "y": 170.0
+      },
+      "config": {
+        "capacityRps": 12000,
+        "processingLatencyMs": 4,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "trips",
+      "type": "service",
+      "name": "Trip Service",
+      "position": {
+        "x": 600,
+        "y": 365.0
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 30,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "matching",
+      "type": "service",
+      "name": "Matching Service",
+      "position": {
+        "x": 860,
+        "y": 235.0
+      },
+      "config": {
+        "capacityRps": 1500,
+        "processingLatencyMs": 45,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "trip-db",
+      "type": "relational_database",
+      "name": "Trip DB",
+      "position": {
+        "x": 860,
+        "y": 365.0
+      },
+      "config": {
+        "capacityRps": 2500,
+        "processingLatencyMs": 10,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "notify-queue",
+      "type": "message_queue",
+      "name": "Notification Queue",
+      "position": {
+        "x": 860,
+        "y": 495.0
+      },
+      "config": {
+        "capacityRps": 10000,
+        "processingLatencyMs": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "notifier",
+      "type": "worker",
+      "name": "Notification Worker",
+      "position": {
+        "x": 1120,
+        "y": 430.0
+      },
+      "config": {
+        "capacityRps": 1500,
+        "processingLatencyMs": 30,
+        "replicas": 2
+      },
+      "metadata": {}
+    }
+  ],
+  "connections": [
+    {
+      "id": "client-to-gateway",
+      "from": "client",
+      "to": "gateway",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "HTTPS"
+    },
+    {
+      "id": "gateway-to-location",
+      "from": "gateway",
+      "to": "location",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 3
+      },
+      "metadata": {},
+      "protocol": "gRPC"
+    },
+    {
+      "id": "location-to-geo",
+      "from": "location",
+      "to": "geo",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "tcp"
+    },
+    {
+      "id": "location-to-location-events",
+      "from": "location",
+      "to": "location-events",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "stream"
+    },
+    {
+      "id": "location-events-to-pricing",
+      "from": "location-events",
+      "to": "pricing",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "stream"
+    },
+    {
+      "id": "gateway-to-trips",
+      "from": "gateway",
+      "to": "trips",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.25
+      },
+      "metadata": {},
+      "protocol": "gRPC"
+    },
+    {
+      "id": "trips-to-matching",
+      "from": "trips",
+      "to": "matching",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "gRPC"
+    },
+    {
+      "id": "matching-to-geo",
+      "from": "matching",
+      "to": "geo",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 2
+      },
+      "metadata": {},
+      "protocol": "tcp"
+    },
+    {
+      "id": "trips-to-trip-db",
+      "from": "trips",
+      "to": "trip-db",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 2
+      },
+      "metadata": {},
+      "protocol": "SQL"
+    },
+    {
+      "id": "trips-to-notify-queue",
+      "from": "trips",
+      "to": "notify-queue",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "queue"
+    },
+    {
+      "id": "notify-queue-to-notifier",
+      "from": "notify-queue",
+      "to": "notifier",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "queue"
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "ride-hailing-peak",
+      "name": "Friday night",
+      "workload": {
+        "entryComponentId": "client",
+        "arrivalRatePerSec": 3000
+      },
+      "seed": 42,
+      "durationSeconds": 60,
+      "faults": [],
+      "overrides": {},
+      "metadata": {}
+    }
+  ],
+  "metadata": {
+    "createdWith": "Artimus",
+    "template": {
+      "id": "ride-hailing",
+      "title": "Ride-Hailing Backend",
+      "tags": [
+        "real-time",
+        "geo",
+        "write-heavy"
+      ],
+      "learn": [
+        "Driver location pings (3 per request here) dwarf trip creation \u2014 size the location path first.",
+        "The geo index lives in a cache; trips are relational because they need transactions.",
+        "Notifications and pricing are async consumers that must not slow down matching."
+      ]
+    }
+  }
+}
