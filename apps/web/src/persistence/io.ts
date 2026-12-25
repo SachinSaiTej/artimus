@@ -15,7 +15,7 @@ export function exportArchitectureJson(aal: AalDocument): string {
 }
 
 /** Download filename for an exported document: `<slug>.aal.json`, slug from system name → id. */
-export function exportFileName(aal: AalDocument): string {
+export function exportFileName(aal: AalDocument, extension = 'aal.json'): string {
   const slug = (raw: string) =>
     raw
       .normalize('NFKD')
@@ -24,7 +24,7 @@ export function exportFileName(aal: AalDocument): string {
       .replace(/^-+|-+$/g, '')
       .slice(0, 80)
   const base = slug(aal.system.name) || slug(aal.system.id) || 'architecture'
-  return `${base}.aal.json`
+  return `${base}.${extension}`
 }
 
 export type AalImportResult =

@@ -11,8 +11,8 @@ import {
   Pencil,
   Activity,
   History,
-  Download,
 } from 'lucide-react'
+import { ExportMenu, type ExportFormat } from './ExportMenu'
 
 export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
 export type EditorMode = 'edit' | 'simulate'
@@ -50,6 +50,7 @@ export function EditorTopBar({
   snapshotsOpen,
   onToggleSnapshots,
   onExport,
+  exporting,
 }: {
   archName: string
   systemName: string
@@ -66,8 +67,9 @@ export function EditorTopBar({
   onBack: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
-  /** Download the current (including unsaved) document as AAL JSON. Absent → disabled. */
-  onExport?: () => void
+  /** Export the current (including unsaved) document. Absent → disabled. */
+  onExport?: (format: ExportFormat) => void
+  exporting?: boolean
 }) {
   const canSave = saveState === 'dirty' || saveState === 'error'
   return (
@@ -149,29 +151,7 @@ export function EditorTopBar({
         Snapshots
       </button>
 
-      <button
-        type="button"
-        onClick={onExport}
-        disabled={!onExport}
-        title="Export AAL JSON (includes unsaved changes)"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '6px 11px',
-          borderRadius: 8,
-          border: '1px solid var(--color-line)',
-          background: 'var(--color-surface)',
-          color: onExport ? 'var(--color-muted)' : 'var(--color-subtle)',
-          fontSize: 12.5,
-          fontWeight: 600,
-          cursor: onExport ? 'pointer' : 'default',
-          opacity: onExport ? 1 : 0.5,
-        }}
-      >
-        <Download size={15} />
-        Export
-      </button>
+      <ExportMenu onExport={onExport} busy={exporting} />
 
       <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12 }}>
         <span
