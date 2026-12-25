@@ -19,7 +19,8 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
   const simColor = sim ? (sim.utilization === null ? '#64748b' : STATUS_COLOR[sim.status]) : null
   const outage = data.fault === 'outage'
   const impacted = data.fault === 'impacted'
-  const ring = data.invalid ? '#f87171' : (simColor ?? accent)
+  const diffColor = data.diff === 'added' ? '#34d399' : data.diff === 'changed' ? '#fbbf24' : null
+  const ring = diffColor ?? (data.invalid ? '#f87171' : (simColor ?? accent))
 
   return (
     <div
@@ -40,6 +41,8 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
         fontFamily: 'var(--font-sans)',
         boxShadow: selected
           ? `0 0 0 2px ${ring}, 0 6px 16px rgba(0,0,0,.45)`
+          : diffColor
+            ? `0 0 0 2px ${diffColor}, 0 1px 2px rgba(0,0,0,.4)`
           : data.invalid
             ? '0 0 0 1px #f87171, 0 1px 2px rgba(0,0,0,.4)'
             : simColor

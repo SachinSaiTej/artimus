@@ -162,3 +162,29 @@ test('inspector edits go through commands and undo one step at a time', async ({
   await expect(nodes(page).filter({ hasText: 'Orders DB' })).toHaveCount(1)
   await expect(nodes(page).filter({ hasText: 'Orders Primary DB' })).toHaveCount(0)
 })
+
+test('snapshot compare lists changes and tints the canvas', async ({ page }) => {
+  await openSample(page)
+  await page.getByTitle('Snapshots (version history)').click()
+  await page.getByPlaceholder('Snapshot label (optional)').fill('Before tuning')
+  await page.getByTitle('Save current state as a snapshot').click()
+  await expect(page.getByText('Before tuning')).toBeVisible()
+
+  // Change something after the snapshot: rename Orders Service (application → green accent, not amber).
+  await nodes(page).filter({ hasText: 'Orders Service' }).click()
+  const name = page.getByLabel('Name', { exact: true })
+  await name.fill('Checkout Service')
+  await name.press('Enter')
+
+  await page.getByTitle('Compare this snapshot with the current architecture').click()
+  const diff = page.getByTestId('diff-view')
+  await expect(diff).toContainText('Changed (1)')
+  await expect(diff).toContainText('name: "Orders Service" → "Checkout Service"')
+  // Changed node is tinted amber while comparing; an unchanged one is not.
+  const shadow = (label: string) => nodes(page).filter({ hasText: label }).locator('> div')
+  await expect(shadow('Checkout Service')).toHaveCSS('box-shadow', /251, 191, 36/)
+  await expect(shadow('API Gateway')).not.toHaveCSS('box-shadow', /251, 191, 36/)
+
+  await page.getByTitle('Close comparison').click()
+  await expect(diff).toBeHidden()
+})
