@@ -75,7 +75,7 @@ The order was settled in a design grilling and is the source of truth in
 1. **M8 Foundations** — legacy cleanup ✔ (slice 1), CI, Playwright smoke,
    `applyCommand` (+ `batch`), `diffDocuments`, explanation interface, code-split.
 2. **M9 Learner I** — templates, PNG/SVG export, stochastic mode, availability + SPOF.
-3. **M10 Phase 2** — auto-layout, local `artimus ingest` CLI (compose → k8s → Terraform).
+3. **M10 Phase 2** — auto-layout, local `artimus ingest` CLI (compose → k8s → Terraform), provenance + re-ingest merge. **Built on `phase-2` (2026-12-26), awaiting owner verification + merge to `main`.** Source-code language: see `docs/ingest/SOURCE_LANGUAGE_RECOMMENDATION.md` (owner decision).
 4. **M11 Learner II** — retries/timeouts/breakers, cost, challenge mode, share links.
 5. **M12 Phase 3** — FastAPI + Claude, client-run tools, BYOK, evals.
 
