@@ -78,6 +78,14 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
               SPOF
             </span>
           )}
+          {data.stale && (
+            <span
+              title="Not found in the source on the last ingest. Delete it if it is gone."
+              style={{ marginLeft: 6, fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#fbbf24' }}
+            >
+              STALE
+            </span>
+          )}
         </span>
       </span>
       {outage ? (

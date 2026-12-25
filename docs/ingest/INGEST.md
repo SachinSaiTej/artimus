@@ -98,7 +98,37 @@ Every ingested component and connection carries `metadata.source`:
 ```
 
 Each component also gets a stable key in `metadata.ingest.key`, for example
-`compose:deploy/compose.yaml#db`. Re-ingesting merges on that key (M10 slice 5).
+`compose:deploy/compose.yaml#db`, `k8s:deploy/app.yaml#shop/Deployment/api`, or
+`tf:infra/main.tf#aws_lb.web`.
+
+In the editor, selecting an ingested component or connection shows an
+**Ingested from** card in the Inspector. It lists the file and line, the
+detector, the confidence, the evidence, any assumed defaults, and stale or
+type-conflict notices. Stale components carry a **STALE** tag on the canvas.
+
+## Re-ingest (merge)
+
+```bash
+npm run ingest -- path/to/repo --merge shop.aal.json -o shop.aal.json
+```
+
+`--merge` takes a previous ingest (hand-edited or not) and updates it in place.
+Components are matched by provenance key and connections by their endpoints'
+keys, never by id.
+
+| Situation | What happens |
+|---|---|
+| You renamed, moved, retyped, or retuned a component; added components, connections, scenarios, groups | **Kept as you left it** |
+| Still detected | `metadata.source` refreshed (file / line / evidence may move) |
+| Detected type differs from your type | Your type kept; `metadata.ingest.detectedType` + an Inspector note + a CLI line |
+| Newly detected | Added, placed to the right of the existing diagram (ELK order) |
+| No longer detected | `metadata.ingest.stale = true`, `INGEST_STALE` warning, STALE tag. **Never deleted** |
+| Stale and detected again | Stale flag cleared |
+| Same source ingested twice | No changes (idempotent) |
+
+The whole merge is one validated `applyCommand` batch. The CLI then prints a
+summary (new / refreshed / revived / stale / type conflicts), computed with
+`diffDocuments`.
 
 ## Fixtures
 
