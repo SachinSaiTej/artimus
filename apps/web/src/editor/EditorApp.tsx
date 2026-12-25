@@ -249,6 +249,28 @@ export function EditorApp({
     [recordBefore, bumpDoc, markDirty],
   )
 
+  /** ELK layered layout as ONE undo step (a batch of moveComponent). ELK loads on first use. */
+  const handleAutoLayout = useCallback(async (): Promise<boolean> => {
+    const doc = docRef.current
+    if (!doc) return false
+    const current = applyNodePositions(doc, nodesRef.current)
+    const sizes = Object.fromEntries(
+      nodesRef.current.map((n) => [n.id, { width: n.measured?.width ?? 200, height: n.measured?.height ?? 56 }]),
+    )
+    const { computeLayout } = await import('@artimus/layout')
+    const positions = await computeLayout(current, { sizes })
+    const commands: AalCommand[] = current.components
+      .filter((c) => positions[c.id] && (positions[c.id]!.x !== c.position.x || positions[c.id]!.y !== c.position.y))
+      .map((c) => ({ op: 'moveComponent', id: c.id, position: positions[c.id]! }))
+    if (commands.length === 0) return false
+    // Positions live on the nodes between saves; sync them so the batch (and its
+    // undo snapshot) starts from what is on screen.
+    docRef.current = current
+    if (!dispatch({ op: 'batch', commands })) return false
+    setNodes((ns: ComponentNode[]) => ns.map((n) => (positions[n.id] ? { ...n, position: positions[n.id]! } : n)))
+    return true
+  }, [dispatch, setNodes])
+
   const doUndo = useCallback(() => {
     const doc = docRef.current
     if (!doc) return
@@ -932,6 +954,7 @@ export function EditorApp({
             onNodeDragStart={recordBefore}
             onAddComponent={handleAddComponent}
             onDuplicateNodes={handleDuplicateNodes}
+            onAutoLayout={handleAutoLayout}
           />
         </ReactFlowProvider>
         {mode === 'simulate' ? (
