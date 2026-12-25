@@ -1,0 +1,297 @@
+{
+  "aalVersion": "1.1",
+  "system": {
+    "id": "social-feed",
+    "name": "Social Media Feed",
+    "description": "Fan-out-on-write feed: posts are pushed into precomputed timelines so reads stay fast."
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "client",
+      "name": "Users",
+      "position": {
+        "x": 80,
+        "y": 300.0
+      },
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "cdn",
+      "type": "cdn",
+      "name": "CDN",
+      "position": {
+        "x": 340,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 100000,
+        "processingLatencyMs": 1,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "media",
+      "type": "object_storage",
+      "name": "Media Store",
+      "position": {
+        "x": 600,
+        "y": 235.0
+      },
+      "config": {
+        "capacityRps": 20000,
+        "processingLatencyMs": 20,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "gateway",
+      "type": "api_gateway",
+      "name": "API Gateway",
+      "position": {
+        "x": 600,
+        "y": 365.0
+      },
+      "config": {
+        "capacityRps": 30000,
+        "processingLatencyMs": 2,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "feed",
+      "type": "service",
+      "name": "Feed Service",
+      "position": {
+        "x": 860,
+        "y": 235.0
+      },
+      "config": {
+        "capacityRps": 20000,
+        "processingLatencyMs": 12,
+        "replicas": 4
+      },
+      "metadata": {}
+    },
+    {
+      "id": "timelines",
+      "type": "cache",
+      "name": "Timeline Cache",
+      "position": {
+        "x": 1640,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 80000,
+        "processingLatencyMs": 1,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "posts",
+      "type": "nosql_database",
+      "name": "Post Store",
+      "position": {
+        "x": 1120,
+        "y": 235.0
+      },
+      "config": {
+        "capacityRps": 6000,
+        "processingLatencyMs": 6,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "post-svc",
+      "type": "service",
+      "name": "Post Service",
+      "position": {
+        "x": 860,
+        "y": 365.0
+      },
+      "config": {
+        "capacityRps": 3000,
+        "processingLatencyMs": 25,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "post-events",
+      "type": "event_stream",
+      "name": "Post Events",
+      "position": {
+        "x": 1120,
+        "y": 365.0
+      },
+      "config": {
+        "capacityRps": 20000,
+        "processingLatencyMs": 2,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "fanout",
+      "type": "worker",
+      "name": "Fan-out Worker",
+      "position": {
+        "x": 1380,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 40,
+        "replicas": 3
+      },
+      "metadata": {}
+    }
+  ],
+  "connections": [
+    {
+      "id": "client-to-cdn",
+      "from": "client",
+      "to": "cdn",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "HTTPS"
+    },
+    {
+      "id": "cdn-to-media",
+      "from": "cdn",
+      "to": "media",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "cdn-to-gateway",
+      "from": "cdn",
+      "to": "gateway",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.8
+      },
+      "metadata": {},
+      "protocol": "HTTPS"
+    },
+    {
+      "id": "gateway-to-feed",
+      "from": "gateway",
+      "to": "feed",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.95
+      },
+      "metadata": {},
+      "protocol": "HTTP"
+    },
+    {
+      "id": "feed-to-timelines",
+      "from": "feed",
+      "to": "timelines",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "tcp"
+    },
+    {
+      "id": "feed-to-posts",
+      "from": "feed",
+      "to": "posts",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.1
+      },
+      "metadata": {}
+    },
+    {
+      "id": "gateway-to-post-svc",
+      "from": "gateway",
+      "to": "post-svc",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.05
+      },
+      "metadata": {},
+      "protocol": "HTTP"
+    },
+    {
+      "id": "post-svc-to-posts",
+      "from": "post-svc",
+      "to": "posts",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "post-svc-to-post-events",
+      "from": "post-svc",
+      "to": "post-events",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "event"
+    },
+    {
+      "id": "post-events-to-fanout",
+      "from": "post-events",
+      "to": "fanout",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "event"
+    },
+    {
+      "id": "fanout-to-timelines",
+      "from": "fanout",
+      "to": "timelines",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "tcp"
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "social-feed-peak",
+      "name": "Evening peak",
+      "workload": {
+        "entryComponentId": "client",
+        "arrivalRatePerSec": 15000
+      },
+      "seed": 42,
+      "durationSeconds": 60,
+      "faults": [],
+      "overrides": {},
+      "metadata": {}
+    }
+  ],
+  "metadata": {
+    "createdWith": "Artimus",
+    "template": {
+      "id": "social-feed",
+      "title": "Social Media Feed",
+      "tags": [
+        "fan-out",
+        "caching",
+        "event-driven"
+      ],
+      "learn": [
+        "Reads hit the timeline cache; only 10% fall through to the post store.",
+        "Writes are rare (5% of requests) but fan out asynchronously to many timelines.",
+        "Media is served from object storage behind the CDN, not by the app tier."
+      ]
+    }
+  }
+}

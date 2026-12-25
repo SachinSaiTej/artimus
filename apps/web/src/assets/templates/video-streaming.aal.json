@@ -1,0 +1,350 @@
+{
+  "aalVersion": "1.1",
+  "system": {
+    "id": "video-streaming",
+    "name": "Video Streaming Platform",
+    "description": "Segments stream from the CDN; the app tier only handles catalog, playback sessions, and uploads."
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "client",
+      "name": "Viewers",
+      "position": {
+        "x": 80,
+        "y": 300.0
+      },
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "cdn",
+      "type": "cdn",
+      "name": "CDN",
+      "position": {
+        "x": 340,
+        "y": 235.0
+      },
+      "config": {
+        "capacityRps": 200000,
+        "processingLatencyMs": 1,
+        "replicas": 5
+      },
+      "metadata": {}
+    },
+    {
+      "id": "origin",
+      "type": "object_storage",
+      "name": "Video Origin",
+      "position": {
+        "x": 1380,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 10000,
+        "processingLatencyMs": 25,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "gateway",
+      "type": "api_gateway",
+      "name": "API Gateway",
+      "position": {
+        "x": 340,
+        "y": 365.0
+      },
+      "config": {
+        "capacityRps": 20000,
+        "processingLatencyMs": 2,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "catalog",
+      "type": "service",
+      "name": "Catalog Service",
+      "position": {
+        "x": 600,
+        "y": 170.0
+      },
+      "config": {
+        "capacityRps": 8000,
+        "processingLatencyMs": 10,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "catalog-cache",
+      "type": "cache",
+      "name": "Catalog Cache",
+      "position": {
+        "x": 860,
+        "y": 105.0
+      },
+      "config": {
+        "capacityRps": 50000,
+        "processingLatencyMs": 1,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "catalog-db",
+      "type": "nosql_database",
+      "name": "Catalog DB",
+      "position": {
+        "x": 860,
+        "y": 235.0
+      },
+      "config": {
+        "capacityRps": 3000,
+        "processingLatencyMs": 6,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "playback",
+      "type": "service",
+      "name": "Playback Service",
+      "position": {
+        "x": 600,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 6000,
+        "processingLatencyMs": 15,
+        "replicas": 3
+      },
+      "metadata": {}
+    },
+    {
+      "id": "sessions",
+      "type": "relational_database",
+      "name": "Session DB",
+      "position": {
+        "x": 860,
+        "y": 365.0
+      },
+      "config": {
+        "capacityRps": 3000,
+        "processingLatencyMs": 8,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "upload",
+      "type": "service",
+      "name": "Upload Service",
+      "position": {
+        "x": 600,
+        "y": 430.0
+      },
+      "config": {
+        "capacityRps": 500,
+        "processingLatencyMs": 80,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "transcode-queue",
+      "type": "message_queue",
+      "name": "Transcode Queue",
+      "position": {
+        "x": 860,
+        "y": 495.0
+      },
+      "config": {
+        "capacityRps": 5000,
+        "processingLatencyMs": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "transcoder",
+      "type": "worker",
+      "name": "Transcoder",
+      "position": {
+        "x": 1120,
+        "y": 300.0
+      },
+      "config": {
+        "capacityRps": 200,
+        "processingLatencyMs": 4000,
+        "replicas": 4
+      },
+      "metadata": {}
+    }
+  ],
+  "connections": [
+    {
+      "id": "client-to-cdn",
+      "from": "client",
+      "to": "cdn",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "HTTPS"
+    },
+    {
+      "id": "cdn-to-origin",
+      "from": "cdn",
+      "to": "origin",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.03
+      },
+      "metadata": {},
+      "protocol": "HTTPS"
+    },
+    {
+      "id": "client-to-gateway",
+      "from": "client",
+      "to": "gateway",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.1
+      },
+      "metadata": {},
+      "protocol": "HTTPS"
+    },
+    {
+      "id": "gateway-to-catalog",
+      "from": "gateway",
+      "to": "catalog",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.6
+      },
+      "metadata": {},
+      "protocol": "HTTP"
+    },
+    {
+      "id": "catalog-to-catalog-cache",
+      "from": "catalog",
+      "to": "catalog-cache",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "tcp"
+    },
+    {
+      "id": "catalog-to-catalog-db",
+      "from": "catalog",
+      "to": "catalog-db",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.1
+      },
+      "metadata": {}
+    },
+    {
+      "id": "gateway-to-playback",
+      "from": "gateway",
+      "to": "playback",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.39
+      },
+      "metadata": {},
+      "protocol": "HTTP"
+    },
+    {
+      "id": "playback-to-sessions",
+      "from": "playback",
+      "to": "sessions",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "SQL"
+    },
+    {
+      "id": "gateway-to-upload",
+      "from": "gateway",
+      "to": "upload",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 0.01
+      },
+      "metadata": {},
+      "protocol": "HTTP"
+    },
+    {
+      "id": "upload-to-origin",
+      "from": "upload",
+      "to": "origin",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "HTTPS"
+    },
+    {
+      "id": "upload-to-transcode-queue",
+      "from": "upload",
+      "to": "transcode-queue",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "queue"
+    },
+    {
+      "id": "transcode-queue-to-transcoder",
+      "from": "transcode-queue",
+      "to": "transcoder",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {},
+      "protocol": "queue"
+    },
+    {
+      "id": "transcoder-to-origin",
+      "from": "transcoder",
+      "to": "origin",
+      "type": "synchronous",
+      "config": {
+        "callsPerRequest": 2
+      },
+      "metadata": {},
+      "protocol": "HTTPS"
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "video-streaming-peak",
+      "name": "Premiere night",
+      "workload": {
+        "entryComponentId": "client",
+        "arrivalRatePerSec": 50000
+      },
+      "seed": 42,
+      "durationSeconds": 60,
+      "faults": [],
+      "overrides": {},
+      "metadata": {}
+    }
+  ],
+  "metadata": {
+    "createdWith": "Artimus",
+    "template": {
+      "id": "video-streaming",
+      "title": "Video Streaming Platform",
+      "tags": [
+        "cdn",
+        "object-storage",
+        "batch"
+      ],
+      "learn": [
+        "~97% of video bytes are CDN hits \u2014 origin storage only sees misses (callsPerRequest 0.03).",
+        "Only 10% of requests reach the API; most traffic never touches your services.",
+        "Transcoding is an async batch pipeline behind a queue."
+      ]
+    }
+  }
+}
