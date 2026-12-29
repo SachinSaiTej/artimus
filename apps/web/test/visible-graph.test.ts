@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { InMemoryRepository } from '../src/persistence/in-memory-repository'
 import { existingFor, updateFromImport } from '../src/persistence/reimport'
 import { buildProjectGraph } from '../src/project/project-graph'
+import { boxColors, NEUTRAL } from '../src/project/colors'
 import { facingSides, visibleGraph } from '../src/project/visible-graph'
 import { withNeighbours } from '../src/editor/neighbours'
 import { documentToGraph } from '../src/editor/aal-mapping'
@@ -36,6 +37,20 @@ describe('the selected services', () => {
     expect(facingSides(box(0, 0), box(0, 100))).toEqual({ sourceHandle: 'from-bottom', targetHandle: 'to-top' })
     expect(facingSides(box(0, 100), box(0, 0))).toEqual({ sourceHandle: 'from-top', targetHandle: 'to-bottom' })
     expect(facingSides(box(0, 0), box(200, 10))).toEqual({ sourceHandle: 'from-right', targetHandle: 'to-left' })
+  })
+})
+
+describe('colours', () => {
+  const colors = boxColors(graph)
+  it('gives every service its own, and its topics the same', () => {
+    expect(new Set(shop.map((s) => colors.get(`service:${s.id}`))).size).toBe(6)
+    expect(colors.get('topic:order.placed')).toBe(colors.get('service:order'))
+    expect(colors.get('topic:payment.failed')).toBe(colors.get('service:payment'))
+  })
+  it('stays neutral for what no single service sends', () => {
+    expect(colors.get('outside:carrier')).toBe(NEUTRAL)
+    const alone = buildProjectGraph(shop.filter((s) => s.id === 'payment'))
+    expect(boxColors(alone).get('topic:order.cancelled')).toBe(NEUTRAL)
   })
 })
 

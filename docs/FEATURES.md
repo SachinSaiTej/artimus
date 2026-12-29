@@ -79,7 +79,8 @@ A snapshot of what the application does today. All features are **local-first**
 - **Project view** (**Open project**, from two architectures up): all services in one picture,
   worked out from the services each time. Kafka is drawn as its topics. Click an API or job to
   follow it across services, a topic to see who publishes and consumes it, a service for its
-  details and an **Open** button. Boxes can be moved; designs are edited inside a service.
+  details and an **Open** button. Each service has its own colour, and so does everything it sends:
+  its topics, messages, and calls. Boxes can be moved; designs are edited inside a service.
 - **Selected services:** tick the services to look at; **Show who else they talk to** adds the
   others as faded names.
 - **Not connected:** topics match by exact name, API calls by service name and path. Whatever

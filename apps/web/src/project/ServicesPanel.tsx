@@ -1,9 +1,10 @@
 /** Which services the project view shows, and what could not be connected. */
-import type { ProjectGraph } from './project-graph'
+import { serviceNode, type ProjectGraph } from './project-graph'
 import { panelHeading, panelNote, panelTitle, rowButton, textButton } from './panel-styles'
 
 export function ServicesPanel({
   graph,
+  colors,
   hidden,
   neighbours,
   onHiddenChange,
@@ -13,6 +14,7 @@ export function ServicesPanel({
   onUnlink,
 }: {
   graph: ProjectGraph
+  colors: ReadonlyMap<string, string>
   hidden: ReadonlySet<string>
   neighbours: boolean
   onHiddenChange: (ids: string[]) => void
@@ -40,7 +42,7 @@ export function ServicesPanel({
             aria-label={`Show ${s.name}`}
             checked={!hidden.has(s.id)}
             onChange={() => onHiddenChange(hidden.has(s.id) ? ids.filter((id) => hidden.has(id) && id !== s.id) : [...ids.filter((id) => hidden.has(id)), s.id])}
-            style={{ accentColor: 'var(--color-accent)', cursor: 'pointer' }}
+            style={{ accentColor: colors.get(serviceNode(s.id)), cursor: 'pointer' }}
           />
           <button type="button" onClick={() => onSelectService(s.id)} style={{ ...rowButton, overflowWrap: 'anywhere', color: hidden.has(s.id) ? 'var(--color-subtle)' : 'var(--color-foreground)' }}>{s.name}</button>
         </div>
