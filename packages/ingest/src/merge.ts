@@ -133,7 +133,7 @@ export async function mergeIngest(previous: AalDocument, fresh: AalDocument): Pr
       commands.push({
         op: 'updateConnection',
         id: existing.id,
-        patch: { metadata: { source: k.metadata.source ?? null, calls: k.metadata.calls ?? null, ingest: Object.keys(ingest).length ? { ...ingest, ...ingestOf(k.metadata) } : (k.metadata.ingest ?? null) } },
+        patch: { metadata: { source: k.metadata.source ?? null, calls: k.metadata.calls ?? null, unreached: k.metadata.unreached ?? null, ingest: Object.keys(ingest).length ? { ...ingest, ...ingestOf(k.metadata) } : (k.metadata.ingest ?? null) } },
       })
       continue
     }

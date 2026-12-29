@@ -69,6 +69,10 @@ async function main(): Promise<void> {
   const languages = Object.entries(report.code.read).map(([language, n]) => `${n} ${language === 'java' ? 'Java' : 'Python'}`).join(' + ') || '0'
   log(`artimus ingest: ${languages} source file(s) and ${report.filesRead.length} infrastructure file(s) → ${report.componentCount} components, ${report.connectionCount} connections, ${report.flowCount} API path(s)`)
   if (unread) log(`  not read ${unread}: only Python and Java are supported so far, so calls made by these files are missing`)
+  for (const u of report.unrecognised.filter((l) => l.credential)) log(`  missing  ${u.name} looks like an outside service (${u.file}:${u.line}, with ${u.credential}), but Artimus has no rule for it, so it is not on the diagram`)
+  const unknown = report.unrecognised.filter((l) => !l.credential).map((l) => l.name)
+  if (unknown.length > 0) log(`  unknown  ${unknown.slice(0, 20).join(', ')}${unknown.length > 20 ? ` and ${unknown.length - 20} more` : ''}: no rule for these packages; if one talks to another system, that call is missing`)
+  for (const u of report.unreached) log(`  unused?  ${u.from} → ${u.to}: the call is in the code, but no API or job was found that uses it`)
   for (const f of report.filesRead) log(`  read     ${f}`)
   for (const s of report.skipped) log(`  skipped  ${s}`)
   for (const n of report.notes) log(`  note     ${n}`)

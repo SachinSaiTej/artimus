@@ -83,6 +83,14 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
               SPOF
             </span>
           )}
+          {data.unused && (
+            <span
+              title="The code can call this, but no API or job was found that does."
+              style={{ marginLeft: 6, fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--color-muted)' }}
+            >
+              UNUSED?
+            </span>
+          )}
           {data.stale && (
             <span
               title="Not found in the source on the last ingest. Delete it if it is gone."

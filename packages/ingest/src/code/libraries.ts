@@ -80,6 +80,8 @@ export const LIBRARIES: readonly Library[] = [
   external('openai', 'OpenAI API', /^(openai|langchain_openai|com\.openai|com\.theokanning\.openai|org\.springframework\.ai\.openai)(\.|$)/, /^(openai|langchain-openai|openai-java|spring-ai-(starter-model-)?openai.*)$/),
   external('anthropic', 'Anthropic API', /^(anthropic|langchain_anthropic|com\.anthropic|org\.springframework\.ai\.anthropic)(\.|$)/, /^(anthropic|langchain-anthropic|anthropic-java|spring-ai-(starter-model-)?anthropic.*)$/),
   external('gemini', 'Gemini API', /^(google\.generativeai|google\.genai|langchain_google_genai|vertexai|com\.google\.genai)(\.|$)/, /^(google-generativeai|google-genai|langchain-google-genai|google-cloud-aiplatform)$/),
+  external('perplexity', 'Perplexity API', /^(perplexity|langchain_perplexity)(\.|$)/, /^(perplexityai|langchain-perplexity)$/),
+  { ...external('ollama', 'Ollama', /^(ollama|langchain_ollama|org\.springframework\.ai\.ollama)(\.|$)/, /^(ollama|langchain-ollama|spring-ai-(starter-model-)?ollama.*)$/), protocol: 'HTTP' },
   // Spring AI hides the vendor; the installed starter names it (see `modelVendor`).
   external('ai-model', 'AI model API', /^org\.springframework\.ai\.(chat|embedding)(\.|$)/, NEVER),
   { ...external('smtp', 'Mail server', /^(smtplib|aiosmtplib|emails|fastapi_mail|flask_mail|jakarta\.mail|javax\.mail|org\.springframework\.mail)(\.|$)/, /^(aiosmtplib|emails|fastapi-mail|flask-mail|spring-boot-starter-mail)$/), protocol: 'SMTP' },

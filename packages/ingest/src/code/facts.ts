@@ -109,10 +109,19 @@ export interface FileFacts {
 
 const URL_PARTS = /([a-z][a-z0-9+.-]*):\/\/(?:[^@/\s"'`]*@)?(\{\}|[a-z0-9_](?:[a-z0-9_.-]*[a-z0-9_])?)(?::(\d+|\{\}))?([^\s"'`?#;,]*)/gi
 
-/** Every URL in a literal, without credentials or query strings. */
+/**
+ * A web address mentioned in text, not one the program calls: a browser identity
+ * (`Mozilla/5.0 (compatible; Bot/1.0; +https://bot.example)`) or a sentence.
+ */
+function isMention(before: string): boolean {
+  const words = before.replace(/https?:\/\/\S+/gi, '')
+  return before.endsWith('+') || (/\s/.test(words) && /\w/.test(words))
+}
+
+/** Every URL in a literal, without credentials or query strings. Web addresses mentioned in text are left out. */
 export function urlsIn(text: string): Pick<UrlFact, 'scheme' | 'host' | 'port' | 'path'>[] {
   if (!text.includes('://')) return []
-  return [...text.matchAll(URL_PARTS)].map((m) => ({ scheme: m[1]!.toLowerCase(), host: m[2]!.toLowerCase(), ...(Number(m[3]) ? { port: Number(m[3]) } : {}), path: m[4] ?? '' }))
+  return [...text.matchAll(URL_PARTS)].filter((m) => !/^https?$/i.test(m[1]!) || !isMention(text.slice(0, m.index))).map((m) => ({ scheme: m[1]!.toLowerCase(), host: m[2]!.toLowerCase(), ...(Number(m[3]) ? { port: Number(m[3]) } : {}), path: m[4] ?? '' }))
 }
 
 export function isSettingName(text: string): boolean {

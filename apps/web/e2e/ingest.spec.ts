@@ -95,3 +95,22 @@ test('selecting an API highlights its path across services and Esc or empty canv
   await expect(panel.getByRole('button', { name: /POST.*\/api\/orders/ })).toBeVisible()
   await expect(panel.getByRole('button', { name: /health/ })).toHaveCount(0)
 })
+
+test('a system no API uses is labelled on the canvas and explained in the Inspector', async ({ page }) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'artimus-e2e-unused-'))
+  writeFileSync(path.join(dir, 'requirements.txt'), 'fastapi\nrequests\n')
+  writeFileSync(path.join(dir, 'main.py'), 'from fastapi import FastAPI\napp = FastAPI()\n@app.get("/health")\ndef health():\n    return "ok"\n')
+  writeFileSync(path.join(dir, 'old.py'), 'import requests\ndef search(q):\n    return requests.get("https://old-search.com/v1")\n')
+  const { doc } = await ingestDirectory(dir, { systemName: 'Search' })
+  const file = path.join(dir, 'search.aal.json')
+  writeFileSync(file, serializeAalDocument(doc))
+
+  await createProject(page)
+  await page.locator('input[type="file"]').setInputFiles(file)
+  await expect(nodes(page)).toHaveCount(3)
+  await expect(page.getByText('UNUSED?')).toHaveCount(1)
+  await expect(nodes(page).filter({ hasText: 'old-search.com' }).getByText('UNUSED?')).toBeVisible()
+  await page.getByTestId(/^rf__edge-.*old-search-com/).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('provenance').getByText('no API or job was found that uses it')).toBeVisible()
+})
