@@ -26,12 +26,14 @@ def request_digest():
 
 @scheduler.scheduled_job("interval", minutes=5)
 def refresh_rates():
+    """Keep the exchange rates used in reports up to date."""
     rates = httpx.get("https://api.exchange-rates.io/latest").json()
     with engine.begin() as connection:
         connection.execute(text("insert into rates values (:rates)"), {"rates": rates})
 
 
 def delete_old_reports():
+    """Remove reports older than 90 days."""
     with engine.begin() as connection:
         connection.execute(text("delete from reports where created_at < now() - interval '90 days'"))
 

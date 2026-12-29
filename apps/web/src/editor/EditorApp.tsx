@@ -75,7 +75,7 @@ import {
 import { SimulatePanel, type SimEngine, type StochasticPanelState } from './SimulatePanel'
 import { runStochastic, type StochasticRun } from './stochastic-runner'
 import { VersionsPanel } from './VersionsPanel'
-import { ApisPanel } from './ApisPanel'
+import { ApisPanel, inView, type FlowView } from './ApisPanel'
 import { ChallengePanel } from '../challenges/ChallengePanel'
 import { challengeOf } from '../challenges/challenges'
 import { sampleSolution } from '../challenges/solution'
@@ -153,7 +153,7 @@ export function EditorApp({
   const [compareVersionId, setCompareVersionId] = useState<string | null>(null)
 
   // APIs found in the code, and the one whose path is shown.
-  const [showApis, setShowApis] = useState(false)
+  const [flowView, setFlowView] = useState<FlowView | null>(null)
   const [flowId, setFlowId] = useState<string | null>(null)
 
   // Simulation run history.
@@ -190,7 +190,7 @@ export function EditorApp({
         setSimHealthy(null)
         setShowVersions(false)
         setCompareVersionId(null)
-        setShowApis(false)
+        setFlowView(null)
         setFlowId(null)
         setVersions([])
         repo
@@ -448,8 +448,9 @@ export function EditorApp({
   const shownNodes = useMemo(() => highlightNodes(nodes, path), [nodes, path])
   const shownEdges = useMemo(() => highlightEdges(edges, path), [edges, path])
   const clearFlow = useCallback(() => setFlowId(null), [])
-  const toggleApis = useCallback(() => {
-    setShowApis((open) => !open)
+  const flowCounts = useMemo(() => ({ apis: flows.filter(inView('apis')).length, jobs: flows.filter(inView('jobs')).length }), [flows])
+  const toggleFlows = useCallback((view: FlowView) => {
+    setFlowView((open) => (open === view ? null : view))
     setFlowId(null)
   }, [])
   useEffect(() => {
@@ -978,9 +979,9 @@ export function EditorApp({
         onBack={onBack}
         snapshotsOpen={false}
         onToggleSnapshots={() => {}}
-        apiCount={0}
-        apisOpen={false}
-        onToggleApis={() => {}}
+        flowCounts={{ apis: 0, jobs: 0 }}
+        flowView={null}
+        onToggleFlows={() => {}}
       >
         <CenterNote tone={status === 'error' ? 'error' : undefined}>
           {status === 'loading' && 'Loading architecture…'}
@@ -1008,9 +1009,9 @@ export function EditorApp({
       onBack={onBack}
       snapshotsOpen={showVersions}
       onToggleSnapshots={toggleSnapshots}
-      apiCount={flows.length}
-      apisOpen={showApis}
-      onToggleApis={toggleApis}
+      flowCounts={flowCounts}
+      flowView={flowView}
+      onToggleFlows={toggleFlows}
       onExport={handleExport}
       exporting={exporting}
       getDocument={currentDocument}
@@ -1025,8 +1026,8 @@ export function EditorApp({
         />
       )}
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
-        {showApis ? (
-          <ApisPanel flows={flows} selectedId={flowId} nameOf={componentName} onSelect={setFlowId} onClose={toggleApis} />
+        {flowView ? (
+          <ApisPanel key={flowView} view={flowView} flows={flows.filter(inView(flowView))} selectedId={flowId} nameOf={componentName} onSelect={setFlowId} onClose={() => toggleFlows(flowView)} />
         ) : (
           !readOnly && <Palette />
         )}
@@ -1150,9 +1151,9 @@ function Frame({
   onBack,
   snapshotsOpen,
   onToggleSnapshots,
-  apiCount,
-  apisOpen,
-  onToggleApis,
+  flowCounts,
+  flowView,
+  onToggleFlows,
   onExport,
   exporting,
   getDocument,
@@ -1174,9 +1175,9 @@ function Frame({
   onBack: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
-  apiCount: number
-  apisOpen: boolean
-  onToggleApis: () => void
+  flowCounts: Record<FlowView, number>
+  flowView: FlowView | null
+  onToggleFlows: (view: FlowView) => void
   onExport?: (format: ExportFormat) => void
   exporting?: boolean
   getDocument?: () => AalDocument | null
@@ -1209,9 +1210,9 @@ function Frame({
         onBack={onBack}
         snapshotsOpen={snapshotsOpen}
         onToggleSnapshots={onToggleSnapshots}
-        apiCount={apiCount}
-        apisOpen={apisOpen}
-        onToggleApis={onToggleApis}
+        flowCounts={flowCounts}
+        flowView={flowView}
+        onToggleFlows={onToggleFlows}
         onExport={onExport}
         exporting={exporting}
         getDocument={getDocument}

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, phase-2, milestone-11]
+    branches: [main, phase-2, milestone-11, feat/job-details]
   pull_request:
   workflow_dispatch:
 

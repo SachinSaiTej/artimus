@@ -1,9 +1,10 @@
 /** What a call does outside the process: query a store, publish, call another service. */
-import type { AnnotationFact, CallFact, FileFacts, UrlFact } from './facts'
+import type { AnnotationFact, BindingFact, CallFact, FileFacts, UrlFact } from './facts'
 import { lastSegment, urlsIn } from './facts'
 import { javaMapping } from './endpoints'
 import { libraryById, type Library } from './libraries'
 import type { Project } from './projects'
+import type { QueryFact } from './queries'
 import type { Ref, Resolver } from './resolver'
 
 /** Where an HTTP call goes, as far as the code says. */
@@ -13,7 +14,8 @@ export type Destination =
   | { kind: 'name'; name: string; from: string }
 
 export type Effect = { file: string; line: number; label: string } & (
-  | { kind: 'store' | 'external'; library: Library }
+  | { kind: 'store'; library: Library; query?: QueryFact }
+  | { kind: 'external'; library: Library }
   | { kind: 'publish'; library: Library; topic?: string; task?: Ref }
   | { kind: 'http'; method: string; path?: string; destination?: Destination }
   | { kind: 'grpc'; service: string; method: string }
@@ -23,9 +25,11 @@ const PUBLISH = /^(send|produce|publish|basic_publish|send_and_wait|convertAndSe
 /** Creating a client or handle is not yet a call to the outside. */
 const NOT_A_CALL = /^(connect|create_engine|builder|build|close|cursor|getOptionalValue|opsFor\w+|getResource|collection|get_collection)$/
 /** Builds or unpacks a statement in memory, or only closes a unit of work: not a step worth showing. */
-const IN_MEMORY = /^(where|order_by|offset|limit|desc|asc|select_from|join|outerjoin|options|group_by|having|returning|label|in_|is_|like|ilike|model_\w+|sqlmodel_update|begin|commit|rollback|flush|refresh|transaction|ifPresent\w*|isPresent|isEmpty|orElse\w*|forEach)$/
+const IN_MEMORY = /^(where|order_by|offset|limit|desc|asc|select_from|join|outerjoin|options|group_by|having|returning|label|in_|is_|like|ilike|model_\w+|sqlmodel_update|begin|atomic|commit|rollback|astimezone|total_seconds|isoformat|flush|refresh|transaction|ifPresent\w*|isPresent|isEmpty|orElse\w*|forEach)$/
 /** For these clients only some methods reach the service; the rest fill in a message. */
 const SENDS: Readonly<Record<string, RegExp>> = { smtp: /^send/i, 'ai-model': /^(prompt|embed|call|stream)$/ }
+/** Methods every Django model or manager has, even when a project overrides them. */
+const ORM_METHOD = /^a?(save|delete|create|get|update|filter|exclude|all|first|last|count|exists|get_or_create|update_or_create|bulk_\w+|values|values_list|aggregate|annotate|order_by|latest|earliest|execute|add|set|clear|remove)$/
 const HTTP_VERB = /^(get|post|put|patch|delete|head|request|send|urlopen|stream|exchange|execute|uri|retrieve|newCall|(get|post|put|patch)For\w+)$/i
 const ADDRESS_SUFFIX = /[_-]?(base[_-]?url|base[_-]?uri|api[_-]?url|service[_-]?(url|uri|host|addr|address|endpoint)|url|uri|host(name)?|addr(ess)?|endpoint|server)$/i
 
@@ -103,7 +107,16 @@ export class EffectReader {
       if (!receiver || /^[A-Z]/.test(name) || NOT_A_CALL.test(name)) continue
       if (IN_MEMORY.test(name) || /(^|\.)func$/.test(receiver) || this.continues(receiver)) continue
       if (SENDS[library.id] && !SENDS[library.id]!.test(name)) continue
-      if (library.kind === 'store') effects.push({ ...at, kind: 'store', library, label: name })
+      if (library.id === 'sql-mapper' && file.language === 'python' && !resolved.owner && !ORM_METHOD.test(name)) {
+        // `profile.send_report()`: a method the project wrote on its model, not a query of its own.
+        const own = this.resolver.methodsOn(library, name)
+        if (own.length === 1) targets.set(call, own)
+        if (own.length > 0) continue
+      }
+      if (library.kind === 'store') {
+        const query = this.queryOf(file, call, resolved.owner)
+        effects.push({ ...at, kind: 'store', library, label: name, ...(query ? { query } : {}) })
+      }
       else if (library.kind === 'external') effects.push({ ...at, kind: 'external', library, label: name })
       else if (library.kind === 'broker' && PUBLISH.test(name)) {
         const names = call.strings.filter((s) => s && !/[\s{}]/.test(s))
@@ -116,6 +129,33 @@ export class EffectReader {
       if (effect) effects.push(effect)
     }
     return { effects: effects.sort((a, b) => a.line - b.line), targets }
+  }
+
+  /** What a database call runs: its SQL, a statement kept under a name, the SQL declared on the method, or the call as written. */
+  private queryOf(file: FileFacts, call: CallFact, owner: Ref | undefined): QueryFact | undefined {
+    if (call.sql) return call.sql
+    for (const name of call.statementNames ?? []) {
+      const query = this.namedStatement(file, call, name)
+      if (query) return query
+    }
+    const method = owner?.file.symbols.find((s) => s.parent === owner.symbol.id && s.name === lastSegment(call.callee))
+    const declared = method && owner?.file.annotations.find((a) => a.on === method.id && a.sql)
+    return declared?.sql ?? call.code
+  }
+
+  private namedStatement(file: FileFacts, call: CallFact, name: string): QueryFact | undefined {
+    const here = file.bindings.filter((b) => b.name === name)
+    // The nearest assignment above the call, in the same function.
+    const local = here.filter((b) => b.query && b.in === call.in && b.line <= call.line).pop()
+    if (local) return local.query
+    // A parameter or variable of the function hides a constant of the same name.
+    if (call.in !== undefined && here.some((b) => b.in === call.in)) return undefined
+    const isShared = (f: FileFacts, b: BindingFact) => b.name === name && b.query !== undefined && (b.in === undefined || f.symbols.find((s) => s.id === b.in)?.kind === 'class')
+    const own = here.filter((b) => isShared(file, b))
+    if (own.length > 0) return own.length === 1 ? own[0]!.query : undefined
+    // Constants from another file: only when the name means one thing in the whole program.
+    const elsewhere = this.resolver.files.flatMap((f) => f.bindings.filter((b) => isShared(f, b)))
+    return elsewhere.length === 1 && /^[A-Z][A-Z0-9_]+$/.test(name) ? elsewhere[0]!.query : undefined
   }
 
   /** `repository.findById().orElseThrow` handles the result of a call that is already listed. */

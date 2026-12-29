@@ -11,6 +11,7 @@ import {
   Pencil,
   Activity,
   History,
+  Clock,
   Route,
   Copy,
   Eye,
@@ -18,6 +19,7 @@ import {
 import type { AalDocument } from '@artimus/aal-spec'
 import { ShareMenu } from '../share/ShareMenu'
 import { ExportMenu, type ExportFormat } from './ExportMenu'
+import type { FlowView } from './ApisPanel'
 
 export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
 export type EditorMode = 'edit' | 'simulate'
@@ -38,6 +40,9 @@ const STATUS_COLOR: Record<SaveState, string> = {
   error: '#f87171',
 }
 
+/** Long names give way before the buttons do. */
+const oneLine: React.CSSProperties = { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
+
 export function EditorTopBar({
   archName,
   systemName,
@@ -54,9 +59,9 @@ export function EditorTopBar({
   onBack,
   snapshotsOpen,
   onToggleSnapshots,
-  apiCount,
-  apisOpen,
-  onToggleApis,
+  flowCounts,
+  flowView,
+  onToggleFlows,
   onExport,
   exporting,
   getDocument,
@@ -77,9 +82,10 @@ export function EditorTopBar({
   onBack: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
-  apiCount: number
-  apisOpen: boolean
-  onToggleApis: () => void
+  flowCounts: Record<FlowView, number>
+  /** The open list, if any. */
+  flowView: FlowView | null
+  onToggleFlows: (view: FlowView) => void
   /** Export the current (including unsaved) document. Absent → disabled. */
   onExport?: (format: ExportFormat) => void
   exporting?: boolean
@@ -125,11 +131,11 @@ export function EditorTopBar({
       </button>
 
       <Boxes size={16} color="var(--color-accent)" />
-      <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-foreground)' }}>
+      <span title={archName} style={{ ...oneLine, fontSize: 14, fontWeight: 600, color: 'var(--color-foreground)' }}>
         {archName}
       </span>
       {systemName && (
-        <span style={{ fontSize: 12, color: 'var(--color-subtle)' }}>· {systemName}</span>
+        <span title={systemName} style={{ ...oneLine, flexShrink: 4, fontSize: 12, color: 'var(--color-subtle)' }}>· {systemName}</span>
       )}
 
       <div style={{ flex: 1 }} />
@@ -149,28 +155,8 @@ export function EditorTopBar({
 
       <ValidationBadge errorCount={errorCount} warningCount={warningCount} />
 
-      <button
-        type="button"
-        onClick={onToggleApis}
-        aria-pressed={apisOpen}
-        title="APIs and scheduled jobs found in the source code, and the path each one takes"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '6px 11px',
-          borderRadius: 8,
-          border: '1px solid var(--color-line)',
-          background: apisOpen ? 'var(--color-accent-muted)' : 'var(--color-surface)',
-          color: apisOpen ? 'var(--color-accent)' : 'var(--color-muted)',
-          fontSize: 12.5,
-          fontWeight: 600,
-          cursor: 'pointer',
-        }}
-      >
-        <Route size={15} />
-        APIs{apiCount > 0 ? ` ${apiCount}` : ''}
-      </button>
+      <FlowsButton view="apis" count={flowCounts.apis} open={flowView === 'apis'} onToggle={onToggleFlows} />
+      {(flowCounts.jobs > 0 || flowView === 'jobs') && <FlowsButton view="jobs" count={flowCounts.jobs} open={flowView === 'jobs'} onToggle={onToggleFlows} />}
 
       {!readOnly && (
       <button
@@ -226,7 +212,7 @@ export function EditorTopBar({
         <span
           style={{ width: 7, height: 7, borderRadius: '50%', background: STATUS_COLOR[saveState] }}
         />
-        <span style={{ color: STATUS_COLOR[saveState] }}>{STATUS_LABEL[saveState]}</span>
+        <span style={{ color: STATUS_COLOR[saveState], whiteSpace: 'nowrap' }}>{STATUS_LABEL[saveState]}</span>
       </span>
 
       <button
@@ -380,5 +366,33 @@ function ValidationBadge({
     <span style={{ ...style, color: '#34d399' }}>
       <CheckCircle2 size={14} /> Valid
     </span>
+  )
+}
+
+function FlowsButton({ view, count, open, onToggle }: { view: FlowView; count: number; open: boolean; onToggle: (view: FlowView) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle(view)}
+      aria-pressed={open}
+      title={view === 'jobs' ? 'Scheduled jobs found in the source code: when each runs, what it does, and its queries' : 'APIs found in the source code, and the path each one takes'}
+      style={{
+        display: 'flex',
+        whiteSpace: 'nowrap',
+        alignItems: 'center',
+        gap: 6,
+        padding: '6px 11px',
+        borderRadius: 8,
+        border: '1px solid var(--color-line)',
+        background: open ? 'var(--color-accent-muted)' : 'var(--color-surface)',
+        color: open ? 'var(--color-accent)' : 'var(--color-muted)',
+        fontSize: 12.5,
+        fontWeight: 600,
+        cursor: 'pointer',
+      }}
+    >
+      {view === 'jobs' ? <Clock size={15} /> : <Route size={15} />}
+      {view === 'jobs' ? 'Jobs' : 'APIs'}{count > 0 ? ` ${count}` : ''}
+    </button>
   )
 }

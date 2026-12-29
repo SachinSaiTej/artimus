@@ -35,7 +35,7 @@ const fromCode = parse({
   scenarios: [{ id: 'peak', name: 'Peak', workload: { entryComponentId: 'api', arrivalRatePerSec: 5 }, metadata: { note: PRIVATE } }],
   metadata: {
     [PRIVATE]: PRIVATE,
-    flows: [{ id: `${PRIVATE}#GET /orders`, kind: 'http', name: 'GET /orders', method: 'GET', path: '/orders', entry: 'api', file: PRIVATE, line: 9, steps: [{ from: 'api', to: 'db', label: 'select', file: PRIVATE, line: 12 }] }],
+    flows: [{ id: `${PRIVATE}#GET /orders`, kind: 'http', name: 'GET /orders', method: 'GET', path: '/orders', entry: 'api', description: PRIVATE, file: PRIVATE, line: 9, steps: [{ from: 'api', to: 'db', label: 'select', in: PRIVATE, query: { kind: 'sql', text: `select ${PRIVATE}` }, file: PRIVATE, line: 12 }] }],
   },
 })
 

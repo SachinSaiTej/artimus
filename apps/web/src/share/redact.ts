@@ -1,6 +1,6 @@
 /**
  * What a share link leaves out by default: file paths, line numbers, code evidence,
- * and any metadata we do not know. Only listed fields stay, so a field added later is
+ * queries, function names, descriptions from the code, and any metadata we do not know. Only listed fields stay, so a field added later is
  * private until someone decides otherwise. Component and API names stay.
  */
 import { readFlows, type AalDocument } from '@artimus/aal-spec'
@@ -21,11 +21,17 @@ function entityMetadata(metadata: Metadata): Metadata {
 
 export function withoutCodeDetails(doc: AalDocument): AalDocument {
   const { challenge } = doc.metadata
-  const flows = readFlows(doc).map(({ file: _file, line: _line, id: _id, steps, ...flow }, index) => ({
-    ...flow,
+  const flows = readFlows(doc).map(({ kind, name, method, path, timing, entry, gaps, steps }, index) => ({
     // Ids are built from file names.
     id: `flow-${index + 1}`,
-    steps: steps.map(({ file: _stepFile, line: _stepLine, ...step }) => step),
+    kind,
+    name,
+    ...(method ? { method } : {}),
+    ...(path ? { path } : {}),
+    ...(timing ? { timing } : {}),
+    entry,
+    steps: steps.map(({ from, to, label, async }) => ({ from, to, label, ...(async ? { async } : {}) })),
+    gaps,
   }))
   return {
     ...doc,

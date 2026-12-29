@@ -4,6 +4,7 @@
  * for Python and Java. Facts live in memory only: call arguments may contain
  * secrets, so they are never written out; only what is derived from them is.
  */
+import type { QueryFact } from './queries'
 import type { Timing } from './timing'
 
 export interface ImportFact {
@@ -29,8 +30,12 @@ export interface SymbolFact {
   parent?: string
   /** Declared base types and interfaces (classes only). */
   bases?: string[]
+  /** Names that bases are reached through: `models` in `class Order(models.Model)`. */
+  baseRoots?: string[]
   /** Declared return type (functions only). */
   returns?: string
+  /** First sentence of its documentation (functions only). */
+  purpose?: string
 }
 
 export interface CallFact {
@@ -44,6 +49,12 @@ export interface CallFact {
   closures: string[]
   /** Port-like integers passed directly. */
   ports: number[]
+  /** SQL passed directly, masked. */
+  sql?: QueryFact
+  /** Names that may hold the statement it runs. */
+  statementNames?: string[]
+  /** The whole expression it is part of, masked. */
+  code?: QueryFact
   line: number
   /** Enclosing symbol id; absent at file level. */
   in?: string
@@ -54,6 +65,8 @@ export interface AnnotationFact {
   name: string
   strings: string[]
   references: string[]
+  /** SQL in its arguments, masked: `@Query("select …")`. */
+  sql?: QueryFact
   line: number
   /** Annotated symbol id. */
   on?: string
@@ -70,6 +83,8 @@ export interface BindingFact {
   path?: string
   /** Configuration key injected into it: `@Value("${payments.url}")`. */
   configKey?: string
+  /** Statement it holds, masked: `QUERY = "select …"`. */
+  query?: QueryFact
   line: number
   in?: string
 }

@@ -62,6 +62,16 @@ export interface CodeEvidence {
   line: number
 }
 
+export interface FlowStep extends CodeEvidence {
+  fromKey: string
+  toKey: string
+  async?: boolean
+  /** Function the call is written in. */
+  in?: string
+  /** What a database step runs, with values masked. */
+  query?: { kind: 'sql' | 'code'; text: string }
+}
+
 /** The path of one API, message, or scheduled job through the system. */
 export interface DetectedFlow {
   /** Stable across re-ingests. */
@@ -73,10 +83,12 @@ export interface DetectedFlow {
   path?: string
   /** Scheduled jobs and background loops: `every 5 minutes`. */
   timing?: string
+  /** First sentence of the documentation of the function it runs. */
+  description?: string
   entryKey: string
   file: string
   line: number
-  steps: (CodeEvidence & { fromKey: string; toKey: string; async?: boolean })[]
+  steps: FlowStep[]
   /** What could not be followed, in plain words. */
   gaps: string[]
 }

@@ -255,8 +255,25 @@ export class Resolver {
         if (origin?.kind === 'library' && origin.library.kind !== 'web') found = origin.library
         else if (origin?.kind === 'class' && refKey(origin.ref) !== key) found = this.libraryOfClass(origin.ref, depth + 1)
       }
+      // `class Order(models.Model)`: only `models` is imported.
+      for (const root of ref.symbol.baseRoots ?? []) {
+        if (found) break
+        const origin = this.imported(ref.file, root, depth + 1)
+        if (origin?.kind === 'library' && origin.library.kind === 'store') found = origin.library
+      }
     }
     this.libraryCache.set(key, found ?? null)
+    return found
+  }
+
+  /** Methods with this name that the program wrote on classes built on a library. */
+  methodsOn(library: Library, name: string): Ref[] {
+    const found: Ref[] = []
+    for (const refs of this.classes.values())
+      for (const ref of refs) {
+        const method = this.members.get(refKey(ref))?.find((m) => m.name === name)
+        if (method && this.libraryOfClass(ref) === library) found.push({ file: ref.file, symbol: method })
+      }
     return found
   }
 
