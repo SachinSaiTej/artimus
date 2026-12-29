@@ -70,6 +70,9 @@ A snapshot of what the application does today. All features are **local-first**
   Selecting one enlarges the components on its path, highlights their connections,
   dims the rest, and lists each step with file and line, plus anything that could
   not be followed. Esc or empty canvas resets. View only: never an edit.
+- **Jobs in the editor:** the **Jobs** button lists every scheduled job with its timing and a
+  one-line summary of what it does. Selecting one shows its path, what it is for, and each
+  step with its database query, function, file, and line. API steps show queries too.
 - `--merge previous.aal.json` re-ingests into a hand-edited document: your edits
   win, new services are added, vanished ones are marked STALE (never deleted).
 
@@ -127,7 +130,7 @@ A snapshot of what the application does today. All features are **local-first**
 - **Challenges**: six briefs that start from a Client only and are graded on required
   parts, load, p99, errors, availability, and cost, with a reason for each failure.
 - **Share links**: a read-only copy of the design inside the link itself, no server.
-  Code locations are left out unless asked for. The visitor can simulate it and save a copy.
+  Code locations and queries are left out unless asked for. The visitor can simulate it and save a copy.
 
 ## Platform / quality
 

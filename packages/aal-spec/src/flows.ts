@@ -14,6 +14,10 @@ const step = z.object({
   file: z.string().optional(),
   line: z.number().optional(),
   async: z.boolean().optional(),
+  /** Function the call is written in. */
+  in: z.string().optional(),
+  /** What a database step runs: SQL, or the code that builds the query. Values are masked. */
+  query: z.object({ kind: z.enum(['sql', 'code']), text: z.string() }).optional(),
 })
 
 const flow = z.object({
@@ -24,6 +28,8 @@ const flow = z.object({
   path: z.string().optional(),
   /** How often a scheduled job or background loop runs. */
   timing: z.string().optional(),
+  /** What it is for, in the words of its author. */
+  description: z.string().optional(),
   /** Component that receives the request first. */
   entry: z.string(),
   file: z.string().optional(),

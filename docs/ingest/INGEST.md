@@ -165,8 +165,21 @@ Library rules live in `packages/ingest/src/code/libraries.ts`; adding one is one
 Each API, message listener, and scheduled job is followed through the services in
 the repository and stored in `metadata.flows` (`readFlows` in `@artimus/aal-spec`
 reads and checks it): `entry`, ordered `steps` (`from`, `to`, `label`, `file`,
-`line`, `async`), and `gaps`. Connections list the calls behind them in
+`line`, `async`, `in`, `query`), and `gaps`. Connections list the calls behind them in
 `metadata.calls`.
+
+### Queries
+
+A step that uses a database also says what it runs (`step.query`) and the function it is written in (`step.in`).
+
+- **SQL** (`kind: sql`): written in the call, kept in a variable or constant, or declared with `@Query` in Java.
+- **Code** (`kind: code`): for ORMs and other clients, the call as written, such as `Order.objects.filter(status="…")`.
+- Text and numbers inside a query are replaced by `?` or `…`, and SQL comments are removed: they can hold secrets or
+  personal data. Intervals and `limit` stay. Table and column names stay.
+- SQL put together at run time shows only what is written in the code. Both sides of an `if` are listed.
+- Not read: `.sql` files, MyBatis XML, stored procedures, and the SQL an ORM generates.
+
+The first sentence of a job's or API's own documentation is kept as `flow.description`.
 
 ### Scheduled jobs and background loops
 

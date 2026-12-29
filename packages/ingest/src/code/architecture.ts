@@ -5,7 +5,7 @@
  * file and line it came from, and whatever could not be followed is said so.
  */
 import { getComponentTypeDef } from '@artimus/aal-spec'
-import type { CodeEvidence, DetectedComponent, DetectedConnection, DetectedFlow, Detections, Provenance } from '../types'
+import type { CodeEvidence, DetectedComponent, DetectedConnection, DetectedFlow, FlowStep, Detections, Provenance } from '../types'
 import type { CallFact, FileFacts, UrlFact } from './facts'
 import { findEndpoints, joinPath, type Endpoint } from './endpoints'
 import { EffectReader, type Destination, type Effect } from './effects'
@@ -380,9 +380,20 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
 
   // ---- The path of every API -------------------------------------------------
 
+  /** `ReportService.cleanup`; inline functions count as the function around them. */
+  const functionName = (ref: Ref): string | undefined => {
+    let symbol: Ref['symbol'] | undefined = ref.symbol
+    while (symbol?.kind === 'closure') {
+      const { parent }: Ref['symbol'] = symbol
+      symbol = ref.file.symbols.find((s) => s.id === parent)
+    }
+    return symbol?.kind === 'function' ? symbol.id.split('@')[0] : undefined
+  }
+
   const flows: DetectedFlow[] = []
   const trace = (flow: DetectedFlow, service: Service, endpoint: Endpoint): void => {
-    const steps = new Set(flow.steps.map((s) => `${s.fromKey}>${s.toKey}>${s.label}`))
+    const stepId = (fromKey: string, toKey: string, e: CodeEvidence & Pick<FlowStep, 'query'>) => `${fromKey}>${toKey}>${e.label}>${e.query?.text ?? ''}`
+    const steps = new Set(flow.steps.map((s) => stepId(s.fromKey, s.toKey, s)))
     const entered = new Set<string>()
     const enter = (at: Service, e: Endpoint): void => {
       const id = `${at.key} ${e.kind} ${e.name}`
@@ -401,7 +412,7 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
           const { component, async, next, gap } = reach(at, item.effect)
           if (gap && !flow.gaps.includes(gap)) flow.gaps.push(gap)
           if (!component || component.key === from) continue
-          step(from, component.key, item.effect, async)
+          step(from, component.key, item.effect, async, functionName(ref))
           for (const n of next ?? []) {
             const consumer = n.endpoint.task ? n.service.workerKey : n.service.key
             if (async) step(component.key, consumer, { label: n.endpoint.name, file: n.endpoint.file, line: n.endpoint.line }, true)
@@ -416,11 +427,11 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
       }
       for (const ref of [e.handler, ...(e.also ?? [])]) walk(ref, 0)
     }
-    const step = (fromKey: string, toKey: string, e: CodeEvidence, async?: boolean): void => {
-      const id = `${fromKey}>${toKey}>${e.label}`
+    const step = (fromKey: string, toKey: string, e: CodeEvidence & Pick<FlowStep, 'query'>, async?: boolean, within?: string): void => {
+      const id = stepId(fromKey, toKey, e)
       if (fromKey === toKey || steps.has(id)) return
       steps.add(id)
-      flow.steps.push({ fromKey, toKey, label: e.label, file: e.file, line: e.line, ...(async ? { async } : {}) })
+      flow.steps.push({ fromKey, toKey, label: e.label, file: e.file, line: e.line, ...(async ? { async } : {}), ...(within ? { in: within } : {}), ...(e.query ? { query: { kind: e.query.kind, text: e.query.text } } : {}) })
     }
     enter(service, endpoint)
   }
@@ -444,6 +455,8 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
       if (task) flow.steps.push({ fromKey: to, toKey: service.workerKey, label: task.name, file: task.file, line: task.line, async: true })
       if (!endpoint.handler) flow.gaps.push(`${endpoint.name}: the function it runs was not found in this repository`)
     }
+    const purpose = (task ?? endpoint).handler?.symbol.purpose
+    if (purpose) flow.description = purpose
     trace(flow, service, task ?? endpoint)
     flows.push(flow)
   }

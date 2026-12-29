@@ -195,7 +195,7 @@ Setup: `git checkout milestone-11 && git pull && npm install && npm run dev`.
 
 1. `npm run ingest -- packages/ingest/fixtures/code/jobs -o jobs.aal.json`, then
    **Import JSON**. Expect 4 jobs. Select the timers component: **Runs on a schedule**
-   lists each with its timing. **APIs** shows them with a JOB badge.
+   lists each with its timing. **Jobs** lists them too.
 2. Ingest a project of your own that has scheduled jobs and compare.
 
 **Retries and circuit breakers**
@@ -224,3 +224,19 @@ Setup: `git checkout milestone-11 && git pull && npm install && npm run dev`.
 11. Open any design → **Share** → **Copy link**. Open it in a private window: you can
     look and simulate, but not change anything.
 12. **Save a copy**: it opens as your own, in the project "Shared with me".
+
+## Owner test list: job details (`feat/job-details`)
+
+Setup: `git checkout feat/job-details && git pull && npm install && npm run dev`.
+Diagrams made before this change have no queries: run `ingest` again.
+
+1. `npm run ingest -- packages/ingest/fixtures/code/jobs -o ~/Desktop/jobs.aal.json`, then
+   **Import JSON**. The top bar shows **APIs 3** (two APIs and the queued task) and **Jobs 4**.
+2. Click **Jobs**. Each job shows its timing and what it does, such as
+   "Calls api.exchange-rates.io · Writes to rates".
+3. Click `delete_old_reports`: its purpose, the `delete from reports …` query, and the function
+   and line it comes from. Its path lights up on the canvas.
+4. Click **APIs** → `GET /reports`: the query shows there too.
+5. Ingest a project of your own with scheduled jobs. Compare the queries with the code, and check
+   that no real values (names, emails, keys) appear in them.
+6. **Share** → open the link in a private window → **Jobs**: no queries, unless you ticked the box.

@@ -26,8 +26,10 @@ engine = create_engine("postgresql://app:${SECRET}@db/shop")
 
 @app.post("/orders")
 def create_order(order: dict):
+    """Uses token=${SECRET} for now."""
     cache.set("last", "${SECRET}")
-    engine.execute("insert into orders values (1)")
+    engine.execute("insert into orders values ('${SECRET}') -- ${SECRET}")
+    engine.execute(f"select * from orders where token = '${SECRET}'", {"k": "${SECRET}"})
     send_receipt.delay(order)
 `,
 }

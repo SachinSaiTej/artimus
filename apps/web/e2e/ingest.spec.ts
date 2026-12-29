@@ -128,8 +128,16 @@ test('scheduled jobs show their timing on the canvas, in the panel, and in the I
   await expect(page.getByTestId('schedules')).toContainText('refresh_ratesevery 5 minutes')
   await expect(page.getByTestId('schedules')).toContainText('send_digestMonday to Friday at 08:00')
 
-  await page.getByRole('button', { name: /^APIs \d+/ }).click()
-  await page.getByRole('button', { name: /JOB.*send_digest.*Monday to Friday/ }).click()
+  await expect(page.getByRole('button', { name: 'APIs 3' })).toBeVisible() // two APIs and the queued task
+  await page.getByRole('button', { name: 'Jobs 4' }).click()
+  const jobs = page.getByRole('complementary', { name: 'Jobs' })
+  await expect(jobs.getByRole('button', { name: /refresh_rates/ })).toContainText('Calls api.exchange-rates.io · Writes to rates')
+  await jobs.getByRole('button', { name: /delete_old_reports/ }).click()
+  await expect(jobs.getByText('Remove reports older than 90 days.')).toBeVisible()
+  await expect(jobs.getByTestId('step-query')).toHaveText("delete from reports where created_at < now() - interval '90 days'")
+  await expect(jobs.getByText('· delete_old_reports')).toBeVisible()
+
+  await jobs.getByRole('button', { name: /JOB.*send_digest.*Monday to Friday/ }).click()
   await expect(page.locator('[data-path="on"]')).toHaveCount(4) // timers, queue, worker, mail vendor
   await expect(page.getByTestId('api-steps').getByRole('listitem')).toHaveCount(3)
 })

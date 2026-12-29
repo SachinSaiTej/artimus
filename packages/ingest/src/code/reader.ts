@@ -8,6 +8,7 @@ import path from 'node:path'
 import { Language as Grammar, Parser, type Node } from 'web-tree-sitter'
 import { isSettingName, normalizeCallee, simpleType, urlsIn, type FileFacts, type SymbolFact } from './facts'
 import type { Language } from './languages'
+import { readCallCode, readNamedStatement, readPurpose, readStatement, type QueryFact } from './queries'
 import { readTimers } from './timers'
 
 type Kind = 'call' | 'import' | 'function' | 'closure' | 'class' | 'annotation' | 'binding' | 'string'
@@ -111,6 +112,7 @@ interface Binding {
   type?: string
   path?: string
   configKey?: string
+  query?: QueryFact
 }
 
 /** `x = f()`, `X x = new X()`, `def h(x: X = Depends(f))`, `with f() as x`. */
@@ -148,7 +150,8 @@ function readBinding(node: Node): Binding | undefined {
   // Java: `@Value("${payments.url}") String url` on a field or a parameter.
   const annotated = node.type === 'variable_declarator' ? node.parent : node.type === 'formal_parameter' ? node : null
   const configKey = annotated ? /@Value\(\s*(?:value\s*=\s*)?"[^"]*?\$\{([\w.-]+)/.exec(annotated.text)?.[1] : undefined
-  return { names, ...(from ? { from } : {}), ...(type ? { type } : {}), ...(path ? { path } : {}), ...(configKey ? { configKey } : {}) }
+  const query = readNamedStatement(value)
+  return { names, ...(from ? { from } : {}), ...(query ? { query } : {}), ...(type ? { type } : {}), ...(path ? { path } : {}), ...(configKey ? { configKey } : {}) }
 }
 
 function readImports(node: Node, language: Language): Omit<FileFacts['imports'][number], 'line'>[] {
@@ -229,12 +232,17 @@ export async function readSource(file: { path: string; text: string }, language:
       if (name) {
         const symbol = declare(node, kind, name, scope.symbol)
         const heritage = language === 'python' ? [node.childForFieldName('superclasses')] : children(node).filter((c) => HERITAGE.has(c.type))
-        const bases = heritage.flatMap((h) => (h ? h.text.replace(/<[^<>]*(?:<[^<>]*>[^<>]*)*>/g, '').replace(/\b(extends|implements)\b|[()]/g, ' ').split(',') : []))
-          .filter((b) => !b.includes('=')).map((b) => simpleType(b)).filter((b): b is string => Boolean(b))
+        const written = heritage.flatMap((h) => (h ? h.text.replace(/<[^<>]*(?:<[^<>]*>[^<>]*)*>/g, '').replace(/\[[^[\]]*(?:\[[^[\]]*\][^[\]]*)*\]/g, '').replace(/\b(extends|implements)\b|[()]/g, ' ').split(',') : []))
+          .filter((b) => !b.includes('=')).map((b) => b.trim())
+        const bases = written.map((b) => simpleType(b)).filter((b): b is string => Boolean(b))
         if (kind === 'class' && bases.length > 0) symbol.bases = bases
+        const roots = language === 'python' ? written.flatMap((b) => /^([a-z_]\w*)\./.exec(b)?.[1] ?? []) : []
+        if (kind === 'class' && roots.length > 0) symbol.baseRoots = roots
         const returned = kind === 'function' ? (node.childForFieldName('return_type') ?? (language === 'java' ? node.childForFieldName('type') : null)) : null
         const returns = returned ? simpleType(returned.text) : undefined
         if (returns && returns !== 'void' && returns !== 'None') symbol.returns = returns
+        const purpose = kind === 'function' ? readPurpose(node) : undefined
+        if (purpose) symbol.purpose = purpose
         next = { symbol, bodyStart: node.childForFieldName('body')?.startIndex ?? node.endIndex }
       }
     } else if (kind === 'closure') {
@@ -245,9 +253,10 @@ export async function readSource(file: { path: string; text: string }, language:
       if (target) {
         const args = target.childForFieldName('arguments')
         const { strings, references } = readArguments(args)
+        const sql = language === 'java' ? readStatement(args).query : undefined
         const raw = args ? target.text.slice(0, args.startIndex - target.startIndex) : target.text
         const annotates = language === 'java' && scope.symbol && node.startIndex < scope.bodyStart ? { on: scope.symbol.id } : {}
-        facts.annotations.push({ name: normalizeCallee(raw.replace(/^@/, '')), strings, references, line, ...annotates })
+        facts.annotations.push({ name: normalizeCallee(raw.replace(/^@/, '')), strings, references, ...(sql ? { sql } : {}), line, ...annotates })
         if (language === 'python') waiting.push(facts.annotations.length - 1)
       }
     } else if (kind === 'binding') {
@@ -266,7 +275,12 @@ export async function readSource(file: { path: string; text: string }, language:
     if (call) {
       const { strings, references, closures, ports } = readArguments(call.args)
       const ids = closures.map((c) => symbolIds.get(c.id)).filter((id): id is string => id !== undefined)
-      facts.calls.push({ callee: call.callee, strings, references, closures: ids, ports, line, ...inside })
+      const statement = readStatement(call.args)
+      const code = readCallCode(node)
+      facts.calls.push({
+        callee: call.callee, strings, references, closures: ids, ports, line, ...inside,
+        ...(statement.query ? { sql: statement.query } : {}), ...(statement.names.length ? { statementNames: statement.names } : {}), ...(code ? { code } : {}),
+      })
     }
   }
 

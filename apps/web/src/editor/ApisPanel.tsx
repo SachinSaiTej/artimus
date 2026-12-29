@@ -1,12 +1,17 @@
 /**
- * APIs found in the source code, grouped by the component that receives them.
+ * APIs or scheduled jobs found in the source code, grouped by the component they start in.
  * Selecting one shows its path on the canvas and lists each step with the file
  * and line it was read from.
  */
 import { useMemo, useState } from 'react'
-import { Route, Search, X } from 'lucide-react'
+import { Clock, Route, Search, X } from 'lucide-react'
 import type { AalFlow } from '@artimus/aal-spec'
 import { filterFlows } from './flow-path'
+import { flowActions, isHandover, stepAction } from './flow-summary'
+
+/** Which list the panel shows. */
+export type FlowView = 'apis' | 'jobs'
+export const inView = (view: FlowView) => (flow: AalFlow): boolean => (flow.kind === 'schedule') === (view === 'jobs')
 
 const METHOD_COLOR: Record<string, string> = {
   GET: '#34d399',
@@ -18,12 +23,15 @@ const METHOD_COLOR: Record<string, string> = {
 const KIND_LABEL: Record<AalFlow['kind'], string> = { http: 'ANY', grpc: 'gRPC', message: 'EVENT', schedule: 'JOB' }
 
 export function ApisPanel({
+  view,
   flows,
   selectedId,
   nameOf,
   onSelect,
   onClose,
 }: {
+  view: FlowView
+  /** Only the flows of this view. */
   flows: AalFlow[]
   selectedId: string | null
   nameOf: (id: string) => string
@@ -32,6 +40,8 @@ export function ApisPanel({
   onClose: () => void
 }) {
   const [query, setQuery] = useState('')
+  const title = view === 'jobs' ? 'Jobs' : 'APIs'
+  const Icon = view === 'jobs' ? Clock : Route
   const groups = useMemo(() => {
     const byEntry = new Map<string, AalFlow[]>()
     for (const f of filterFlows(flows, query, nameOf)) byEntry.set(f.entry, [...(byEntry.get(f.entry) ?? []), f])
@@ -40,9 +50,9 @@ export function ApisPanel({
 
   return (
     <aside
-      aria-label="APIs"
+      aria-label={title}
       style={{
-        width: 300,
+        width: view === 'jobs' ? 340 : 300,
         flexShrink: 0,
         display: 'flex',
         flexDirection: 'column',
@@ -52,18 +62,18 @@ export function ApisPanel({
       }}
     >
       <header style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 14px 8px' }}>
-        <Route size={16} color="var(--color-accent)" />
-        <span style={{ fontSize: 13.5, fontWeight: 700 }}>APIs</span>
+        <Icon size={16} color="var(--color-accent)" />
+        <span style={{ fontSize: 13.5, fontWeight: 700 }}>{title}</span>
         <span style={{ fontSize: 12, color: 'var(--color-subtle)' }}>{flows.length}</span>
         <div style={{ flex: 1 }} />
-        <button type="button" onClick={onClose} title="Close APIs" style={iconButton}>
+        <button type="button" onClick={onClose} title={`Close ${title}`} style={iconButton}>
           <X size={15} />
         </button>
       </header>
 
       {flows.length === 0 ? (
         <p style={{ ...note, padding: '4px 14px' }}>
-          No APIs or scheduled jobs in this architecture. They appear when it is created from Python or Java code with{' '}
+          No {view === 'jobs' ? 'scheduled jobs' : 'APIs'} in this architecture. They appear when it is created from Python or Java code with{' '}
           <code style={{ fontFamily: 'var(--font-mono)' }}>npm run ingest</code>.
         </p>
       ) : (
@@ -73,13 +83,13 @@ export function ApisPanel({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search APIs and jobs…"
-              aria-label="Search APIs"
+              placeholder={`Search ${title}…`}
+              aria-label={`Search ${title}`}
               style={searchInput}
             />
           </div>
           <div style={{ flex: 1, overflowY: 'auto', padding: '0 10px 14px' }}>
-            {groups.length === 0 && <p style={note}>No APIs match “{query.trim()}”.</p>}
+            {groups.length === 0 && <p style={note}>No {title} match “{query.trim()}”.</p>}
             {groups.map(([entry, items]) => (
               <section key={entry} style={{ marginBottom: 14 }}>
                 <h3 style={{ margin: 0, padding: '4px 6px', fontSize: 11, fontWeight: 600, color: 'var(--color-muted)' }}>{nameOf(entry)}</h3>
@@ -96,6 +106,7 @@ export function ApisPanel({
 }
 
 function FlowRow({ flow, open, nameOf, onToggle }: { flow: AalFlow; open: boolean; nameOf: (id: string) => string; onToggle: () => void }) {
+  const actions = flow.kind === 'schedule' ? flowActions(flow, nameOf) : []
   const badge = flow.method && flow.method !== 'ANY' ? flow.method : KIND_LABEL[flow.kind]
   return (
     <div style={{ borderRadius: 8, background: open ? 'var(--color-surface)' : 'transparent', border: `1px solid ${open ? 'var(--color-line)' : 'transparent'}` }}>
@@ -104,10 +115,22 @@ function FlowRow({ flow, open, nameOf, onToggle }: { flow: AalFlow; open: boolea
         <span style={{ overflowWrap: 'anywhere', fontFamily: 'var(--font-mono)', fontSize: 11.5, lineHeight: 1.4 }}>
           {flow.path ?? flow.name}
           {flow.timing && <span style={{ display: 'block', fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--color-muted)' }}>{flow.timing}</span>}
+          {flow.kind === 'schedule' && actions.length === 0 && !open && (
+            <span data-testid="job-summary" style={{ display: 'block', marginTop: 2, fontFamily: 'var(--font-sans)', fontSize: 11.5, color: 'var(--color-subtle)' }}>
+              No calls to other systems found
+            </span>
+          )}
+          {actions.length > 0 && !open && (
+            <span data-testid="job-summary" style={{ display: 'block', marginTop: 2, fontFamily: 'var(--font-sans)', fontSize: 11.5 }}>
+              {actions.slice(0, 3).join(' · ')}
+              {actions.length > 3 ? ` · ${actions.length - 3} more` : ''}
+            </span>
+          )}
         </span>
       </button>
       {open && (
         <div data-testid="api-steps" style={{ padding: '2px 10px 10px' }}>
+          {flow.description && <p style={{ ...note, padding: '0 0 8px', color: 'var(--color-foreground)' }}>{flow.description}</p>}
           {flow.steps.length === 0 ? (
             <p style={note}>Handled inside {nameOf(flow.entry)}; it calls nothing else.</p>
           ) : (
@@ -120,8 +143,13 @@ function FlowRow({ flow, open, nameOf, onToggle }: { flow: AalFlow; open: boolea
                       {nameOf(s.from)} → {nameOf(s.to)}
                     </span>
                     {s.async && <span style={{ marginLeft: 6, fontSize: 10.5, color: '#60a5fa' }}>async</span>}
-                    <span style={{ display: 'block', overflowWrap: 'anywhere', color: 'var(--color-muted)' }}>{s.label}</span>
-                    {s.file && <SourceLine file={s.file} line={s.line} />}
+                    <span style={{ display: 'block', overflowWrap: 'anywhere', color: 'var(--color-muted)' }}>{s.query && !isHandover(flow, s) ? stepAction(s, nameOf) : s.label}</span>
+                    {s.query && (
+                      <code data-testid="step-query" style={queryBlock}>
+                        {s.query.text}
+                      </code>
+                    )}
+                    {s.file && <SourceLine file={s.file} line={s.line} within={s.in} />}
                   </span>
                 </li>
               ))}
@@ -149,16 +177,33 @@ function FlowRow({ flow, open, nameOf, onToggle }: { flow: AalFlow; open: boolea
 }
 
 /** Java paths are long; the file name is what people look for, the full path is in the tooltip. */
-function SourceLine({ file, line }: { file: string; line?: number }) {
+function SourceLine({ file, line, within }: { file: string; line?: number; within?: string }) {
   return (
-    <span title={file} style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--color-subtle)' }}>
+    <span title={within ? `${file} · ${within}` : file} style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--color-subtle)' }}>
       {file.split('/').pop()}
       {line ? `:${line}` : ''}
+      {within ? ` · ${within}` : ''}
     </span>
   )
 }
 
 const note: React.CSSProperties = { margin: 0, padding: '2px 6px', fontSize: 12, lineHeight: 1.5, color: 'var(--color-subtle)' }
+
+const queryBlock: React.CSSProperties = {
+  display: 'block',
+  maxHeight: 180,
+  overflowY: 'auto',
+  margin: '4px 0',
+  padding: '6px 8px',
+  borderRadius: 6,
+  border: '1px solid var(--color-line)',
+  background: 'var(--color-background)',
+  fontFamily: 'var(--font-mono)',
+  fontSize: 11,
+  lineHeight: 1.5,
+  whiteSpace: 'pre-wrap',
+  overflowWrap: 'anywhere',
+}
 
 const iconButton: React.CSSProperties = {
   display: 'grid',
