@@ -10,6 +10,7 @@
  *    response time Rc = S / (1 − ρ). ρ ≥ 1 ⇒ overloaded (unbounded).
  *  - Latency follows SYNCHRONOUS edges only (async/replication decouple the caller);
  *    end-to-end latency is the slowest synchronous path from the entry.
+ *  - Retries add load: a steady-state estimate of tries per call (retry-load.ts).
  *  - Throughput is the entry rate scaled down by the tightest bottleneck (min 1/ρ).
  *
  * Deterministic ⇒ reproducible: same document + workload ⇒ identical result.
@@ -17,6 +18,7 @@
 import type { AalComponent, AalDocument, AalScenario, AalWorkload } from '@artimus/aal-spec'
 import { applyFaults } from './faults'
 import { buildGraph, topologicalOrder, type CompiledGraph } from './graph'
+import { estimateRetries, usesRetries } from './retry-load'
 import type {
   ComponentMetrics,
   ComponentStatus,
@@ -44,6 +46,7 @@ function propagateLoad(
   backEdges: Set<string>,
   entry: string,
   entryRate: number,
+  tries: ReadonlyMap<string, number> = new Map(),
 ): Map<string, number> {
   const load = new Map<string, number>()
   for (const id of graph.components.keys()) load.set(id, 0)
@@ -52,7 +55,7 @@ function propagateLoad(
     const incoming = load.get(id) ?? 0
     for (const edge of graph.outgoing.get(id) ?? []) {
       if (backEdges.has(edge.id)) continue
-      load.set(edge.to, (load.get(edge.to) ?? 0) + incoming * edge.callsPerRequest)
+      load.set(edge.to, (load.get(edge.to) ?? 0) + incoming * edge.callsPerRequest * (tries.get(edge.id) ?? 1))
     }
   }
   return load
@@ -131,6 +134,32 @@ function endToEndLatency(
   return visit(entry)
 }
 
+function retryWarnings(components: ComponentMetrics[], retries: NonNullable<SimulationResult['retries']>, graph: CompiledGraph): SimulationWarning[] {
+  const whole = (value: number) => Math.round(value).toLocaleString('en-US')
+  const nameOf = (id: string) => graph.components.get(id)?.name ?? id
+  const edges = new Map([...graph.outgoing.values()].flat().map((e) => [e.id, e]))
+  const out: SimulationWarning[] = []
+  for (const m of components) {
+    if (!m.retryRateRps || m.serviceRateRps === null || m.arrivalRateRps < m.serviceRateRps) continue
+    const normal = m.arrivalRateRps - m.retryRateRps
+    if (normal >= m.serviceRateRps) continue
+    out.push({
+      code: 'RETRY_OVERLOAD',
+      message: `Retries overload ${m.name}: ${whole(normal)} requests/s of normal load become ${whole(m.arrivalRateRps)}, more than its capacity of ${whole(m.serviceRateRps)}.`,
+      entityIds: [m.componentId, ...retries.filter((e) => edges.get(e.connectionId)?.to === m.componentId).map((e) => e.connectionId)],
+    })
+  }
+  for (const e of retries.filter((r) => r.breakerTrips)) {
+    const edge = edges.get(e.connectionId)!
+    out.push({
+      code: 'BREAKER_WOULD_OPEN',
+      message: `The circuit breaker from ${nameOf(edge.from)} to ${nameOf(edge.to)} would open, so its retries are not counted here. Use Stochastic mode to see it open and close.`,
+      entityIds: [e.connectionId],
+    })
+  }
+  return out
+}
+
 function emptyResult(
   scenarioId: string,
   seed: number,
@@ -189,10 +218,25 @@ export function simulateWorkload(
     })
   }
 
-  const load = propagateLoad(graph, order, backEdges, entry, entryRate)
-  const components = effectiveDoc.components.map((c) =>
-    componentMetrics(c, load.get(c.id) ?? 0, warningUtilization),
-  )
+  const normalLoad = propagateLoad(graph, order, backEdges, entry, entryRate)
+  let load = normalLoad
+  let retries: SimulationResult['retries']
+  if (usesRetries(graph)) {
+    let computedFor = ''
+    const estimates = estimateRetries(graph, order, backEdges, (component, tries) => {
+      const key = [...tries.values()].join()
+      if (key !== computedFor) [load, computedFor] = [propagateLoad(graph, order, backEdges, entry, entryRate, tries), key]
+      return componentMetrics(component, load.get(component.id) ?? 0, warningUtilization)
+    })
+    load = propagateLoad(graph, order, backEdges, entry, entryRate, new Map([...estimates].map(([id, e]) => [id, e.tries])))
+    retries = [...estimates.values()].filter((e) => e.tries > 1 + 1e-9 || e.breakerTrips)
+  }
+  const components = effectiveDoc.components.map((c) => {
+    const metrics = componentMetrics(c, load.get(c.id) ?? 0, warningUtilization)
+    const extra = metrics.arrivalRateRps - (normalLoad.get(c.id) ?? 0)
+    return extra > 1e-6 ? { ...metrics, retryRateRps: extra } : metrics
+  })
+  warnings.push(...retryWarnings(components, retries ?? [], graph))
 
   // Throughput: scale the entry rate by the tightest capped bottleneck (min 1/ρ).
   let minInverseRho = Infinity
@@ -226,6 +270,7 @@ export function simulateWorkload(
     },
     components,
     warnings,
+    ...(retries?.length ? { retries } : {}),
   }
 }
 

@@ -18,11 +18,14 @@ import {
   FileJson,
   Sparkles,
   LayoutTemplate,
+  Target,
 } from 'lucide-react'
 import { parseAalText } from '../persistence/io'
 import sampleAal from '../assets/ecommerce-checkout.aal.json'
 import { TEMPLATES, type TemplateInfo } from './templates'
 import { TemplateGallery } from './TemplateGallery'
+import { ChallengeGallery } from './ChallengeGallery'
+import { CHALLENGES, challengeStart, type ChallengeInfo } from '../challenges/challenges'
 import type { Architecture, ArtimusRepository, Project } from '../persistence/repository'
 
 export function Dashboard({
@@ -38,6 +41,7 @@ export function Dashboard({
   const [showArchived, setShowArchived] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showTemplates, setShowTemplates] = useState(false)
+  const [showChallenges, setShowChallenges] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const selected = projects.find((p) => p.id === selectedId) ?? null
@@ -126,6 +130,11 @@ export function Dashboard({
     return createFromBundled(t.raw, t.title, `Template "${t.title}"`)
   }
 
+  const startChallenge = (c: ChallengeInfo) => {
+    setShowChallenges(false)
+    return createFromBundled(challengeStart(c), c.title, `Challenge "${c.title}"`)
+  }
+
   const importFromFile = async (file: File) => {
     if (!selectedId) return
     setError(null)
@@ -204,6 +213,7 @@ export function Dashboard({
           onImportClick={() => fileInputRef.current?.click()}
           onLoadSample={loadSample}
           onOpenTemplates={() => setShowTemplates(true)}
+          onOpenChallenges={() => setShowChallenges(true)}
         />
       </div>
 
@@ -225,6 +235,15 @@ export function Dashboard({
             createFromTemplate(t).catch((err) => setError(String(err)))
           }}
           onClose={() => setShowTemplates(false)}
+        />
+      )}
+      {showChallenges && (
+        <ChallengeGallery
+          challenges={CHALLENGES}
+          onPick={(c) => {
+            startChallenge(c).catch((err) => setError(String(err)))
+          }}
+          onClose={() => setShowChallenges(false)}
         />
       )}
     </div>
@@ -428,6 +447,7 @@ function ArchitecturesPanel({
   onImportClick,
   onLoadSample,
   onOpenTemplates,
+  onOpenChallenges,
 }: {
   project: Project | null
   architectures: Architecture[]
@@ -438,6 +458,7 @@ function ArchitecturesPanel({
   onImportClick: () => void
   onLoadSample: () => void
   onOpenTemplates: () => void
+  onOpenChallenges: () => void
 }) {
   const [creating, setCreating] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -462,6 +483,9 @@ function ArchitecturesPanel({
         <div style={{ flex: 1 }} />
         <SecondaryButton onClick={onOpenTemplates}>
           <LayoutTemplate size={14} /> Templates
+        </SecondaryButton>
+        <SecondaryButton onClick={onOpenChallenges}>
+          <Target size={14} /> Challenges
         </SecondaryButton>
         <SecondaryButton onClick={onLoadSample}>
           <Sparkles size={14} /> Load sample

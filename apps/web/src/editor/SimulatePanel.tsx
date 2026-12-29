@@ -12,6 +12,8 @@ import {
   type AvailabilityReport,
   type ComponentEvidence,
   type ComponentMetrics,
+  type ConnectionOutcome,
+  type CostReport,
   type Fault,
   type MetricKey,
   type SimulationResult,
@@ -19,6 +21,7 @@ import {
   type StochasticResult,
 } from '@artimus/simulation-engine'
 import { STATUS_COLOR, formatUtilization } from './sim-view'
+import { CostCard } from './CostCard'
 import { SweepChart } from './SweepChart'
 import { TimeSeriesChart, type ShadedWindow } from './TimeSeriesChart'
 import { describeFault } from './fault-view'
@@ -66,6 +69,7 @@ export function SimulatePanel({
   selectedComponentId,
   evidence,
   availability,
+  cost,
   faults,
   labelFor,
   onEntryChange,
@@ -89,9 +93,12 @@ export function SimulatePanel({
   engine,
   onEngineChange,
   stochastic,
+  readOnly = false,
 }: {
   engine: SimEngine
   onEngineChange: (engine: SimEngine) => void
+  /** A shared design: simulate freely, save nothing. */
+  readOnly?: boolean
   stochastic: StochasticPanelState
   entryId: string | null
   rate: number
@@ -106,6 +113,8 @@ export function SimulatePanel({
   evidence: ComponentEvidence | null
   /** Static availability / SPOF report for the current entry. */
   availability: AvailabilityReport | null
+  /** Estimated monthly cost at the current rate. */
+  cost: CostReport | null
   faults: Fault[]
   labelFor: (id: string) => string
   onEntryChange: (id: string) => void
@@ -146,6 +155,8 @@ export function SimulatePanel({
         fontFamily: 'var(--font-sans)',
       }}
     >
+      {/* One scroll area: with failures and scenarios listed, a results pane of its own would get no height. */}
+      <div data-testid="simulate-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
       {/* Controls */}
       <div style={{ padding: 14, borderBottom: '1px solid var(--color-line)' }}>
         <div
@@ -273,30 +284,20 @@ export function SimulatePanel({
         onClear={onClearFaults}
       />
 
-      <ScenarioRunsPanel
-        scenarios={scenarios}
-        runs={runs}
-        canSave={shown !== null}
-        onSaveScenario={onSaveScenario}
-        onApplyScenario={onApplyScenario}
-        onDeleteScenario={onDeleteScenario}
-        onSaveRun={onSaveRun}
-        onApplyRun={onApplyRun}
-        onDeleteRun={onDeleteRun}
-        onClearRuns={onClearRuns}
-      />
-
       {/* Results */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: 14 }}>
+      <div style={{ padding: 14, borderBottom: '1px solid var(--color-line)' }}>
         {isStochastic ? (
-          <StochasticResults
-            state={stochastic}
-            faults={faults}
-            labelFor={labelFor}
-            selected={selected as StochasticComponentMetrics | null}
-            selectedComponentId={selectedComponentId}
-            onFocusEntity={onFocusEntity}
-          />
+          <>
+            <StochasticResults
+              state={stochastic}
+              faults={faults}
+              labelFor={labelFor}
+              selected={selected as StochasticComponentMetrics | null}
+              selectedComponentId={selectedComponentId}
+              onFocusEntity={onFocusEntity}
+            />
+            {stochastic.result && cost && <CostCard report={cost} onFocusEntity={onFocusEntity} />}
+          </>
         ) : !result ? (
           <div style={{ fontSize: 12.5, color: 'var(--color-subtle)' }}>
             Set a workload and run to see utilization, latency, and bottlenecks.
@@ -306,6 +307,7 @@ export function SimulatePanel({
             {selected && <DrillDown metrics={selected} evidence={evidence} />}
             <Summary result={result} baseline={baseline} comparisonLabel={comparisonLabel} />
             {availability && <AvailabilityCard report={availability} onFocusEntity={onFocusEntity} />}
+            {cost && <CostCard report={cost} onFocusEntity={onFocusEntity} />}
             {sweep && sweep.points.length > 1 && (
               <div style={{ margin: '14px 0' }}>
                 <SweepChart sweep={sweep} currentRate={rate} />
@@ -332,6 +334,22 @@ export function SimulatePanel({
             </details>
           </>
         )}
+      </div>
+
+      <ScenarioRunsPanel
+        scenarios={scenarios}
+        runs={runs}
+        canSave={shown !== null}
+        readOnly={readOnly}
+        onSaveScenario={onSaveScenario}
+        onApplyScenario={onApplyScenario}
+        onDeleteScenario={onDeleteScenario}
+        onSaveRun={onSaveRun}
+        onApplyRun={onApplyRun}
+        onDeleteRun={onDeleteRun}
+        onClearRuns={onClearRuns}
+      />
+
       </div>
 
       <div
@@ -677,6 +695,7 @@ const secondaryBtn: React.CSSProperties = {
 const pct = (v: number) => `${Math.round(v * 1000) / 10}%`
 const WARMUP_SHADE = 'color-mix(in srgb, var(--color-subtle) 14%, transparent)'
 const FAULT_SHADE = 'color-mix(in srgb, #f87171 16%, transparent)'
+const BREAKER_SHADE = 'color-mix(in srgb, #a78bfa 22%, transparent)'
 
 function StochasticResults({
   state,
@@ -719,6 +738,7 @@ function StochasticResults({
         label: describeFault(f, labelFor),
       }
     }),
+    ...r.outcomes.flatMap((o) => (o.breakerOpen ?? []).map((w) => ({ ...w, color: BREAKER_SHADE, label: `breaker open: ${labelFor(o.connectionId)}` }))),
   ]
   const b = r.timeSeries.buckets
   const queued = r.components
@@ -756,6 +776,9 @@ function StochasticResults({
       <Metric label="Latency p50 / p95 / p99" value={s.latency ? `${fmt(s.latency.p50Ms)} / ${fmt(s.latency.p95Ms)} / ${fmt(s.latency.p99Ms)} ms` : '—'} delta={null} />
       <Metric label="Dropped (queue full)" value={s.droppedRequests.toLocaleString('en-US')} delta={null} />
       <Metric label="Timed-out calls" value={s.timedOutCalls.toLocaleString('en-US')} delta={null} />
+      {s.retriedCalls > 0 && <Metric label="Retries" value={s.retriedCalls.toLocaleString('en-US')} delta={null} />}
+      {s.rejectedCalls > 0 && <Metric label="Rejected by circuit breakers" value={s.rejectedCalls.toLocaleString('en-US')} delta={null} />}
+      {s.degradedRequests > 0 && <Metric label="Answered without an optional part" value={pct(s.degradedRequests / Math.max(1, s.offeredRequests))} delta={null} />}
 
       <TimeSeriesChart
         testId="chart-latency"
@@ -790,6 +813,17 @@ function StochasticResults({
           series={[{ label: 'errors', color: '#f87171', values: b.map((x) => x.errorRate * 100) }]}
         />
       )}
+      {s.retriedCalls > 0 && (
+        <TimeSeriesChart
+          testId="chart-retries"
+          title="Retries / sec"
+          unit=" rps"
+          bucketSeconds={r.timeSeries.bucketSeconds}
+          totalSeconds={total}
+          windows={windows}
+          series={[{ label: 'retries', color: '#a78bfa', values: b.map((x) => x.retriesPerSecond) }]}
+        />
+      )}
       {queued.length > 0 && (
         <TimeSeriesChart
           testId="chart-queue"
@@ -806,6 +840,7 @@ function StochasticResults({
         />
       )}
 
+      <FailingConnections outcomes={r.outcomes} labelFor={labelFor} onFocusEntity={onFocusEntity} />
       <ComponentList result={r} onFocusEntity={onFocusEntity} selectedId={selectedComponentId} />
       {r.warnings.length > 0 && (
         <div style={{ marginTop: 14 }}>
@@ -817,6 +852,41 @@ function StochasticResults({
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+/** Connections where calls failed, were retried, or were rejected by a breaker. */
+function FailingConnections({ outcomes, labelFor, onFocusEntity }: { outcomes: ConnectionOutcome[]; labelFor: (id: string) => string; onFocusEntity: (id: string) => void }) {
+  const shown = outcomes.filter((o) => o.failed + o.retries + o.rejected > 0).sort((a, b) => b.failed + b.rejected - a.failed - a.rejected).slice(0, 8)
+  if (shown.length === 0) return null
+  const n = (value: number) => value.toLocaleString('en-US')
+  return (
+    <div data-testid="failing-connections" style={{ marginTop: 14 }}>
+      <div style={{ ...labelStyle, marginBottom: 4 }}>Failing connections</div>
+      {shown.map((o) => {
+        const open = (o.breakerOpen ?? []).reduce((sum, w) => sum + w.toSeconds - w.fromSeconds, 0)
+        return (
+          <button
+            key={o.connectionId}
+            type="button"
+            onClick={() => onFocusEntity(o.connectionId)}
+            style={{ display: 'block', width: '100%', padding: '6px 0', border: 'none', borderBottom: '1px solid var(--color-line)', background: 'transparent', color: 'var(--color-foreground)', textAlign: 'left', cursor: 'pointer', fontSize: 12, lineHeight: 1.5 }}
+          >
+            <span style={{ fontWeight: 600 }}>{labelFor(o.connectionId)}</span>
+            <span style={{ display: 'block', fontSize: 11, color: 'var(--color-muted)' }}>
+              {n(o.failed)} of {n(o.calls)} calls failed{o.timedOut > 0 && ` (${n(o.timedOut)} timed out)`}
+              {o.retries > 0 && ` · ${n(o.retries)} were retries`}
+              {o.rejected > 0 && ` · ${n(o.rejected)} rejected`}
+            </span>
+            {open > 0 && (
+              <span style={{ display: 'block', fontSize: 11, color: '#a78bfa' }}>
+                Breaker opened {o.breakerOpen!.length === 1 ? 'once' : `${o.breakerOpen!.length} times`}, open for {open.toFixed(1)} s
+              </span>
+            )}
+          </button>
+        )
+      })}
     </div>
   )
 }

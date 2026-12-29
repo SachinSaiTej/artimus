@@ -22,6 +22,8 @@ const flow = z.object({
   name: z.string(),
   method: z.string().optional(),
   path: z.string().optional(),
+  /** How often a scheduled job or background loop runs. */
+  timing: z.string().optional(),
   /** Component that receives the request first. */
   entry: z.string(),
   file: z.string().optional(),

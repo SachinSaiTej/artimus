@@ -17,8 +17,8 @@ const docWith = (version: string, config: Record<string, unknown> = {}, fault: R
 
 describe('AAL 1.1', () => {
   it('new documents are 1.1; 1.0 documents stay valid unchanged', () => {
-    expect(AAL_VERSION).toBe('1.1')
-    expect(createEmptyAalDocument({ id: 's', name: 'S' }).aalVersion).toBe('1.1')
+    expect(AAL_VERSION).toBe('1.2')
+    expect(createEmptyAalDocument({ id: 's', name: 'S' }).aalVersion).toBe('1.2')
     const old = parseAalDocument(docWith('1.0'))
     expect(old.ok).toBe(true)
     if (old.ok) expect(old.document.aalVersion).toBe('1.0')

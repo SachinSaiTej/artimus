@@ -26,6 +26,7 @@ export const RESOURCE_RULES: Readonly<Record<string, ResourceRule>> = {
   aws_ecs_service: { type: 'service', replicasFrom: ['desired_count'] },
   aws_lambda_function: { type: 'serverless_function' },
   aws_scheduler_schedule: { type: 'scheduler' },
+  aws_cloudwatch_event_rule: { type: 'scheduler' },
   // AWS — data
   aws_db_instance: { type: 'relational_database' },
   aws_rds_cluster: { type: 'relational_database' },

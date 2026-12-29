@@ -1,0 +1,6 @@
+fastapi
+apscheduler
+celery
+httpx
+sqlalchemy
+psycopg2

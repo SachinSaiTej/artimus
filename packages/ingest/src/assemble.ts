@@ -14,7 +14,7 @@ import {
   type AalDocument,
   type ValidationIssue,
 } from '@artimus/aal-spec'
-import type { DetectedComponent, DetectedFlow, Detections } from './types'
+import type { DetectedComponent, DetectedFlow, Detections, Provenance } from './types'
 
 export const USERS_KEY = 'synthetic:users'
 export const BASELINE_SCENARIO_ID = 'ingested-baseline'
@@ -41,7 +41,8 @@ function uniqueId(base: string, taken: Set<string>): string {
 
 function isEntryCandidate(type: string): boolean {
   const behavior = getComponentTypeDef(type)?.simulationBehavior
-  return behavior === 'router' || behavior === 'compute'
+  // Schedulers start work themselves; users do not call them.
+  return type !== 'scheduler' && (behavior === 'router' || behavior === 'compute')
 }
 
 export interface AssembleOptions {
@@ -83,7 +84,7 @@ export function assemble(detections: Detections, options: AssembleOptions): { do
         type: c.type,
         ...(c.protocol ? { protocol: c.protocol } : {}),
         config: {},
-        metadata: { source: c.source, ...(c.calls ? { calls: c.calls } : {}), ...(c.unreached ? { unreached: true } : {}) },
+        metadata: { source: provenanceOf(c.source), ...(c.calls ? { calls: c.calls } : {}), ...(c.unreached ? { unreached: true } : {}) },
       },
     })
   }
@@ -124,6 +125,12 @@ export function assemble(detections: Detections, options: AssembleOptions): { do
     commands.push(baselineScenario(usersId))
   }
 
+  if (!detectedClient && entries.length === 0) {
+    // Nothing but scheduled work: the clock is what starts it.
+    const clock = components.find((c) => c.type === 'scheduler')
+    if (clock) commands.push(baselineScenario(idByKey.get(clock.key)!, 1))
+  }
+
   const base = createEmptyAalDocument({
     id: slug(options.systemId),
     name: options.systemName,
@@ -137,6 +144,14 @@ export function assemble(detections: Detections, options: AssembleOptions): { do
   return { doc: { ...result.doc, metadata: { ...result.doc.metadata, createdWith: 'artimus ingest', ...(flows.length ? { flows } : {}) } }, idByKey }
 }
 
+/**
+ * Only these fields may leave the reader. Its records also hold literals from the
+ * source code, which can be secrets, and a structural type lets extra fields through.
+ */
+function provenanceOf({ file, line, detector, confidence, evidence }: Provenance): Provenance {
+  return { file, line, detector, confidence, evidence }
+}
+
 /** Flows as stored in `metadata.flows`: component keys become component ids. */
 function toFlow({ entryKey, steps, ...flow }: DetectedFlow, idByKey: Map<string, string>): Record<string, unknown> {
   return {
@@ -146,13 +161,13 @@ function toFlow({ entryKey, steps, ...flow }: DetectedFlow, idByKey: Map<string,
   }
 }
 
-function baselineScenario(entryComponentId: string): AalCommand {
+function baselineScenario(entryComponentId: string, arrivalRatePerSec = BASELINE_RATE_RPS): AalCommand {
   return {
     op: 'addScenario',
     scenario: {
       id: BASELINE_SCENARIO_ID,
       name: 'Ingested baseline',
-      workload: { entryComponentId, arrivalRatePerSec: BASELINE_RATE_RPS },
+      workload: { entryComponentId, arrivalRatePerSec },
       seed: 42,
       durationSeconds: 60,
       faults: [],
@@ -177,10 +192,11 @@ function toComponent(detected: DetectedComponent, id: string, takenNames: Set<st
     name: uniqueName(detected.name, takenNames),
     config: { ...base.config, ...(detected.replicas ? { replicas: detected.replicas } : {}) },
     metadata: {
-      source: detected.source,
+      source: provenanceOf(detected.source),
       ingest: { key: detected.key, ...(assumed.length ? { assumedConfig: assumed } : {}) },
       ...(detected.provider ? { provider: detected.provider } : {}),
       ...(detected.code ? { code: detected.code } : {}),
+      ...(detected.schedules ? { schedules: detected.schedules } : {}),
       ...(detected.outside ? { outside: true } : {}),
     },
   }

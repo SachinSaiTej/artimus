@@ -114,3 +114,22 @@ test('a system no API uses is labelled on the canvas and explained in the Inspec
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('provenance').getByText('no API or job was found that uses it')).toBeVisible()
 })
+
+test('scheduled jobs show their timing on the canvas, in the panel, and in the Inspector', async ({ page }) => {
+  const { doc } = await ingestDirectory(path.resolve(import.meta.dirname, '../../../packages/ingest/fixtures/code/jobs'), { systemName: 'Reports' })
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'artimus-e2e-jobs-')), 'reports.aal.json')
+  writeFileSync(file, serializeAalDocument(doc))
+
+  await createProject(page)
+  await page.locator('input[type="file"]').setInputFiles(file)
+  const timers = nodes(page).filter({ hasText: 'reports timers' })
+  await expect(timers.getByText('4 jobs')).toBeVisible()
+  await timers.click()
+  await expect(page.getByTestId('schedules')).toContainText('refresh_ratesevery 5 minutes')
+  await expect(page.getByTestId('schedules')).toContainText('send_digestMonday to Friday at 08:00')
+
+  await page.getByRole('button', { name: /^APIs \d+/ }).click()
+  await page.getByRole('button', { name: /JOB.*send_digest.*Monday to Friday/ }).click()
+  await expect(page.locator('[data-path="on"]')).toHaveCount(4) // timers, queue, worker, mail vendor
+  await expect(page.getByTestId('api-steps').getByRole('listitem')).toHaveCount(3)
+})

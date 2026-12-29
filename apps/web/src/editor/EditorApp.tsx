@@ -65,6 +65,7 @@ import {
 } from './history'
 import {
   computeAvailability,
+  estimateCost,
   explainComponent,
   simulateWorkload,
   type Fault,
@@ -75,6 +76,9 @@ import { SimulatePanel, type SimEngine, type StochasticPanelState } from './Simu
 import { runStochastic, type StochasticRun } from './stochastic-runner'
 import { VersionsPanel } from './VersionsPanel'
 import { ApisPanel } from './ApisPanel'
+import { ChallengePanel } from '../challenges/ChallengePanel'
+import { challengeOf } from '../challenges/challenges'
+import { sampleSolution } from '../challenges/solution'
 import { flowPath, highlightEdges, highlightNodes } from './flow-path'
 import { DEFAULT_ARRIVAL_RATE_RPS, pickDefaultEntry } from './sim-view'
 import { computeImpactedComponents } from './fault-view'
@@ -87,12 +91,19 @@ export function EditorApp({
   repo,
   architectureId,
   onBack,
+  onOpenArchitecture,
+  shared,
 }: {
   repo: ArtimusRepository
   architectureId: string
   onBack: () => void
+  onOpenArchitecture: (id: string) => void
+  /** Set when showing someone's share link: nothing can be changed. */
+  shared?: { onSaveCopy: () => void }
 }) {
+  const readOnly = shared !== undefined
   const docRef = useRef<AalDocument | null>(null)
+  const projectIdRef = useRef('')
 
   const [nodes, setNodes, onNodesChange] = useNodesState<ComponentNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
@@ -161,6 +172,8 @@ export function EditorApp({
           return
         }
         docRef.current = arch.aal
+        projectIdRef.current = arch.projectId
+        setSimRate(challengeOf(arch.aal)?.requestsPerSecond ?? DEFAULT_ARRIVAL_RATE_RPS)
         const graph = documentToGraph(arch.aal)
         setNodes(graph.nodes)
         setEdges(graph.edges)
@@ -239,7 +252,7 @@ export function EditorApp({
   const dispatch = useCallback(
     (command: AalCommand): AalDocument | null => {
       const doc = docRef.current
-      if (!doc) return null
+      if (!doc || readOnly) return null
       const result = applyCommand(doc, command)
       if (!result.ok) {
         setRejection(result.issues)
@@ -255,7 +268,7 @@ export function EditorApp({
       markDirty()
       return result.doc
     },
-    [recordBefore, bumpDoc, markDirty],
+    [readOnly, recordBefore, bumpDoc, markDirty],
   )
 
   /** ELK layered layout as ONE undo step (a batch of moveComponent). ELK loads on first use. */
@@ -383,6 +396,14 @@ export function EditorApp({
     return entry ? computeAvailability(doc, entry) : null
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, simEntry, docVersion])
+
+  const cost = useMemo(() => {
+    const doc = docRef.current
+    if (!doc || mode !== 'simulate') return null
+    const entry = simEntry ?? pickDefaultEntry(doc)
+    return entry ? estimateCost(doc, { entryComponentId: entry, arrivalRatePerSec: simRate }) : null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, simEntry, simRate, docVersion])
 
   useEffect(() => {
     const spof = new Set(availability?.spofIds ?? [])
@@ -731,20 +752,39 @@ export function EditorApp({
     [setNodes, setEdges],
   )
 
-  const handleSave = useCallback(async () => {
+  const handleSave = useCallback(async (): Promise<boolean> => {
     const doc = docRef.current
-    if (!doc) return
+    if (!doc) return false
     setSaveState('saving')
     try {
       const merged = applyNodePositions(doc, nodes)
       const saved = await repo.saveArchitecture(architectureId, merged)
       docRef.current = saved.aal
       setSaveState('saved')
+      return true
     } catch (error) {
       console.error('[editor] save failed', error)
       setSaveState('error')
+      return false
     }
   }, [repo, architectureId, nodes])
+
+  /** What is on screen, unsaved edits and positions included. */
+  const currentDocument = useCallback(
+    () => (docRef.current ? applyNodePositions(docRef.current, nodesRef.current) : null),
+    [],
+  )
+
+  // --- Challenge ---
+  const challenge = challengeOf(docRef.current)
+  /** Saves first: opening the solution leaves this design. */
+  const openSolution = useCallback(async () => {
+    const current = challengeOf(docRef.current)
+    if (!current || !(await handleSave())) return
+    const aal = sampleSolution(current)
+    const arch = await repo.createArchitecture({ projectId: projectIdRef.current, name: aal.system.name, aal })
+    onOpenArchitecture(arch.id)
+  }, [handleSave, repo, onOpenArchitecture])
 
   // --- Snapshots (version history) ---
   /** Export exactly what the user sees: current doc incl. unsaved edits + live node positions. */
@@ -973,6 +1013,8 @@ export function EditorApp({
       onToggleApis={toggleApis}
       onExport={handleExport}
       exporting={exporting}
+      getDocument={currentDocument}
+      onSaveCopy={shared?.onSaveCopy}
     >
       {rejection && <RejectionBanner issues={rejection} onDismiss={() => setRejection(null)} />}
       {exportError && (
@@ -986,7 +1028,22 @@ export function EditorApp({
         {showApis ? (
           <ApisPanel flows={flows} selectedId={flowId} nameOf={componentName} onSelect={setFlowId} onClose={toggleApis} />
         ) : (
-          <Palette />
+          !readOnly && <Palette />
+        )}
+        {challenge && (
+          <ChallengePanel
+            challenge={challenge}
+            docVersion={docVersion}
+            getDocument={() => docRef.current}
+            onFocusEntity={focusEntity}
+            onOpenSolution={
+              readOnly
+                ? undefined
+                : () => {
+                    openSolution().catch((e) => console.error('[editor] sample solution failed', e))
+                  }
+            }
+          />
         )}
         <ReactFlowProvider>
           <Canvas
@@ -1003,6 +1060,7 @@ export function EditorApp({
             onAutoLayout={handleAutoLayout}
             onPaneClick={clearFlow}
             focusIds={path?.components}
+            readOnly={readOnly}
           />
         </ReactFlowProvider>
         {mode === 'simulate' ? (
@@ -1018,6 +1076,7 @@ export function EditorApp({
             selectedComponentId={selIds.nodes[0] ?? null}
             evidence={evidence}
             availability={availability}
+            cost={cost}
             faults={simFaults}
             labelFor={labelFor}
             onEntryChange={setSimEntry}
@@ -1026,6 +1085,7 @@ export function EditorApp({
             engine={simEngine}
             onEngineChange={setSimEngine}
             stochastic={stochasticState}
+            readOnly={readOnly}
             onFocusEntity={focusEntity}
             onSetBaseline={() => setSimBaseline(simResult)}
             onClearBaseline={() => setSimBaseline(null)}
@@ -1051,6 +1111,8 @@ export function EditorApp({
             onComponentChange={handleComponentChange}
             onConnectionChange={handleConnectionChange}
             onFocusEntity={focusEntity}
+            challenge={challenge !== undefined}
+            readOnly={readOnly}
           />
         )}
         {showVersions && (
@@ -1093,6 +1155,8 @@ function Frame({
   onToggleApis,
   onExport,
   exporting,
+  getDocument,
+  onSaveCopy,
   children,
 }: {
   archName: string
@@ -1115,6 +1179,8 @@ function Frame({
   onToggleApis: () => void
   onExport?: (format: ExportFormat) => void
   exporting?: boolean
+  getDocument?: () => AalDocument | null
+  onSaveCopy?: () => void
   children: React.ReactNode
 }) {
   return (
@@ -1148,6 +1214,8 @@ function Frame({
         onToggleApis={onToggleApis}
         onExport={onExport}
         exporting={exporting}
+        getDocument={getDocument}
+        onSaveCopy={onSaveCopy}
       />
       {children}
     </div>

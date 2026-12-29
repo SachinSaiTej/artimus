@@ -61,6 +61,7 @@ export function Canvas({
   onAutoLayout,
   onPaneClick,
   focusIds,
+  readOnly = false,
 }: {
   nodes: ComponentNodeType[]
   edges: Edge[]
@@ -78,6 +79,8 @@ export function Canvas({
   onPaneClick?: () => void
   /** Bring these components into view whenever the set changes. */
   focusIds?: ReadonlySet<string>
+  /** Look, select, and zoom only. */
+  readOnly?: boolean
 }) {
   const { screenToFlowPosition, deleteElements, fitView } = useReactFlow()
   useEffect(() => {
@@ -158,7 +161,9 @@ export function Canvas({
         nodeTypes={nodeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
         colorMode="dark"
-        deleteKeyCode={['Backspace', 'Delete']}
+        deleteKeyCode={readOnly ? null : ['Backspace', 'Delete']}
+        nodesDraggable={!readOnly}
+        nodesConnectable={!readOnly}
         minZoom={0.15}
         fitView
         fitViewOptions={{ padding: 0.3, maxZoom: 1 }}
@@ -169,7 +174,7 @@ export function Canvas({
         <MiniMap pannable zoomable style={{ background: 'var(--color-surface)' }} />
       </ReactFlow>
 
-      {onAutoLayout && nodes.length > 1 && (
+      {!readOnly && onAutoLayout && nodes.length > 1 && (
         <button
           type="button"
           onClick={() => void autoLayout()}
@@ -190,7 +195,7 @@ export function Canvas({
         </button>
       )}
 
-      {selectedCount > 0 && (
+      {!readOnly && selectedCount > 0 && (
         <div
           style={{
             position: 'absolute',

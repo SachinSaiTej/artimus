@@ -87,7 +87,7 @@ export async function mergeIngest(previous: AalDocument, fresh: AalDocument): Pr
       commands.push({
         op: 'updateComponent',
         id: existing.id,
-        patch: { metadata: { ingest, source: f.metadata.source ?? null, provider: f.metadata.provider ?? null, code: f.metadata.code ?? null, outside: f.metadata.outside ?? null } },
+        patch: { metadata: { ingest, source: f.metadata.source ?? null, provider: f.metadata.provider ?? null, code: f.metadata.code ?? null, schedules: f.metadata.schedules ?? null, outside: f.metadata.outside ?? null } },
       })
       if (prevIngest.stale) summary.revived.push(existing.id)
       else summary.refreshed.push(existing.id)

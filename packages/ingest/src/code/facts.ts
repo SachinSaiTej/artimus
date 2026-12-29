@@ -4,6 +4,8 @@
  * for Python and Java. Facts live in memory only: call arguments may contain
  * secrets, so they are never written out; only what is derived from them is.
  */
+import type { Timing } from './timing'
+
 export interface ImportFact {
   /** As written: `app.services.orders`, `org.springframework.web.client.RestClient`. */
   module: string
@@ -93,6 +95,23 @@ export interface UrlFact {
   in?: string
 }
 
+/** A scheduled job or background loop, and what it runs. */
+export interface TimerFact {
+  timing: Timing
+  /** Dotted names of what it runs. */
+  handlers: string[]
+  /** Inline functions it runs (symbol ids). */
+  closures: string[]
+  /** Task named by a string: `app.tasks.cleanup`. */
+  task?: string
+  /** The function it is declared on, or whose body loops. */
+  on?: string
+  name?: string
+  loop?: boolean
+  line: number
+  in?: string
+}
+
 export interface FileFacts {
   path: string
   language: string
@@ -105,6 +124,7 @@ export interface FileFacts {
   bindings: BindingFact[]
   settings: SettingFact[]
   urls: UrlFact[]
+  timers: TimerFact[]
 }
 
 const URL_PARTS = /([a-z][a-z0-9+.-]*):\/\/(?:[^@/\s"'`]*@)?(\{\}|[a-z0-9_](?:[a-z0-9_.-]*[a-z0-9_])?)(?::(\d+|\{\}))?([^\s"'`?#;,]*)/gi

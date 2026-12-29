@@ -8,6 +8,7 @@ import path from 'node:path'
 import { Language as Grammar, Parser, type Node } from 'web-tree-sitter'
 import { isSettingName, normalizeCallee, simpleType, urlsIn, type FileFacts, type SymbolFact } from './facts'
 import type { Language } from './languages'
+import { readTimers } from './timers'
 
 type Kind = 'call' | 'import' | 'function' | 'closure' | 'class' | 'annotation' | 'binding' | 'string'
 
@@ -184,7 +185,7 @@ export async function readSource(file: { path: string; text: string }, language:
   parser.setLanguage(grammar)
   const tree = parser.parse(file.text)
   const facts: FileFacts = {
-    path: file.path, language, partial: false, imports: [], symbols: [], calls: [], annotations: [], bindings: [], settings: [], urls: [],
+    path: file.path, language, partial: false, imports: [], symbols: [], calls: [], annotations: [], bindings: [], settings: [], urls: [], timers: [],
   }
   if (!tree) {
     parser.delete()
@@ -194,7 +195,7 @@ export async function readSource(file: { path: string; text: string }, language:
 
   /** Python decorators come before the declaration they annotate. */
   let waiting: number[] = []
-  const closureIds = new Map<number, string>()
+  const symbolIds = new Map<number, string>()
   const usedIds = new Set<string>()
 
   const declare = (node: Node, kind: SymbolFact['kind'], name: string, parent?: SymbolFact): SymbolFact => {
@@ -204,6 +205,7 @@ export async function readSource(file: { path: string; text: string }, language:
     usedIds.add(id)
     const symbol: SymbolFact = { id, name, kind, line: lineOf(node), endLine: node.endPosition.row + 1, ...(parent ? { parent: parent.id } : {}) }
     facts.symbols.push(symbol)
+    symbolIds.set(node.id, id)
     if (kind !== 'closure') {
       for (const index of waiting) facts.annotations[index]!.on = id
       waiting = []
@@ -237,7 +239,6 @@ export async function readSource(file: { path: string; text: string }, language:
       }
     } else if (kind === 'closure') {
       const symbol = declare(node, 'closure', 'inline', scope.symbol)
-      closureIds.set(node.id, symbol.id)
       next = { symbol, bodyStart: node.startIndex }
     } else if (kind === 'annotation') {
       const target = language === 'python' ? node.namedChild(0) : node
@@ -264,13 +265,14 @@ export async function readSource(file: { path: string; text: string }, language:
 
     if (call) {
       const { strings, references, closures, ports } = readArguments(call.args)
-      const ids = closures.map((c) => closureIds.get(c.id)).filter((id): id is string => id !== undefined)
+      const ids = closures.map((c) => symbolIds.get(c.id)).filter((id): id is string => id !== undefined)
       facts.calls.push({ callee: call.callee, strings, references, closures: ids, ports, line, ...inside })
     }
   }
 
   try {
     visit(tree.rootNode, { bodyStart: 0 })
+    facts.timers = readTimers(tree.rootNode, language, symbolIds)
   } finally {
     tree.delete()
     parser.delete()

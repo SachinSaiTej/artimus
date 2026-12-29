@@ -12,6 +12,7 @@
  */
 import { isMap, isSeq, LineCounter, parseAllDocuments, type Document, type YAMLMap } from 'yaml'
 import { getComponentTypeDef } from '@artimus/aal-spec'
+import { describeCron } from '../code/timing'
 import { classify } from '../rules'
 import { firstLabel, hostsInSetting } from '../hosts'
 import { emptyDetections, type DetectedComponent, type Detections, type Detector, type SourceFile } from '../types'
@@ -172,6 +173,7 @@ function detectAll(files: SourceFile[]): Detections {
     const specReplicas = Number(obj(w.body.spec).replicas)
     const replicas = hpaReplicas.get(w.key) ?? (Number.isFinite(specReplicas) && specReplicas >= 1 ? Math.floor(specReplicas) : undefined)
     const hosts = [...serviceTargets].filter(([, targets]) => targets.includes(w)).map(([name]) => name.slice(name.indexOf('/') + 1).toLowerCase()).filter((h) => h !== w.name.toLowerCase())
+    const schedule = w.kind === 'CronJob' ? str(obj(w.body.spec).schedule) : undefined
     const component: DetectedComponent = {
       key: w.key,
       name: w.name,
@@ -181,6 +183,7 @@ function detectAll(files: SourceFile[]): Detections {
       ...(replicas ? { replicas } : {}),
       public: publicKeys.has(w.key),
       ...(hosts.length ? { hosts } : {}),
+      ...(schedule ? { schedules: [{ name: w.name, timing: describeCron(schedule) }] } : {}),
     }
     out.components.push(component)
   }

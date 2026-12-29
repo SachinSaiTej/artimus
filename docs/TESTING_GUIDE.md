@@ -186,3 +186,41 @@ Setup: `git checkout phase-2 && git pull && npm install && npm run dev`.
 11. Switch to stochastic mode, Run twice with the same seed: identical results.
     Add a timed outage: errors appear only around it.
 12. Export PNG and SVG.
+
+## Owner test list: M11 (`milestone-11`)
+
+Setup: `git checkout milestone-11 && git pull && npm install && npm run dev`.
+
+**Scheduled jobs**
+
+1. `npm run ingest -- packages/ingest/fixtures/code/jobs -o jobs.aal.json`, then
+   **Import JSON**. Expect 4 jobs. Select the timers component: **Runs on a schedule**
+   lists each with its timing. **APIs** shows them with a JOB badge.
+2. Ingest a project of your own that has scheduled jobs and compare.
+
+**Retries and circuit breakers**
+
+3. Import `examples/retry-storm.aal.json`. Simulate → Stochastic → **Apply** the
+   scenario → **Run**. Errors stay high (about 80%) long after the outage ends.
+4. Edit → select the Checkout API → Payments connection → tick **Circuit breaker**.
+   Run again: errors drop to about 12%. The purple bands show when it was open.
+5. Tick **Optional** as well and run: no errors, some answers without payments.
+
+**Cost**
+
+6. Open the URL Shortener template → Simulate → Run. **Estimated cost** is about
+   $22,732 a month. Open **Cost per component**.
+7. Edit → enter a **Price** on a component. The total follows.
+
+**Challenges**
+
+8. Dashboard → **Challenges** → Order Management System → **Check my design**. It says
+   the Client is not connected.
+9. Build a design and check it again. Read the reasons and fix them until it passes.
+10. **Open a sample solution** → check it: passed. Go back: your own design is still there.
+
+**Share links**
+
+11. Open any design → **Share** → **Copy link**. Open it in a private window: you can
+    look and simulate, but not change anything.
+12. **Save a copy**: it opens as your own, in the project "Shared with me".

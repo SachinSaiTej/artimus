@@ -23,7 +23,7 @@ const PUBLISH = /^(send|produce|publish|basic_publish|send_and_wait|convertAndSe
 /** Creating a client or handle is not yet a call to the outside. */
 const NOT_A_CALL = /^(connect|create_engine|builder|build|close|cursor|getOptionalValue|opsFor\w+|getResource|collection|get_collection)$/
 /** Builds or unpacks a statement in memory, or only closes a unit of work: not a step worth showing. */
-const IN_MEMORY = /^(where|order_by|offset|limit|desc|asc|select_from|join|outerjoin|options|group_by|having|returning|label|in_|is_|like|ilike|model_\w+|sqlmodel_update|commit|rollback|flush|refresh|transaction|ifPresent\w*|isPresent|isEmpty|orElse\w*|forEach)$/
+const IN_MEMORY = /^(where|order_by|offset|limit|desc|asc|select_from|join|outerjoin|options|group_by|having|returning|label|in_|is_|like|ilike|model_\w+|sqlmodel_update|begin|commit|rollback|flush|refresh|transaction|ifPresent\w*|isPresent|isEmpty|orElse\w*|forEach)$/
 /** For these clients only some methods reach the service; the rest fill in a message. */
 const SENDS: Readonly<Record<string, RegExp>> = { smtp: /^send/i, 'ai-model': /^(prompt|embed|call|stream)$/ }
 const HTTP_VERB = /^(get|post|put|patch|delete|head|request|send|urlopen|stream|exchange|execute|uri|retrieve|newCall|(get|post|put|patch)For\w+)$/i

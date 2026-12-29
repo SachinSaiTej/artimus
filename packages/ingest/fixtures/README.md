@@ -14,3 +14,4 @@ anything.
 | `kubernetes/online-boutique` | [GoogleCloudPlatform/microservices-demo](https://github.com/GoogleCloudPlatform/microservices-demo/blob/097f332bca595d1fa12c1550cf993467bbf5dab3/release/kubernetes-manifests.yaml) `release/kubernetes-manifests.yaml` | `097f332` | Apache-2.0 (license header kept in the file) | Unmodified |
 | `terraform/aws-asg` | [hashicorp-education/learn-terraform-aws-asg](https://github.com/hashicorp-education/learn-terraform-aws-asg/blob/e619fbb42e6b2d1f5bbe4253d0e2d91190b9f764/main.tf) `main.tf` | `e619fbb` | MPL-2.0 (SPDX header kept in the file) | `main.tf` only, unmodified |
 | `code/shop` | Written for this project | — | — | Small Python + Java shop: HTTP, Kafka, two databases, mail. The password in it is made up |
+| `code/jobs` | Written for this project | — | — | Small reporting service: an API, scheduled jobs, Celery beat, and a background loop |

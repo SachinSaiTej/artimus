@@ -49,7 +49,7 @@ export function filterFlows(flows: AalFlow[], query: string, nameOf: (id: string
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (words.length === 0) return flows
   return flows.filter((f) => {
-    const text = [f.name, f.kind, nameOf(f.entry), ...f.steps.flatMap((s) => [nameOf(s.from), nameOf(s.to), s.label])].join(' ').toLowerCase()
+    const text = [f.name, f.timing ?? '', f.kind, nameOf(f.entry), ...f.steps.flatMap((s) => [nameOf(s.from), nameOf(s.to), s.label])].join(' ').toLowerCase()
     return words.every((w) => text.includes(w))
   })
 }

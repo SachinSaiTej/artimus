@@ -14,8 +14,44 @@ export interface SimEdge {
   type: ConnectionType
   /** Downstream calls generated per request that reaches `from` (default 1). */
   callsPerRequest: number
-  /** Caller gives up after this long (ms); stochastic mode only. */
+  /** Caller gives up on one try after this long (ms). */
   timeoutMs?: number
+  /** Extra tries after a failure; 0 on asynchronous connections. */
+  retries: number
+  retryBackoffMs: number
+  /** The caller carries on when this dependency fails. */
+  optional: boolean
+  breaker?: BreakerSettings
+}
+
+export interface BreakerSettings {
+  failureThreshold: number
+  windowSeconds: number
+  minimumCalls: number
+  openSeconds: number
+}
+
+export const CIRCUIT_BREAKER_DEFAULTS: BreakerSettings = { failureThreshold: 0.5, windowSeconds: 5, minimumCalls: 20, openSeconds: 5 }
+export const DEFAULT_RETRY_BACKOFF_MS = 100
+/** More tries than this only cost simulation time. */
+export const MAX_RETRIES = 10
+
+/** Retries, fallback, and breaker only mean something when the caller waits for an answer. */
+function resilienceOf(connection: AalConnection): Pick<SimEdge, 'retries' | 'retryBackoffMs' | 'optional' | 'breaker'> {
+  const { retries, retryBackoffMs, optional, circuitBreaker } = connection.config
+  if (connection.type !== 'synchronous') return { retries: 0, retryBackoffMs: 0, optional: false }
+  const setting = (key: keyof BreakerSettings): number => {
+    const value = circuitBreaker?.[key]
+    return typeof value === 'number' && value > 0 ? value : CIRCUIT_BREAKER_DEFAULTS[key]
+  }
+  return {
+    retries: typeof retries === 'number' && retries > 0 ? Math.min(MAX_RETRIES, Math.floor(retries)) : 0,
+    retryBackoffMs: typeof retryBackoffMs === 'number' && retryBackoffMs >= 0 ? retryBackoffMs : DEFAULT_RETRY_BACKOFF_MS,
+    optional: optional === true,
+    ...(circuitBreaker
+      ? { breaker: { failureThreshold: Math.min(1, setting('failureThreshold')), windowSeconds: setting('windowSeconds'), minimumCalls: setting('minimumCalls'), openSeconds: setting('openSeconds') } }
+      : {}),
+  }
 }
 
 export interface CompiledGraph {
@@ -51,6 +87,7 @@ export function buildGraph(doc: AalDocument): CompiledGraph {
       to: connection.to,
       type: connection.type,
       callsPerRequest: callsPerRequest(connection),
+      ...resilienceOf(connection),
       ...(typeof connection.config.timeoutMs === 'number' && connection.config.timeoutMs > 0
         ? { timeoutMs: connection.config.timeoutMs }
         : {}),

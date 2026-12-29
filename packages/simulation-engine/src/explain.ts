@@ -57,7 +57,7 @@ export const METRIC_DEFINITIONS: Record<MetricKey, MetricDefinition> = {
     label: 'Arrival',
     symbol: 'λ',
     unit: 'requests/s',
-    formula: 'Σ over inbound connections of λ(caller) × callsPerRequest',
+    formula: 'Σ over inbound connections of λ(caller) × callsPerRequest × tries',
     description: 'Load reaching this component. Fan-out copies load to every dependency; fan-in sums it.',
   },
   serviceRateRps: {
@@ -103,7 +103,8 @@ export const MODEL_ASSUMPTIONS: string[] = [
   'Each component is an M/M/1-style station: Rc = S / (1 − ρ). This is conservative for multi-threaded services.',
   'Fan-out copies every request to each dependency (callsPerRequest scales it); fan-in sums load.',
   'Only synchronous connections add latency; asynchronous and replication connections decouple the caller.',
-  'Connection latency, timeouts, and retries are not modelled in this mode.',
+  'Retries add an estimated extra load; timeouts matter only for that estimate. Connection latency is not modelled in this mode.',
+  'Circuit breakers opening and closing, and errors users see, need Stochastic mode.',
   'Cycles are broken by ignoring back-edges for flow and latency.',
   'An approximation for design exploration — not a production performance prediction.',
 ]
@@ -152,10 +153,11 @@ export function explainComponent(
   const graph = buildGraph(effectiveDoc)
   const backEdges = graph.components.has(entryId) ? topologicalOrder(graph, entryId).backEdges : new Set<string>()
   const inflows: Inflow[] = []
+  const tries = new Map(result.retries?.map((e) => [e.connectionId, e.tries]))
   for (const [fromId, edges] of graph.outgoing) {
     for (const edge of edges) {
       if (edge.to !== componentId || backEdges.has(edge.id)) continue
-      const rateRps = (loadById.get(fromId) ?? 0) * edge.callsPerRequest
+      const rateRps = (loadById.get(fromId) ?? 0) * edge.callsPerRequest * (tries.get(edge.id) ?? 1)
       if (rateRps <= 0) continue
       inflows.push({ fromId, fromName: nameById.get(fromId) ?? fromId, connectionId: edge.id, rateRps, share: 0 })
     }
@@ -218,6 +220,8 @@ function reasons(
   else if (inflows.length > 1) {
     out.push(`Fan-in: load from ${inflows.length} callers sums to ${n(m.arrivalRateRps)} rps (largest: ${inflows[0]!.fromName}, ${Math.round(inflows[0]!.share * 100)}%).`)
   }
+
+  if (m.retryRateRps) out.push(`${n(m.retryRateRps)} of its ${n(m.arrivalRateRps)} rps are retries of failed or late calls.`)
 
   if (m.serviceRateRps === null) {
     out.push('No capacityRps set, so it is treated as infinitely scalable and can never be a bottleneck.')

@@ -168,6 +168,25 @@ reads and checks it): `entry`, ordered `steps` (`from`, `to`, `label`, `file`,
 `line`, `async`), and `gaps`. Connections list the calls behind them in
 `metadata.calls`.
 
+### Scheduled jobs and background loops
+
+Work that starts on a clock is shown as a **timers** component (type `scheduler`) connected to the
+service that runs it, or to the queue for Celery beat. Each job keeps its timing (`metadata.schedules`,
+`flow.timing`) and has a path like an API. Read from:
+
+| Where | What |
+|---|---|
+| Python | APScheduler (`scheduled_job`, `add_job`), Celery beat (`beat_schedule`, `add_periodic_task`), `schedule`, `fastapi_utils` `repeat_every`, django-crontab, huey-style `periodic_task` |
+| Java | Spring `@Scheduled` (rate, delay, cron, `timeUnit`, settings), Quarkus `every`, `ScheduledExecutorService`, `java.util.Timer`, Quartz |
+| Both | Endless loops that do work and then pause for a second or more |
+| Manifests | Kubernetes `CronJob`, AWS EventBridge rules and schedules, Google Cloud Scheduler |
+
+- Timing can come from constants, simple arithmetic, configuration files, or a setting's default (marked as a default).
+- A cron expression that is unusual, or whose weekday numbers mean different days in different tools, is shown as written.
+- Not jobs, so left out: retry loops, streaming answers, loops with pauses under a second, keep-alive loops, one-off dates.
+- Not covered: Airflow DAGs, schedules created from data at run time, and one-off background tasks (they belong to the API that starts them).
+- Job traffic is tiny next to user traffic, so timers do not add load in the simulation.
+
 ### Limits
 
 - **Only Python and Java.** Other languages are counted and reported; calls made

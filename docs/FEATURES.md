@@ -117,6 +117,18 @@ A snapshot of what the application does today. All features are **local-first**
   (diffed healthy-vs-degraded) get an amber border.
 - Panel compares **degraded vs healthy**.
 
+## Learner II (M11)
+
+- **Scheduled jobs**: `ingest` finds scheduled jobs and background loops in Python,
+  Java, Kubernetes, and EventBridge, and shows how often each runs.
+- **Retries, circuit breakers, optional dependencies** per connection, in both modes.
+- **Cost**: estimated dollars per month, in total and per component, from rounded AWS
+  list prices. For comparing designs, not predicting a bill. A price can be entered.
+- **Challenges**: six briefs that start from a Client only and are graded on required
+  parts, load, p99, errors, availability, and cost, with a reason for each failure.
+- **Share links**: a read-only copy of the design inside the link itself, no server.
+  Code locations are left out unless asked for. The visitor can simulate it and save a copy.
+
 ## Platform / quality
 
 - Monorepo (npm workspaces): `apps/web`, `packages/aal-spec`,

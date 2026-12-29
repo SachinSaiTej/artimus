@@ -68,6 +68,7 @@ async function main(): Promise<void> {
   }
   const languages = Object.entries(report.code.read).map(([language, n]) => `${n} ${language === 'java' ? 'Java' : 'Python'}`).join(' + ') || '0'
   log(`artimus ingest: ${languages} source file(s) and ${report.filesRead.length} infrastructure file(s) → ${report.componentCount} components, ${report.connectionCount} connections, ${report.flowCount} API path(s)`)
+  for (const j of report.jobs) log(`  job      ${j.name}: ${j.timing} (${j.component})`)
   if (unread) log(`  not read ${unread}: only Python and Java are supported so far, so calls made by these files are missing`)
   for (const u of report.unrecognised.filter((l) => l.credential)) log(`  missing  ${u.name} looks like an outside service (${u.file}:${u.line}, with ${u.credential}), but Artimus has no rule for it, so it is not on the diagram`)
   const unknown = report.unrecognised.filter((l) => !l.credential).map((l) => l.name)

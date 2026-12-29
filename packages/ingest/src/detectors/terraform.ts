@@ -5,6 +5,7 @@
  * resources such as listeners, target-group attachments, and API integrations,
  * resolved through aliases. Modules are not expanded; they are reported.
  */
+import { describeAwsSchedule, describeCron } from '../code/timing'
 import { getComponentTypeDef } from '@artimus/aal-spec'
 import { literal, parseHcl, type HclBlock } from '../hcl'
 import { ALIAS_SOURCES, LINK_RULES, NON_RUNTIME_ATTRIBUTES, RESOURCE_RULES, SELF_ALIAS_ATTRIBUTES } from '../terraform-rules'
@@ -27,6 +28,12 @@ function refsAt(resource: Resource, paths: readonly string[]): string[] {
   return resource.block.attributes.filter((a) => paths.includes(a.path)).flatMap((a) => a.references)
 }
 
+/** `rate(5 minutes)` or a cron expression of a scheduled rule. */
+function timingOf(resource: Resource): string | undefined {
+  const expression = literal(resource.block.attributes.find((a) => a.path === 'schedule_expression' || a.path === 'schedule'))
+  return typeof expression !== 'string' ? undefined : resource.type.startsWith('google_') ? describeCron(expression) : describeAwsSchedule(expression)
+}
+
 function detect(files: SourceFile[]): Detections {
   const out = emptyDetections()
   const resources: Resource[] = []
@@ -46,7 +53,9 @@ function detect(files: SourceFile[]): Detections {
 
   const mapped = new Map<string, Resource>()
   for (const r of resources) {
-    if (RESOURCE_RULES[r.type]) mapped.set(r.address, r)
+    // An event rule without a schedule only filters events; it starts nothing by itself.
+    const filter = r.type === 'aws_cloudwatch_event_rule' && !r.block.attributes.some((a) => a.path === 'schedule_expression')
+    if (RESOURCE_RULES[r.type] && !filter) mapped.set(r.address, r)
     else if (!LINK_RULES[r.type] && !ALIAS_SOURCES.some((a) => a.resource === r.type)) ignored.set(r.type, (ignored.get(r.type) ?? 0) + 1)
   }
   const keyOf = (r: Resource) => `tf:${r.file}#${r.address}`
@@ -92,6 +101,7 @@ function detect(files: SourceFile[]): Detections {
         break
       }
     }
+    const schedule = rule.type === 'scheduler' ? timingOf(r) : undefined
     const internal = literal(r.block.attributes.find((a) => a.path === 'internal')) === true
     const isPublic = Boolean(rule.public) && !internal
     if (isPublic) publicAddresses.add(r.address)
@@ -102,6 +112,7 @@ function detect(files: SourceFile[]): Detections {
       source: { file: r.file, line: r.block.line, detector: 'terraform', confidence: 0.85, evidence: `resource ${r.type}` },
       provider: r.type,
       ...(replicas ? { replicas } : {}),
+      ...(schedule ? { schedules: [{ name: displayName(r), timing: schedule }] } : {}),
       public: isPublic,
     })
   }

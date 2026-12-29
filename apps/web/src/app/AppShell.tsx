@@ -12,6 +12,7 @@ import type { ArtimusRepository } from '../persistence/repository'
 // The editor (React Flow, simulation engine, panels) is the heavy part of the app;
 // load it on demand so the dashboard paints from a small initial bundle.
 const EditorApp = lazy(() => import('../editor/EditorApp').then((m) => ({ default: m.EditorApp })))
+const SharedView = lazy(() => import('../share/SharedView').then((m) => ({ default: m.SharedView })))
 
 export function AppShell() {
   const repoRef = useRef<ArtimusRepository | null>(null)
@@ -28,6 +29,20 @@ export function AppShell() {
           repo={repo}
           architectureId={route.architectureId}
           onBack={() => navigate(toDashboard())}
+          onOpenArchitecture={(id) => navigate(toEditor(id))}
+        />
+      </Suspense>
+    )
+  }
+
+  if (route.name === 'shared') {
+    return (
+      <Suspense fallback={<LoadingEditor />}>
+        <SharedView
+          payload={route.payload}
+          repo={repo}
+          onBack={() => navigate(toDashboard())}
+          onOpenArchitecture={(id) => navigate(toEditor(id))}
         />
       </Suspense>
     )

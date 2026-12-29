@@ -34,7 +34,7 @@
 | **M8** — Foundations (§35) | ✅ Complete — owner verified 2026-12-29 | Legacy cleanup, CI, Playwright smoke, `applyCommand`, `diffDocuments`, explanation interface, code-split | `phase-2` |
 | **M9** — Learner I (§36) | ✅ Complete — owner verified 2026-12-29 | Templates, PNG/SVG export, stochastic mode, availability + SPOF | — |
 | **M10** — Phase 2: Codebase intelligence (§37) | ✅ Complete — owner verified 2026-12-29 | Python + Java source and compose / k8s / Terraform → components, connections, API paths; APIs view in the editor; re-ingest merge. No AI. Owner test list: `docs/TESTING_GUIDE.md`. |
-| **M11** — Learner II (§38) | ⬜ Not started | Retries/timeouts/breakers, cost model, challenge mode, share links | — |
+| **M11** — Learner II (§38) | ✅ Complete — owner verified 2026-12-30 | Scheduled jobs, retries/timeouts/breakers, cost model, challenge mode, share links | `milestone-11` |
 | **M12** — Phase 3: AI (§39) | ⬜ Not started | FastAPI + Claude, client-run tools, BYOK, evals + tracing | — |
 
 **Legend:** ✅ done · 🚧 in progress · ⬜ not started.
@@ -1415,6 +1415,13 @@ Use this section to record meaningful progress over time.
 | 2026-12-29 | M10 — fixes from the owner's first own repository | Addresses in `User-Agent` text are no longer drawn as systems; Perplexity and Ollama recognised; packages without a rule are listed by the CLI; connections no API or job leads to are marked `unused?` (CLI, canvas, Inspector). Seven public repositories unchanged apart from the new report lines. | Unit, e2e, and acceptance checks pass. | Owner tests. |
 | 2026-12-29 | M10 / Phase 2 verified | Owner tested the branch, including one of their own repositories, and confirmed it works. §37 ticked. M8 slices 4–7 and M9 still await owner confirmation. | Owner test. | Owner merges `phase-2` → `main`. |
 | 2026-12-29 | M8 and M9 verified | Owner tested the remaining M8 slices (4–7) and all of M9 and confirmed they work. §35 and §36 ticked. | Owner test. | Owner merges `phase-2` → `main`. |
+| 2026-12-29 | Phase 2 merged to `main`; M11 started | Owner asked for the merge; `main` at `7477fac`, CI green. Round-8 decisions recorded in §38, plus an owner request: scheduled jobs and background loops with timing on the diagram. | Docs only. | M11 slice 1 — scheduled jobs. |
+| 2026-12-29 | M11 slice 1 — scheduled jobs (built) | `artimus ingest` finds scheduled jobs and background loops in Python, Java, CronJobs, and EventBridge, with their timing in plain words; shown as a timers component, in the APIs panel with their path, and in the Inspector. New sample `fixtures/code/jobs`. | 37 new tests, 1 e2e; checked against six public repositories, which led to four rule fixes. | M11 slice 2 — retries, timeouts, breakers. |
+| 2026-12-29 | M11 slice 2 — resilience (built) | AAL 1.2. Retries with backoff, circuit breakers, and optional dependencies in stochastic mode; steady-state retry load with warnings in analytical mode; Inspector settings; Simulate panel shows retries, breaker openings, and failing connections in one scroll area. Demo: `examples/retry-storm.aal.json`. | 16 engine tests, 9 AAL tests, 2 e2e; results of designs without these settings are byte-identical to before. | M11 slice 3 — cost model. |
+| 2026-12-29 | M11 slice 3 — cost (built) | `estimateCost`: instances or requests x rounded AWS US East list prices, override per component, cost card in Simulate. Assumption to confirm with the owner: the simulated rate is the peak and the monthly average is a third of it. | Unit + e2e tests; hand-checked. | Slice 4. |
+| 2026-12-29 | M11 slice 4 — challenge mode (built) | Six challenges, grader with fixed seeds, sample solutions. Overloaded stochastic runs about 15x faster (constant-time queue, identical results). | All sample solutions pass, Client → Service → Database fails all six. | Slice 5. |
+| 2026-12-30 | M11 slice 5 — share links (built) | Read-only links with the design in the URL fragment, redacted by an allowlist; Save a copy. **Ingest leak fixed:** for Celery tasks, stores, and outside systems the reader's internal record was written to `metadata.source`, for Celery tasks including text literals from the source file. Present since M10, so also on `main` until this merges. | Planted-secret test fails on the old code and passes now. | Owner tests M11 (`docs/TESTING_GUIDE.md`), then decides on the merge. |
+| 2026-12-30 | M11 verified | Owner tested `milestone-11` and confirmed it works. §38 ticked; merge to `main` requested. | Owner test. | M12 (§39). |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
@@ -1598,10 +1605,26 @@ Use this section to record meaningful progress over time.
 
 ## 38. Milestone 11 --- Learner II
 
--   [ ] Retries, timeouts, circuit breakers in both simulation modes (retry storms, cascades).
--   [ ] Cost model ($/month per component + total).
--   [ ] Challenge mode: constraints graded on p99, availability, cost.
--   [ ] Read-only share links (compressed AAL in URL fragment).
+> Decided in grilling round 8 (2026-12-29). Work lands on `milestone-11`; the owner
+> tests everything at the end and decides on the merge. File format: AAL 1.2
+> (optional fields only; older files open unchanged).
+
+**Decisions**
+- **Retries:** `retries` = extra tries after a timeout, drop, or outage, on synchronous connections only. The timeout applies per try; abandoned work keeps running. Wait before a retry doubles each time with jitter (`retryBackoffMs`, default 100).
+- **Circuit breaker:** off by default, per connection. Opens at 50% failures over 5 s (at least 20 calls), rejects for 5 s, then one test call. All editable.
+- **Optional dependency:** `optional` on a connection: when it fails, the caller carries on.
+- **Analytical mode:** steady-state estimate of retry load, with a warning when retries cause the overload. Storms and recovery only in stochastic mode.
+- **Cost:** instances = max(replicas, capacity / one instance's capacity) x monthly price; serverless, CDN, and object storage by requests. Built-in table of rounded AWS US East list prices with sources and date; price can be overridden per component. Storage size and data transfer not included.
+- **Challenges:** six, one per template system, starting from a Client only. Graded on p99, error rate, availability, and cost with 3 fixed seeds, worst result counts. Latency, availability, and prices locked; cache hit rate at most 90%; key parts must be reached by requests.
+- **Share links:** compressed document in the URL fragment, read-only view with simulation and Save a copy; code locations removed by default.
+- **Scheduled jobs (owner request):** background loops and scheduled jobs found in code and manifests appear on the diagram with their timing.
+
+**Slices**
+-   [x] Slice 1 `feat/scheduled-jobs`: scheduled jobs and background loops with their timing, on the diagram and in the APIs panel.
+-   [x] Slice 2 `feat/resilience`: retries, timeouts, circuit breakers, optional dependencies in both simulation modes (retry storms, cascades).
+-   [x] Slice 3 `feat/cost-model`: $/month per component + total.
+-   [x] Slice 4 `feat/challenge-mode`: constraints graded on p99, errors, availability, cost.
+-   [x] Slice 5 `feat/share-links`: read-only share links (compressed AAL in URL fragment).
 
 ## 39. Milestone 12 --- Phase 3: AI-assisted architecture engineering
 

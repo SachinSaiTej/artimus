@@ -28,6 +28,8 @@ const componentConfigSchema = z
     availability: z.number().min(0).max(1).optional(),
     /** AAL 1.1 — max queued requests (stochastic mode drops beyond it); unset = unbounded. */
     queueCapacity: z.number().int().nonnegative().optional(),
+    /** AAL 1.2 — replaces the built-in price estimate for the whole component. */
+    monthlyCostUsd: z.number().nonnegative().optional(),
   })
   .catchall(z.unknown())
   .default({})
@@ -48,7 +50,23 @@ const connectionConfigSchema = z
     requestRatePerSec: z.number().nonnegative().optional(),
     payloadSizeBytes: z.number().nonnegative().optional(),
     timeoutMs: z.number().nonnegative().optional(),
+    /** Extra tries after a timeout, drop, or outage (synchronous connections). */
     retries: z.number().int().nonnegative().optional(),
+    /** AAL 1.2 — wait before the first retry; doubles for each further one. */
+    retryBackoffMs: z.number().nonnegative().optional(),
+    /** AAL 1.2 — the caller carries on without this dependency when it fails. */
+    optional: z.boolean().optional(),
+    /** AAL 1.2 — stop calling a failing dependency for a while. Present = on; `{}` uses the defaults. */
+    circuitBreaker: z
+      .object({
+        /** Share of failed calls that opens it, 0–1. */
+        failureThreshold: z.number().positive().max(1).optional(),
+        windowSeconds: z.number().positive().optional(),
+        minimumCalls: z.number().int().positive().optional(),
+        openSeconds: z.number().positive().optional(),
+      })
+      .catchall(z.unknown())
+      .optional(),
   })
   .catchall(z.unknown())
   .default({})

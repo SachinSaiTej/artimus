@@ -2,7 +2,8 @@
 import type { AnnotationFact, CallFact, FileFacts, SymbolFact } from './facts'
 import { lastSegment } from './facts'
 import type { Project } from './projects'
-import type { Ref, Resolver } from './resolver'
+import { describeTiming, withConfig } from './timing'
+import { refKey, type Ref, type Resolver } from './resolver'
 
 export interface Endpoint {
   kind: 'http' | 'grpc' | 'message' | 'schedule'
@@ -15,6 +16,12 @@ export interface Endpoint {
   /** Celery-style tasks run in a separate worker process. */
   task?: boolean
   handler?: Ref
+  /** More functions a file-level loop runs. */
+  also?: Ref[]
+  /** How often a scheduled job or background loop runs: `every 5 minutes`. */
+  timing?: string
+  /** A loop in the code, not a job handed to a scheduler. */
+  loop?: boolean
   file: string
   line: number
 }
@@ -148,7 +155,6 @@ export function findEndpoints(project: Project, resolver: Resolver): Endpoint[] 
         }
         const isTask = verb === 'shared_task' || (verb === 'task' && (a.name === 'task' || resolver.libraryOfReference(file, undefined, a.name.split('.')[0]!)?.kind === 'broker'))
         if (file.language === 'python' && isTask) message(symbol.name, ref, file.path, a.line, true)
-        if (a.name === 'Scheduled' || verb === 'scheduled_job') found.push({ kind: 'schedule', name: `scheduled ${symbol.name}`, handler: ref, file: file.path, line: a.line })
       }
     }
 
@@ -187,11 +193,69 @@ export function findEndpoints(project: Project, resolver: Resolver): Endpoint[] 
       if (methods.length === 0) http('ANY', path, view, file.path, line)
     }
   }
+  found.push(...findTimers(project, resolver))
   const seen = new Set<string>()
   return found.filter((e) => {
     const key = `${e.kind} ${e.name} ${e.task ?? ''}`
     return seen.has(key) ? false : (seen.add(key), true)
   })
+}
+
+const SCHEDULERS = /^(apscheduler|celery|schedule|huey|rocketry|org\.quartz|org\.springframework\.scheduling|java\.util\.(Timer|concurrent)|io\.quarkus\.scheduler)(\.|$)/
+const GENERIC_NAME = /^(main|run|start|loop|_?run_?(loop|forever)|execute|call|handle|__init__)$/
+
+/** Scheduled jobs and background loops, one entry per function they run. */
+function findTimers(project: Project, resolver: Resolver): Endpoint[] {
+  const byHandler = new Map<string, Endpoint>()
+  const names = new Set<string>()
+  const setting = (key: string): string | undefined => {
+    const value = project.config.find((c) => c.key === key)?.value
+    return /^\$\{[^}:]+:([^}]*)\}$/.exec(value ?? '')?.[1] ?? (value?.startsWith('${') ? undefined : value)
+  }
+  const functionOf = (ref: Ref): Ref | undefined => {
+    if (ref.symbol.kind !== 'class') return ref
+    const method = ref.file.symbols.find((s) => s.parent === ref.symbol.id && /^(run|execute|executeInternal|call|__call__)$/.test(s.name))
+    return method && { file: ref.file, symbol: method }
+  }
+  const taskNamed = (name: string): Ref | undefined => {
+    const parts = name.split('.')
+    const wanted = parts.pop()!
+    const all = project.files.flatMap((file) => file.symbols.filter((s) => s.kind === 'function' && (s.name === wanted || file.annotations.some((a) => a.on === s.id && a.strings.includes(name)))).map((symbol) => ({ file, symbol })))
+    return all.find((t) => t.file.path.replace(/\.py$/, '').replace(/\//g, '.').endsWith(parts.join('.'))) ?? all[0]
+  }
+  for (const file of project.files) {
+    for (const timer of file.timers) {
+      const known = Object.keys(timer.timing).length > 0
+      if (!known && !timer.loop && !file.imports.some((i) => SCHEDULERS.test(i.module))) continue
+      const refs = [
+        resolver.symbol(file, timer.on),
+        ...timer.closures.map((id) => resolver.symbol(file, id)),
+        ...timer.handlers.map((path) => {
+          const origin = resolver.resolvePath(file, timer.in, path)
+          return origin?.kind === 'function' || origin?.kind === 'class' ? origin.ref : undefined
+        }),
+        timer.task ? taskNamed(timer.task) : undefined,
+      ].flatMap((ref) => (ref ? [functionOf(ref) ?? ref] : []))
+      const [handler, ...also] = [...new Map(refs.map((ref) => [refKey(ref), ref])).values()]
+      if (!handler && timer.loop && !timer.on && timer.handlers.length === 0) continue
+      const symbol = handler?.symbol
+      const owner = handler && resolver.classOf(handler.file, symbol!.parent)?.symbol.name
+      const module = file.path.split('/').pop()!.replace(/\.\w+$/, '')
+      const inline = symbol?.kind === 'closure'
+      const base = inline ? (resolver.symbol(file, timer.in)?.symbol.name ?? module) : symbol ? (GENERIC_NAME.test(symbol.name) ? (owner && owner !== 'Command' ? owner : module) : symbol.name) : (timer.task ?? timer.handlers[0] ?? module).split('.').pop()!
+      const timing = describeTiming(withConfig(timer.timing, setting))
+      const key = handler ? refKey(handler) : `${file.path} ${base}`
+      const previous = byHandler.get(key)
+      if (previous) {
+        if (!previous.timing!.split('; ').includes(timing)) previous.timing += `; ${timing}`
+        continue
+      }
+      const name = names.has(base) ? `${base} (${module})` : base
+      names.add(name)
+      byHandler.set(key, { kind: 'schedule', name, timing, ...(timer.loop ? { loop: true } : {}), ...(handler ? { handler } : {}), ...(also.length ? { also } : {}), file: file.path, line: timer.line })
+    }
+  }
+  return [...byHandler.values()]
 }
 
 /** `path("orders/", include("orders.urls"))` in another urls.py. */

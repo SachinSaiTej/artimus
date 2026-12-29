@@ -1,0 +1,98 @@
+{
+  "aalVersion": "1.2",
+  "system": {
+    "id": "retry-storm",
+    "name": "Retry storm",
+    "description": "Payments goes down for 5 seconds. With 5 retries and no circuit breaker the system does not recover on its own."
+  },
+  "components": [
+    {
+      "id": "customers",
+      "type": "client",
+      "name": "Customers",
+      "position": {
+        "x": 0,
+        "y": 80
+      },
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "checkout",
+      "type": "service",
+      "name": "Checkout API",
+      "position": {
+        "x": 320,
+        "y": 80
+      },
+      "config": {
+        "capacityRps": 1000,
+        "processingLatencyMs": 5,
+        "replicas": 2
+      },
+      "metadata": {}
+    },
+    {
+      "id": "payments",
+      "type": "service",
+      "name": "Payments",
+      "position": {
+        "x": 640,
+        "y": 80
+      },
+      "config": {
+        "capacityRps": 100,
+        "processingLatencyMs": 100,
+        "replicas": 2
+      },
+      "metadata": {}
+    }
+  ],
+  "connections": [
+    {
+      "id": "customers-checkout",
+      "from": "customers",
+      "to": "checkout",
+      "type": "synchronous",
+      "protocol": "HTTPS",
+      "config": {},
+      "metadata": {}
+    },
+    {
+      "id": "checkout-payments",
+      "from": "checkout",
+      "to": "payments",
+      "type": "synchronous",
+      "protocol": "HTTP",
+      "config": {
+        "timeoutMs": 400,
+        "retries": 5
+      },
+      "metadata": {}
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "outage",
+      "name": "Payments down for 5 s",
+      "workload": {
+        "entryComponentId": "customers",
+        "arrivalRatePerSec": 60
+      },
+      "seed": 5,
+      "durationSeconds": 60,
+      "faults": [
+        {
+          "kind": "component_outage",
+          "targetId": "payments",
+          "startSeconds": 10,
+          "durationSeconds": 5
+        }
+      ],
+      "overrides": {},
+      "metadata": {}
+    }
+  ],
+  "metadata": {}
+}

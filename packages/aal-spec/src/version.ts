@@ -7,16 +7,18 @@
  * pure functions here when v1.x / v2 land, so an old document is upgraded on load
  * rather than rejected. Unknown *fields* are always preserved (forward-compat).
  */
-export const SUPPORTED_AAL_VERSIONS = ['1.0', '1.1'] as const
+export const SUPPORTED_AAL_VERSIONS = ['1.0', '1.1', '1.2'] as const
 export type AalVersion = (typeof SUPPORTED_AAL_VERSIONS)[number]
 
 /**
  * The version new documents are created with.
  * 1.1 (2026-12-25): additive optional fields only — component `replicas`,
  * `availability`, `queueCapacity`; fault `startSeconds`, `durationSeconds`.
- * Every 1.0 document is a valid 1.1 document; no migration needed.
+ * 1.2 (2026-12-29): additive optional fields only — connection `retryBackoffMs`,
+ * `optional`, `circuitBreaker`; component `monthlyCostUsd`.
+ * Every older document is a valid 1.2 document; no migration needed.
  */
-export const AAL_VERSION: AalVersion = '1.1'
+export const AAL_VERSION: AalVersion = '1.2'
 
 export function isSupportedAalVersion(version: string): version is AalVersion {
   return (SUPPORTED_AAL_VERSIONS as readonly string[]).includes(version)

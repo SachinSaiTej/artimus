@@ -128,8 +128,8 @@ Explicitly **deferred** (not bugs, not TODOs to silently pick up):
 ## 8. Good next features (if asked to extend)
 
 > **Superseded (2026-12-23):** the decided plan is `ARTIMUS_MASTER_CHECKLIST.md`
-> PART M (M8–M12). Work lands on `phase-2`; M8, M9 and M10 are
-> owner-verified (2026-12-29) and wait for the merge to `main`. The
+> PART M (M8–M12). M8–M11 are owner-verified and on `main`
+> (2026-12-30). M12 (§39) is next. The
 > list below is kept for context.
 
 Each should land on its own branch with tests and a checklist reconcile. Ordered

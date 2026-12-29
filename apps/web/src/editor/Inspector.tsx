@@ -13,15 +13,16 @@ import {
   type ConnectionType,
   type ValidationIssue,
 } from '@artimus/aal-spec'
+import { CIRCUIT_BREAKER_DEFAULTS, DEFAULT_RETRY_BACKOFF_MS } from '@artimus/simulation-engine'
 import { AlertTriangle, CircleAlert, CheckCircle2 } from 'lucide-react'
 import { CATEGORY_PRESENTATION, getPresentation } from './presentation'
-import { readIngest } from './provenance'
+import { readIngest, readSchedules } from './provenance'
 
 export type ComponentPatch = { name?: string; config?: Record<string, number | undefined> }
 export type ConnectionPatch = {
   type?: ConnectionType
   protocol?: string | undefined
-  config?: Record<string, number | undefined>
+  config?: Record<string, unknown>
 }
 
 export type InspectorSelection =
@@ -37,6 +38,8 @@ export function Inspector({
   onComponentChange,
   onConnectionChange,
   onFocusEntity,
+  challenge = false,
+  readOnly = false,
 }: {
   selection: InspectorSelection
   summary: { systemName: string; componentCount: number; connectionCount: number }
@@ -45,6 +48,9 @@ export function Inspector({
   onComponentChange: (id: string, patch: ComponentPatch) => void
   onConnectionChange: (id: string, patch: ConnectionPatch) => void
   onFocusEntity: (id: string) => void
+  /** A challenge fixes latency, availability, and price. */
+  challenge?: boolean
+  readOnly?: boolean
 }) {
   return (
     <aside
@@ -59,10 +65,10 @@ export function Inspector({
         fontFamily: 'var(--font-sans)',
       }}
     >
-      <div style={{ flex: 1, overflowY: 'auto', padding: 14 }}>
-        {selection === null && <SummaryView summary={summary} />}
+      <fieldset disabled={readOnly} style={{ flex: 1, minWidth: 0, margin: 0, border: 0, overflowY: 'auto', padding: 14 }}>
+        {selection === null && <SummaryView summary={summary} readOnly={readOnly} />}
         {selection?.kind === 'component' && (
-          <ComponentForm component={selection.component} onChange={onComponentChange} />
+          <ComponentForm component={selection.component} onChange={onComponentChange} challenge={challenge} />
         )}
         {selection?.kind === 'connection' && (
           <ConnectionForm
@@ -71,7 +77,7 @@ export function Inspector({
             onChange={onConnectionChange}
           />
         )}
-      </div>
+      </fieldset>
       <IssuesPanel issues={issues} onFocusEntity={onFocusEntity} />
     </aside>
   )
@@ -81,8 +87,10 @@ export function Inspector({
 
 function SummaryView({
   summary,
+  readOnly,
 }: {
   summary: { systemName: string; componentCount: number; connectionCount: number }
+  readOnly: boolean
 }) {
   return (
     <div>
@@ -91,8 +99,9 @@ function SummaryView({
       <Row label="Components" value={String(summary.componentCount)} />
       <Row label="Connections" value={String(summary.connectionCount)} />
       <p style={{ marginTop: 16, fontSize: 12, color: 'var(--color-subtle)', lineHeight: 1.5 }}>
-        Select a component or connection to edit its properties. Drag between node
-        handles to connect; press Delete to remove.
+        {readOnly
+          ? 'This is a shared design. Look around and simulate it, or save a copy to change it.'
+          : 'Select a component or connection to edit its properties. Drag between node handles to connect; press Delete to remove.'}
       </p>
     </div>
   )
@@ -101,10 +110,13 @@ function SummaryView({
 function ComponentForm({
   component,
   onChange,
+  challenge,
 }: {
   component: AalComponent
   onChange: (id: string, patch: ComponentPatch) => void
+  challenge: boolean
 }) {
+  const schedules = readSchedules(component.metadata)
   const def = getComponentTypeDef(component.type)
   const { icon: Icon, accent } = getPresentation(component.type, def?.category)
   const category = def?.category
@@ -133,6 +145,18 @@ function ComponentForm({
         </div>
       </div>
 
+      {schedules.length > 0 && (
+        <div data-testid="schedules" style={{ marginBottom: 14 }}>
+          <SectionLabel>Runs on a schedule</SectionLabel>
+          {schedules.map((s) => (
+            <div key={s.name} style={{ padding: '6px 0', borderBottom: '1px solid var(--color-line)', fontSize: 12.5 }}>
+              <div style={{ overflowWrap: 'anywhere', fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>{s.name}</div>
+              <div style={{ color: 'var(--color-muted)' }}>{s.timing}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
       <TextField
         label="Name"
         value={component.name}
@@ -143,29 +167,47 @@ function ComponentForm({
         value={component.config.capacityRps}
         onCommit={(v) => onChange(component.id, { config: { capacityRps: v } })}
       />
-      <NumberField
-        label="Processing latency (ms)"
-        value={component.config.processingLatencyMs}
-        onCommit={(v) => onChange(component.id, { config: { processingLatencyMs: v } })}
-      />
+      {!challenge && (
+        <NumberField
+          label="Processing latency (ms)"
+          value={component.config.processingLatencyMs}
+          onCommit={(v) => onChange(component.id, { config: { processingLatencyMs: v } })}
+        />
+      )}
       <NumberField
         label="Replicas"
         value={component.config.replicas}
         placeholder="1"
         onCommit={(v) => onChange(component.id, { config: { replicas: v } })}
       />
-      <NumberField
-        label="Availability (0–1, per replica)"
-        value={component.config.availability}
-        placeholder={String(baseAvailabilityOf(component.type, undefined).value)}
-        onCommit={(v) => onChange(component.id, { config: { availability: v } })}
-      />
+      {!challenge && (
+        <NumberField
+          label="Availability (0–1, per replica)"
+          value={component.config.availability}
+          placeholder={String(baseAvailabilityOf(component.type, undefined).value)}
+          onCommit={(v) => onChange(component.id, { config: { availability: v } })}
+        />
+      )}
       <NumberField
         label="Queue capacity (stochastic)"
         value={component.config.queueCapacity}
         placeholder="unbounded"
         onCommit={(v) => onChange(component.id, { config: { queueCapacity: v } })}
       />
+      {challenge ? (
+        <div data-testid="fixed-values" style={{ marginBottom: 8 }}>
+          <SectionLabel>Fixed in this challenge</SectionLabel>
+          <Row label="Processing latency" value={`${def?.defaultConfig.processingLatencyMs ?? 0} ms`} />
+          <Row label="Availability per replica" value={`${Number((baseAvailabilityOf(component.type, undefined).value * 100).toFixed(4))}%`} />
+        </div>
+      ) : (
+        <NumberField
+          label="Price ($ per month, whole component)"
+          value={component.config.monthlyCostUsd}
+          placeholder="estimated"
+          onCommit={(v) => onChange(component.id, { config: { monthlyCostUsd: v } })}
+        />
+      )}
       <Row label="Type id" value={component.type} mono />
       <Row label="ID" value={component.id} mono />
       <ProvenanceCard metadata={component.metadata} />
@@ -215,6 +257,14 @@ function ConnectionForm({
   componentName: (id: string) => string
   onChange: (id: string, patch: ConnectionPatch) => void
 }) {
+  const { config } = connection
+  const set = (patch: Record<string, unknown>) => onChange(connection.id, { config: patch })
+  const waits = connection.type === 'synchronous'
+  const breaker = config.circuitBreaker
+  const setBreaker = (patch: Record<string, number | undefined>) => {
+    const next = Object.fromEntries(Object.entries({ ...breaker, ...patch }).filter(([, v]) => v !== undefined))
+    set({ circuitBreaker: next })
+  }
   return (
     <div>
       <SectionLabel>Connection</SectionLabel>
@@ -240,15 +290,44 @@ function ConnectionForm({
         onCommit={(v) => onChange(connection.id, { config: { latencyMs: v } })}
       />
       <NumberField
-        label="Timeout (ms)"
-        value={connection.config.timeoutMs}
-        onCommit={(v) => onChange(connection.id, { config: { timeoutMs: v } })}
+        label="Calls per request"
+        value={typeof config.callsPerRequest === 'number' ? config.callsPerRequest : undefined}
+        placeholder="1 (0.1 = one request in ten)"
+        onCommit={(v) => set({ callsPerRequest: v || undefined })}
       />
-      <NumberField
-        label="Retries"
-        value={connection.config.retries}
-        onCommit={(v) => onChange(connection.id, { config: { retries: v } })}
-      />
+      {waits ? (
+        <div data-testid="resilience" style={{ marginTop: 16 }}>
+          <SectionLabel>When a call fails</SectionLabel>
+          <div style={{ height: 8 }} />
+          <NumberField label="Timeout (ms), per try" value={config.timeoutMs} placeholder="waits forever" onCommit={(v) => set({ timeoutMs: v })} />
+          <NumberField label="Retries (extra tries)" value={config.retries} placeholder="0" onCommit={(v) => set({ retries: v === undefined ? undefined : Math.floor(v) })} />
+          {(config.retries ?? 0) > 0 && (
+            <NumberField
+              label="Wait before first retry (ms), doubles each time"
+              value={config.retryBackoffMs}
+              placeholder={String(DEFAULT_RETRY_BACKOFF_MS)}
+              onCommit={(v) => set({ retryBackoffMs: v })}
+            />
+          )}
+          <CheckField label="Optional: carry on without the answer" checked={config.optional === true} onChange={(on) => set({ optional: on ? true : undefined })} />
+          <CheckField label="Circuit breaker: stop calling while it fails" checked={breaker !== undefined} onChange={(on) => set({ circuitBreaker: on ? {} : undefined })} />
+          {breaker && (
+            <div style={{ paddingLeft: 12, borderLeft: '2px solid var(--color-line)' }}>
+              <NumberField
+                label="Opens at failed calls (%)"
+                value={breaker.failureThreshold === undefined ? undefined : Math.round(breaker.failureThreshold * 100)}
+                placeholder={String(CIRCUIT_BREAKER_DEFAULTS.failureThreshold * 100)}
+                onCommit={(v) => setBreaker({ failureThreshold: v ? Math.min(100, v) / 100 : undefined })}
+              />
+              <NumberField label="Measured over (s)" value={breaker.windowSeconds} placeholder={String(CIRCUIT_BREAKER_DEFAULTS.windowSeconds)} onCommit={(v) => setBreaker({ windowSeconds: v || undefined })} />
+              <NumberField label="Needs at least (calls)" value={breaker.minimumCalls} placeholder={String(CIRCUIT_BREAKER_DEFAULTS.minimumCalls)} onCommit={(v) => setBreaker({ minimumCalls: v ? Math.max(1, Math.round(v)) : undefined })} />
+              <NumberField label="Stays open (s)" value={breaker.openSeconds} placeholder={String(CIRCUIT_BREAKER_DEFAULTS.openSeconds)} onCommit={(v) => setBreaker({ openSeconds: v || undefined })} />
+            </div>
+          )}
+        </div>
+      ) : (
+        <p style={{ fontSize: 11.5, color: 'var(--color-subtle)', lineHeight: 1.5 }}>Nobody waits for the answer here, so timeouts, retries, and circuit breakers do not apply.</p>
+      )}
       <ProvenanceCard metadata={connection.metadata} />
     </div>
   )
@@ -458,6 +537,15 @@ function NumberField({
         }}
         style={inputStyle}
       />
+    </label>
+  )
+}
+
+function CheckField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 11, fontSize: 12, lineHeight: 1.4, color: 'var(--color-foreground)', cursor: 'pointer' }}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} style={{ marginTop: 2, accentColor: 'var(--color-accent)' }} />
+      {label}
     </label>
   )
 }
