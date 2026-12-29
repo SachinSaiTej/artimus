@@ -34,7 +34,7 @@
 | **M8** — Foundations (§35) | ✅ Complete — owner verified 2026-12-29 | Legacy cleanup, CI, Playwright smoke, `applyCommand`, `diffDocuments`, explanation interface, code-split | `phase-2` |
 | **M9** — Learner I (§36) | ✅ Complete — owner verified 2026-12-29 | Templates, PNG/SVG export, stochastic mode, availability + SPOF | — |
 | **M10** — Phase 2: Codebase intelligence (§37) | ✅ Complete — owner verified 2026-12-29 | Python + Java source and compose / k8s / Terraform → components, connections, API paths; APIs view in the editor; re-ingest merge. No AI. Owner test list: `docs/TESTING_GUIDE.md`. |
-| **M11** — Learner II (§38) | 🟨 Built, awaiting owner test | Scheduled jobs, retries/timeouts/breakers, cost model, challenge mode, share links | `milestone-11` |
+| **M11** — Learner II (§38) | ✅ Complete — owner verified 2026-12-30 | Scheduled jobs, retries/timeouts/breakers, cost model, challenge mode, share links | `milestone-11` |
 | **M12** — Phase 3: AI (§39) | ⬜ Not started | FastAPI + Claude, client-run tools, BYOK, evals + tracing | — |
 
 **Legend:** ✅ done · 🚧 in progress · ⬜ not started.
@@ -1421,6 +1421,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-29 | M11 slice 3 — cost (built) | `estimateCost`: instances or requests x rounded AWS US East list prices, override per component, cost card in Simulate. Assumption to confirm with the owner: the simulated rate is the peak and the monthly average is a third of it. | Unit + e2e tests; hand-checked. | Slice 4. |
 | 2026-12-29 | M11 slice 4 — challenge mode (built) | Six challenges, grader with fixed seeds, sample solutions. Overloaded stochastic runs about 15x faster (constant-time queue, identical results). | All sample solutions pass, Client → Service → Database fails all six. | Slice 5. |
 | 2026-12-30 | M11 slice 5 — share links (built) | Read-only links with the design in the URL fragment, redacted by an allowlist; Save a copy. **Ingest leak fixed:** for Celery tasks, stores, and outside systems the reader's internal record was written to `metadata.source`, for Celery tasks including text literals from the source file. Present since M10, so also on `main` until this merges. | Planted-secret test fails on the old code and passes now. | Owner tests M11 (`docs/TESTING_GUIDE.md`), then decides on the merge. |
+| 2026-12-30 | M11 verified | Owner tested `milestone-11` and confirmed it works. §38 ticked; merge to `main` requested. | Owner test. | M12 (§39). |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
@@ -1619,11 +1620,11 @@ Use this section to record meaningful progress over time.
 - **Scheduled jobs (owner request):** background loops and scheduled jobs found in code and manifests appear on the diagram with their timing.
 
 **Slices**
--   [ ] Slice 1 `feat/scheduled-jobs`: scheduled jobs and background loops with their timing, on the diagram and in the APIs panel.
--   [ ] Slice 2 `feat/resilience`: retries, timeouts, circuit breakers, optional dependencies in both simulation modes (retry storms, cascades).
--   [ ] Slice 3 `feat/cost-model`: $/month per component + total.
--   [ ] Slice 4 `feat/challenge-mode`: constraints graded on p99, errors, availability, cost.
--   [ ] Slice 5 `feat/share-links`: read-only share links (compressed AAL in URL fragment).
+-   [x] Slice 1 `feat/scheduled-jobs`: scheduled jobs and background loops with their timing, on the diagram and in the APIs panel.
+-   [x] Slice 2 `feat/resilience`: retries, timeouts, circuit breakers, optional dependencies in both simulation modes (retry storms, cascades).
+-   [x] Slice 3 `feat/cost-model`: $/month per component + total.
+-   [x] Slice 4 `feat/challenge-mode`: constraints graded on p99, errors, availability, cost.
+-   [x] Slice 5 `feat/share-links`: read-only share links (compressed AAL in URL fragment).
 
 ## 39. Milestone 12 --- Phase 3: AI-assisted architecture engineering
 
