@@ -15,7 +15,7 @@ The original, full product brief is `ARTIMUS_ALL_IN_ONE_MASTER.md`.
 Artimus is a **System Design & Architecture Engineering Platform**. It helps
 engineers model systems, represent them in a structured language (**AAL**), and
 simulate behaviour under traffic, capacity limits, and failures. It grows in
-three phases:
+four phases (Phase 4 is built before Phase 3; owner, 2026-12-30):
 
 1. **Phase 1 — Visual Architecture Engineering** ✅ *done.* Create/edit/validate
    architectures; deterministic simulation of traffic & failures. **No AI.**
@@ -25,6 +25,8 @@ three phases:
 3. **Phase 3 — AI-assisted Architecture Engineering.** Generate, explain, modify,
    compare, and improve architectures with AI — always by proposing **structured,
    validated operations**, never free-form writes to the model or DB.
+4. **Phase 4 — Deep code view (next).** Zoom from the system design into a
+   service, its classes and methods, and the calls behind an API. **No AI.**
 
 Product priority order (from the master brief, never invert): correct domain
 model → stable AAL → reliable editing → explainable deterministic simulation →
@@ -69,15 +71,16 @@ that still need work before AI/ingestion can lean on them. Full status is in
 ## 4. Build order (decided 2026-12-23)
 
 The order was settled in a design grilling and is the source of truth in
-`ARTIMUS_MASTER_CHECKLIST.md` **PART M (§35–§39)**; decisions + rationale are in
+`ARTIMUS_MASTER_CHECKLIST.md` **PART M (§35–§40)**; decisions + rationale are in
 **PART H**, the full idea backlog in **PART L §34**.
 
 1. **M8 Foundations** — complete, owner verified 2026-12-29: legacy cleanup, CI, Playwright smoke,
    `applyCommand` (+ `batch`), `diffDocuments`, explanation interface, code-split.
 2. **M9 Learner I** — complete, owner verified 2026-12-29: templates, PNG/SVG export, stochastic mode, availability + SPOF.
-3. **M10 Phase 2** — complete, owner verified 2026-12-29: `artimus ingest` reads Python + Java source and compose / k8s / Terraform into components, connections, and API paths; the editor's **APIs** view shows each path; re-ingest merge. No AI. See `docs/ingest/INGEST.md`. What comes after Phase 3: `PHASE_4_DEEP_CODE_INTELLIGENCE_AND_LLD_SCOPE.md`.
+3. **M10 Phase 2** — complete, owner verified 2026-12-29: `artimus ingest` reads Python + Java source and compose / k8s / Terraform into components, connections, and API paths; the editor's **APIs** view shows each path; re-ingest merge. No AI. See `docs/ingest/INGEST.md`. Phase 4 scope: `PHASE_4_DEEP_CODE_INTELLIGENCE_AND_LLD_SCOPE.md`.
 4. **M11 Learner II** — complete, owner verified 2026-12-30: scheduled jobs, retries/timeouts/breakers, cost, challenge mode, share links.
-5. **M12 Phase 3** — FastAPI + Claude, client-run tools, BYOK, evals.
+5. **M13 Phase 4** — **next**: HLD→LLD zoom (§40). Slices are proposed; wait for the owner's answers before coding.
+6. **M12 Phase 3** — after M13: FastAPI + Claude, client-run tools, BYOK, evals.
 
 **Branching:** M8–M11 are on `main` (M11 merged 2026-12-30).
 
@@ -103,7 +106,7 @@ The order was settled in a design grilling and is the source of truth in
 - Treat model output as untrusted; enforce schemas on tool calls.
 - Keep AI optional: the product must remain fully usable with AI turned off.
 - This flips the Phase-1 "no AI" rule **only** for Phase 3 work on its own
-  branches — Phase 1/2 code paths stay AI-free.
+  branches — Phase 1, 2, and 4 code paths stay AI-free.
 
 ## 7. Quick orientation commands
 

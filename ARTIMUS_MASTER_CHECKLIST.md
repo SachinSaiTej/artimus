@@ -35,7 +35,8 @@
 | **M9** — Learner I (§36) | ✅ Complete — owner verified 2026-12-29 | Templates, PNG/SVG export, stochastic mode, availability + SPOF | — |
 | **M10** — Phase 2: Codebase intelligence (§37) | ✅ Complete — owner verified 2026-12-29 | Python + Java source and compose / k8s / Terraform → components, connections, API paths; APIs view in the editor; re-ingest merge. No AI. Owner test list: `docs/TESTING_GUIDE.md`. |
 | **M11** — Learner II (§38) | ✅ Complete — owner verified 2026-12-30 | Scheduled jobs, retries/timeouts/breakers, cost model, challenge mode, share links | `milestone-11` |
-| **M12** — Phase 3: AI (§39) | ⬜ Not started | FastAPI + Claude, client-run tools, BYOK, evals + tracing | — |
+| **M13** — Phase 4: HLD→LLD zoom (§40) | 🟡 Next — plan proposed, waiting for the owner's answers | Zoom from a service into its classes, methods, and call sequences. Python + Java. No AI. | — |
+| **M12** — Phase 3: AI (§39) | ⏸ Moved after M13 (owner, 2026-12-30) | FastAPI + Claude, client-run tools, BYOK, evals + tracing | — |
 
 **Legend:** ✅ done · 🚧 in progress · ⬜ not started.
 **Workflow:** each milestone is built on a `feat/mN-…` branch off `main`, then
@@ -101,9 +102,12 @@ behave under traffic, capacity constraints, and failures.
     codebase and map components, dependencies, and end-to-end flows.
 -   [ ] **Phase 3 --- AI-assisted Architecture Engineering:** Generate,
     explain, modify, compare, and improve architectures using AI.
+-   [ ] **Phase 4 --- Deep code view:** Zoom from the system design into a
+    service, its classes and methods, and the sequence of calls behind an API.
 
-**Current scope: Phase 1 only.** Do not expand the implementation into
-Phase 2 or Phase 3.
+**Current scope (2026-12-30):** Phases 1 and 2 are done. **Phase 4 (M13, §40) is
+next, before Phase 3 (AI, M12, §39).** The phase numbers are kept so older notes
+still make sense.
 
 ### Product principles
 
@@ -1154,6 +1158,14 @@ was blocked (Artimus requires deletion — lift it); vendor-ish node types
 | Multi-repo projects | **Later** | One repository with several services is shown end to end in Phase 2. Grouping several repositories into one project is backlog (§34.8). |
 | Boundary with Phase 4 | **Decided** | Phase 2: graph, system design, flows. Phase 4: semantic zoom, class/method views, sequence diagrams, impact analysis. |
 
+#### Decision addendum — 2026-12-30 (roadmap order)
+
+| Decision | Status | Detail |
+|---|---|---|
+| Order | **Decided (owner)** | The HLD→LLD zoom (Phase 4, M13) is built before the AI features (Phase 3, M12). |
+| AI in Phase 4 | **Follows from the order** | The AI questions in the Phase 4 scope (§4.10, Milestone 6) stay with the AI milestone. M13 uses no AI. |
+| M13 design | **Open** | Slices in §40 are proposed. No code before the owner answers the design questions. |
+
 # PART I --- LEARNING & SCOPE CONTROL
 
 > Personal execution notes (priorities, weekly rhythm) were moved to a local,
@@ -1427,6 +1439,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-30 | Multi-repo sample (built, owner request) | Sample shop of six service repositories over Kafka, kept outside this repo as test data for §34.8. Ingest reads all topics of a consumer, asyncpg pools, and MongoDB collections. Import several files into the open project. APIs and Jobs hidden for hand-drawn designs. | Shop run in Docker; unit + e2e. | Owner test. |
 | 2026-12-30 | Project view (built, owner request) | All services of a project in one derived picture: Kafka topics, API calls, paths across services, selected services only, neighbours inside a service, links by hand for what does not match, update or keep both on re-import, and the retail shop as a one-click sample. | Unit and browser tests on the retail shop. | Owner test, then merge `feat/multi-repo-sample`. |
 | 2026-12-30 | Project view verified | Owner tested `feat/multi-repo-sample` and asked for the merge to `main`. | Owner test. | README and AAL guide for new users. |
+| 2026-12-30 | Roadmap order changed (owner) | HLD→LLD zoom (M13, §40) comes before AI (M12, §39). Plan and slices proposed in §40; roadmap pages updated. | Docs only. Existing reader measured on 12 Python/Java projects (§40). | Owner answers the M13 design questions. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
@@ -1559,7 +1572,7 @@ Use this section to record meaningful progress over time.
 
 ------------------------------------------------------------------------
 
-# PART M --- POST-PHASE-1 ROADMAP (M8–M12)
+# PART M --- POST-PHASE-1 ROADMAP (M8–M13)
 
 > Decided in grilling rounds 1–5 (2026-12-23; see PART H). Each milestone starts
 > with a short design grilling, then ships as owner-verified slices on branches
@@ -1633,12 +1646,51 @@ Use this section to record meaningful progress over time.
 
 ## 39. Milestone 12 --- Phase 3: AI-assisted architecture engineering
 
+> Moved after M13 (§40) by the owner on 2026-12-30. Do not start without the owner's word.
+
 -   [ ] `services/api` FastAPI (Docker): Claude via Anthropic Python SDK behind `LlmClient`; BYOK proxy, no key storage.
 -   [ ] Pydantic models generated from `AAL_JSON_SCHEMA.json`; CI drift check + pytest.
 -   [ ] Client-executed tool loop: `applyCommand`, validate, simulate, diff; proposals shown as diffs for user approval.
 -   [ ] Workflows (order decided at milestone start): generate, add/modify, explain results, design review, compare/improve.
 -   [ ] Eval suites (headless Node CLI over TS packages) + tracing (latency, tokens, tool calls).
 -   [ ] App remains fully usable with AI off.
+
+## 40. Milestone 13 --- Phase 4: HLD→LLD zoom (next)
+
+> **Proposed 2026-12-30.** Slices change with the owner's answers; no code before that.
+> Full scope: `PHASE_4_DEEP_CODE_INTELLIGENCE_AND_LLD_SCOPE.md`.
+
+**Goal:** from the project view, go into a service, then a class, then a method, and back,
+without losing your place. For designs made from Python and Java code. No AI.
+
+**What exists:** `ingest` already finds classes, functions, and calls, and follows calls between
+files, but drops them once the diagram is built. The project view and API/job paths exist.
+
+**What is missing:** saving that code map, method signatures, interface vs class, a class's role
+(controller, service, repository), and every view below the service level.
+
+**Data flow:** source → `ingest` (parse only) → versioned code map in the `.aal.json` → validated on
+import → service, class, and sequence views.
+
+**Measured with the existing reader (12 projects):** 4–72 files each, under 100 ms to read; a class,
+method, and call map is at most 66 KB (5 KB compressed). Calls with several possible targets are few:
+21 in one of the two larger Java projects, 1 in the other.
+
+**SpannerCG (checked 2026-12-30, v0.1.19):** MIT; reads Python and Java; needs Cloud Spanner or a
+local Spanner Omni container (Docker, about 4 GB of memory per CPU). Proposed: use Artimus's own
+reader now and keep SpannerCG as a possible later source behind the same code map.
+
+**Slices (proposed)**
+-   [ ] Slice 1 `feat/code-map`: `ingest` saves classes, methods, signatures, calls, and file/line. *Accept:* no source text or secrets in the output (test with a planted secret); older files still open; share links leave the map out.
+-   [ ] Slice 2 `feat/service-zoom`: zoom from a service into its entry points, business logic, and data access, with breadcrumbs and Back. *Accept:* going back restores position and selection; works from the keyboard.
+-   [ ] Slice 3 `feat/class-view`: a class with its methods, what it extends or implements, callers and callees. *Accept:* several possible targets are shown as "one of"; every item has its file and line.
+-   [ ] Slice 4 `feat/sequence-view`: sequence diagram for an API or job, down to methods and across services. *Accept:* labelled as read from code, not observed at runtime; gaps are shown.
+
+**Not in M13:** AI questions, change impact, drift between design and code, LLD for hand-drawn
+designs, more languages, SpannerCG.
+
+**Risks:** static reading misses calls made through reflection or dynamic code; large services need
+filters to stay readable; existing diagrams must be ingested again to get a code map.
 
 ------------------------------------------------------------------------
 

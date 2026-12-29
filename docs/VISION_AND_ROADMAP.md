@@ -26,8 +26,8 @@ reading in place, also engineers and architects who need to understand systems t
 |---|---|---|
 | **1. Design and simulate** | Draw and check architectures; simulate load, failures, retries, cost, and availability; templates, challenges, and share links | Done |
 | **2. Understand code** | Python and Java repositories, docker-compose, Kubernetes, and Terraform become diagrams; APIs, jobs, and events are traced across services; several repositories form one project | Done |
-| **3. AI assistance** | Generate, explain, review, and improve designs. The AI proposes changes, the same checks as for your own edits apply, and you approve them. You bring your own API key | Next |
-| **4. Deep code view** | Zoom from the whole system into a service, its classes, and its methods; sequence diagrams; see what a change affects. [Plan](../PHASE_4_DEEP_CODE_INTELLIGENCE_AND_LLD_SCOPE.md) | Later |
+| **4. Deep code view** | Zoom from the whole system into a service, its classes, and its methods; sequence diagrams; see what a change affects. [Plan](../PHASE_4_DEEP_CODE_INTELLIGENCE_AND_LLD_SCOPE.md) | Next |
+| **3. AI assistance** | Generate, explain, review, and improve designs. The AI proposes changes, the same checks as for your own edits apply, and you approve them. You bring your own API key | After the deep code view |
 
 **Ideas without a date:** more languages, traffic shapes and autoscaling, simulating a whole
 project, splitting a hand-drawn design into services, Mermaid and C4 import and export, accounts
@@ -55,4 +55,4 @@ validation as user edits**. Current state of each seam:
 
 - **Cloud backend** (FastAPI and Postgres): reserved behind `ArtimusRepository`, so the app does not change when it arrives.
 
-The milestone plan, M8 to M12, is in `ARTIMUS_MASTER_CHECKLIST.md`, Part M.
+The milestone plan, M8 to M13, is in `ARTIMUS_MASTER_CHECKLIST.md`, Part M.

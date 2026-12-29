@@ -83,8 +83,8 @@ afterwards.
 |---|---|---|
 | 1. Design and simulate | Draw a system, load it, break it, understand the result | Done |
 | 2. Understand code | Turn repositories into diagrams, and trace APIs and events across services | Done |
-| 3. AI assistance | Generate, explain, and review designs, with every change checked and approved by you | Next |
-| 4. Deep code view | Zoom from the whole system down to classes and methods | Later |
+| 4. Deep code view | Zoom from the whole system down to classes and methods | Next |
+| 3. AI assistance | Generate, explain, and review designs, with every change checked and approved by you | Later |
 
 [The full vision and roadmap](docs/VISION_AND_ROADMAP.md)
 

@@ -1,7 +1,7 @@
-# Artimus — Post–Phase 3 Expansion Plan
+# Artimus — Phase 4 Expansion Plan
 ## Phase 4: Deep Code Intelligence, HLD-to-LLD Exploration & Architecture Intelligence
 
-**Status:** Proposed future scope — implement only after Phase 3 is complete.  
+**Status:** Next (owner, 2026-12-30): built before Phase 3 (AI). Current plan and slices: `ARTIMUS_MASTER_CHECKLIST.md` §40, waiting for the owner's approval. This document stays the full, longer-term scope.  
 **Purpose:** Preserve the decisions and requirements discussed for Artimus Phase 4 in an ADHD-friendly, checkbox-based plan that future AI coding agents can follow.  
 **Audience:** Project owner, contributors, Claude Code, Codex, Cursor, and other AI development agents.
 
@@ -9,7 +9,7 @@
 
 # 1. Instructions for AI coding agents — read before doing anything
 
-This is a future-phase scope document. It is not permission to start Phase 4 now.
+This is a scope document. Build only the slices the owner has approved in `ARTIMUS_MASTER_CHECKLIST.md` §40.
 
 ## 1.1 Understand the existing project first
 
@@ -23,10 +23,10 @@ This is a future-phase scope document. It is not permission to start Phase 4 now
 
 ## 1.2 Respect the phase boundary
 
-- [ ] Do not implement Phase 4 while Phase 3 is still in progress.
-- [ ] Do not change or destabilize completed Phase 1–3 functionality to prepare for speculative future features.
-- [ ] During Phases 1–3, preserve simple extension points only when they are genuinely useful; avoid premature abstraction.
-- [ ] After Phase 3 is complete, reassess this document against the real codebase and update the scope before implementation.
+- [ ] Phase 4 comes before Phase 3 (owner, 2026-12-30). Do not add AI to it.
+- [ ] Do not change or destabilize completed Phase 1–2 functionality to prepare for speculative future features.
+- [ ] Preserve simple extension points only when they are genuinely useful; avoid premature abstraction.
+- [ ] Reassess this document against the real codebase and update the scope before implementation.
 - [ ] Wait for the project owner's approval of the Phase 4 plan before making major changes.
 
 ## 1.3 Engineering rules
@@ -98,7 +98,7 @@ The central promise is that an engineer can open a repository, understand its st
 
 # 3. Roadmap placement
 
-The existing three phases remain the priority. This document adds a future Phase 4.
+Phases 1 and 2 are done. Phase 4 comes next, then Phase 3 (AI).
 
 ## Phase 1 — Architecture Builder
 Preserve the existing scope and implementation plan: visual architecture authoring, the Architecture Abstraction Language (AAL)/architecture model, component relationships, and simulation foundations.
@@ -109,7 +109,7 @@ Preserve the existing scope and implementation plan: repository ingestion, compo
 ## Phase 3 — AI Architecture Engineering
 Preserve the existing scope and implementation plan: AI-assisted architecture generation, analysis, recommendations, and improvement for new and existing systems.
 
-**Phase 3 must be completed and reviewed before Phase 4 begins.**
+**Phase 3 comes after Phase 4 (owner, 2026-12-30).**
 
 ## Phase 4 — Deep Code Intelligence & HLD-to-LLD Exploration
 
@@ -290,6 +290,8 @@ Desired user journey:
 
 ## 4.10 AI-assisted architecture understanding
 
+> Built with the AI milestone (M12), not in M13.
+
 - [ ] Allow users to ask questions about the analyzed architecture.
 - [ ] Ground answers in the normalized model and source evidence.
 - [ ] Cite relevant files, symbols, and line ranges where available.
@@ -420,11 +422,11 @@ Privacy is a product requirement, not an optional setting.
 
 # 8. Suggested implementation milestones
 
-Reorder these after reviewing the completed Phase 3 codebase. Each milestone should be independently testable.
+The current slices are in `ARTIMUS_MASTER_CHECKLIST.md` §40. Phase 2 already covers much of Milestones 2 and 3 below; M13 covers Milestones 4 and 5; the rest comes later. Each milestone should be independently testable.
 
 ## Milestone 0 — Discovery and technical validation
 
-- [ ] Review completed Phase 1–3 implementation.
+- [ ] Review completed Phase 1–2 implementation.
 - [ ] Review the current architecture model and repository-ingestion pipeline.
 - [ ] Define the first supported repository/language target.
 - [ ] Evaluate SpannerCG and at least one alternative analysis approach.
@@ -495,6 +497,8 @@ Reorder these after reviewing the completed Phase 3 codebase. Each milestone sho
 **Exit condition:** An engineer can investigate a selected service or feature down to useful code-level details.
 
 ## Milestone 6 — Impact analysis and AI questions
+
+> The AI questions wait for the AI milestone (M12).
 
 - [ ] Implement direct and configurable-depth dependency analysis.
 - [ ] Identify potentially affected tests.
@@ -576,7 +580,7 @@ Phase 4 is not complete merely because all planned screens exist. It is successf
 
 # 11. Open decisions — do not guess
 
-Decide these after reviewing the actual Phase 3 implementation:
+Decide these with the owner. Python and Java come first (decided 2026-12-29):
 
 - [ ] Which languages/frameworks should be supported first?
 - [ ] Is Artimus primarily a web app, desktop app, or hybrid?
@@ -597,7 +601,7 @@ Decide these after reviewing the actual Phase 3 implementation:
 
 Do not interpret this document as permission to build everything immediately.
 
-First understand the existing Artimus project and complete Phase 3. When Phase 3 is complete, revisit this document, validate its assumptions, and propose an implementation plan that fits the real codebase.
+First understand the existing Artimus project. Validate this document's assumptions against the code, and build only what the owner has approved in `ARTIMUS_MASTER_CHECKLIST.md` §40.
 
 Build the smallest useful slice first:
 
