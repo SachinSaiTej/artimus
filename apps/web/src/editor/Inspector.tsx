@@ -185,6 +185,9 @@ function ProvenanceCard({ metadata }: { metadata: Record<string, unknown> }) {
           Not found in the source on the last ingest. Delete it if it is gone.
         </div>
       )}
+      {view.unreached && (
+        <div style={{ color: '#fbbf24', marginTop: 4 }}>The call is in the code, but no API or job was found that uses it.</div>
+      )}
       {view.synthetic && <div style={{ color: 'var(--color-muted)', marginTop: 4 }}>Added by ingest so the system can be simulated.</div>}
       {view.source && (
         <>

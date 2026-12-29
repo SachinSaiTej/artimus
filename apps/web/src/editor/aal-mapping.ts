@@ -31,6 +31,8 @@ export interface ComponentNodeData extends Record<string, unknown> {
   path?: 'on' | 'off'
   /** Re-ingest no longer found this component in the source. */
   stale?: boolean
+  /** Every connection to it is a call in the code that no API or job was found to use. */
+  unused?: boolean
 }
 export type ComponentNode = Node<ComponentNodeData, 'component'>
 
@@ -62,17 +64,26 @@ export function edgeVisualForType(type: ConnectionType): Partial<Edge> {
 }
 
 export function connectionToEdge(connection: AalConnection): Edge {
+  const visual = edgeVisualForType(connection.type)
   return {
     id: connection.id,
     source: connection.from,
     target: connection.to,
-    ...edgeVisualForType(connection.type),
+    ...visual,
+    ...(readIngest(connection.metadata)?.unreached
+      ? { style: { ...visual.style, opacity: 0.45 } }
+      : {}),
   }
 }
 
 export function documentToGraph(doc: AalDocument): { nodes: ComponentNode[]; edges: Edge[] } {
+  const unusedIds = new Set(doc.connections.filter((k) => readIngest(k.metadata)?.unreached).map((k) => k.to))
+  for (const k of doc.connections) if (!readIngest(k.metadata)?.unreached) unusedIds.delete(k.to)
   return {
-    nodes: doc.components.map(componentToNode),
+    nodes: doc.components.map((c) => {
+      const node = componentToNode(c)
+      return unusedIds.has(c.id) ? { ...node, data: { ...node.data, unused: true } } : node
+    }),
     edges: doc.connections.map(connectionToEdge),
   }
 }

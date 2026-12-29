@@ -77,4 +77,13 @@ describe('aal-mapping', () => {
     })
     expect(edge).toMatchObject({ id: 'e1', source: 'a', target: 'b', animated: true })
   })
+
+  it('marks a component unused only when nothing else leads to it', () => {
+    const link = (id: string, from: string, to: string, unreached: boolean) => ({ id, from, to, type: 'synchronous' as const, config: {}, metadata: { source: { file: 'a.py', line: 1 }, ...(unreached ? { unreached } : {}) } })
+    const doc = docWith(
+      ['a', 'b', 'old', 'mixed'].map((id) => createComponent('service', { x: 0, y: 0 }, id, [])),
+      [link('1', 'a', 'old', true), link('2', 'a', 'mixed', true), link('3', 'b', 'mixed', false)],
+    )
+    expect(documentToGraph(doc).nodes.filter((n) => n.data.unused).map((n) => n.id)).toEqual(['old'])
+  })
 })

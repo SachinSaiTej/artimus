@@ -14,6 +14,8 @@ export interface IngestView {
   /** Type the source now suggests when it differs from the kept type. */
   detectedType: string | null
   assumedConfig: string[]
+  /** A connection whose call exists in the code, but no API or job was found that uses it. */
+  unreached: boolean
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -35,6 +37,7 @@ export function readIngest(metadata: Record<string, unknown>): IngestView | null
   return {
     source: view,
     stale: ingest?.stale === true,
+    unreached: metadata.unreached === true,
     synthetic: ingest?.synthetic === true,
     detectedType: typeof ingest?.detectedType === 'string' ? ingest.detectedType : null,
     assumedConfig: Array.isArray(ingest?.assumedConfig) ? ingest.assumedConfig.filter((k): k is string => typeof k === 'string') : [],

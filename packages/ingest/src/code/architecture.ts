@@ -294,8 +294,11 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
       }
     }
   }
+  /** Service > component pairs seen as a call in the code, to tell used from unused ones below. */
+  const recorded = new Map<string, Service>()
   const record = (service: Service, effect: Effect, from: string): void => {
     const { component, async, protocol } = reach(service, effect)
+    if (component) recorded.set(`${from}>${component.key}`, service)
     if (component) connect(from, component.key, async ? 'asynchronous' : 'synchronous', protocol, { label: effect.label, file: effect.file, line: effect.line }, describe(component, effect))
   }
 
@@ -424,6 +427,42 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
   }
   if (dropped > 0) notes.push(`${dropped} API path(s) left out: only the first ${MAX_FLOWS} are kept`)
 
+  // ---- Calls nothing leads to ------------------------------------------------
+
+  const used = new Set(flows.flatMap((f) => f.steps.map((s) => `${s.fromKey}>${s.toKey}`)))
+  for (const service of services) {
+    // Code that runs without a request: file level, `main`, and hooks a framework calls.
+    const seen = new Set<string>()
+    const queue: Ref[] = []
+    const use = (effect: Effect): void => {
+      const { component } = reach(service, effect)
+      if (component) for (const from of [service.key, service.workerKey]) used.add(`${from}>${component.key}`)
+    }
+    for (const file of service.resolver.files) {
+      const { effects, targets } = service.effects.read(file, file.calls.filter((c) => !c.in))
+      effects.forEach(use)
+      queue.push(...[...targets.values()].flat())
+      for (const symbol of file.symbols) {
+        const hooked = file.annotations.some((a) => a.on === symbol.id && !PLAIN_ANNOTATION.test(a.name))
+        if (symbol.kind === 'function' && (symbol.name === 'main' || hooked)) queue.push({ file, symbol })
+      }
+    }
+    while (queue.length > 0) {
+      const ref = queue.pop()!
+      if (seen.has(refKey(ref))) continue
+      seen.add(refKey(ref))
+      for (const item of itemsOf(service, ref)) {
+        if ('target' in item) queue.push(item.target)
+        else use(item.effect)
+      }
+    }
+  }
+  // Without entry points, or with paths left out, "nothing uses it" would be a guess.
+  if (dropped === 0) for (const [pair, service] of recorded) {
+    const connection = connections.get(pair)
+    if (connection && service.endpoints.length > 0 && !used.has(pair)) connection.unreached = true
+  }
+
   // Users enter where APIs are offered that no other service calls.
   const called = new Set([...connections.values()].filter((k) => !asyncType(components.get(k.fromKey)?.type ?? '') && components.get(k.fromKey)?.type !== 'client').map((k) => k.toKey))
   const offers = new Set(flows.filter((f) => f.kind === 'http').map((f) => f.entryKey))
@@ -437,6 +476,9 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
   }
   return { components: [...components.values()], connections: [...connections.values()], notes, flows }
 }
+
+/** Says something about a function without making a framework call it. */
+const PLAIN_ANNOTATION = /(^|\.)(Override|Deprecated|SuppressWarnings|SafeVarargs|Nullable|NonNull|Transactional|Query|Modifying|Async|Cacheable|CacheEvict|CachePut|Retryable|Valid|JsonIgnore|JsonProperty|staticmethod|classmethod|abstractmethod|property|cached_property|override|overload|wraps|cache|lru_cache|retry|setter|getter|contextmanager|asynccontextmanager|validator|field_validator|model_validator)$/
 
 const urls = (text: string): Pick<UrlFact, 'scheme' | 'host' | 'port' | 'path'>[] => {
   const found = [...text.matchAll(/([a-z][a-z0-9+.-]*):\/\/(?:[^@/\s]*@)?([a-z0-9_][a-z0-9_.-]*)(?::(\d+))?/gi)]

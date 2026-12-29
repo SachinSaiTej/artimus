@@ -49,6 +49,8 @@ export interface DetectedConnection {
   source: Provenance
   /** Calls in the code behind this connection. */
   calls?: CodeEvidence[]
+  /** The code has the call, but no API, message, job, or start-up code was found that gets there. */
+  unreached?: boolean
 }
 
 export interface CodeEvidence {

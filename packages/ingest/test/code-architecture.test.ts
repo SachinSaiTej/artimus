@@ -198,3 +198,43 @@ describe('reading the same repository again', () => {
     expect(path_(doc, 'POST /api/orders').steps[0]).toBe('orders->Billing POST /payments')
   })
 })
+
+describe('what the code mentions but does not use', () => {
+  const search = {
+    'requirements.txt': 'fastapi\nrequests\n',
+    'main.py': 'import os\nfrom fastapi import FastAPI\nfrom scraper import Scraper\nfrom searcher import AcmeSearcher\napp = FastAPI()\nscraper = Scraper()\nsearcher = AcmeSearcher()\n@app.post("/scrape")\ndef scrape(url: str):\n    searcher.search(url)\n    return scraper.fetch(url)\n',
+    'scraper.py': 'import requests\nUSER_AGENT = "Mozilla/5.0 (compatible; Bot/1.0; +https://my-bot.com/about)"\nclass Scraper:\n    def __init__(self):\n        self.session = requests.Session()\n        self.session.headers.update({"User-Agent": USER_AGENT})\n    def fetch(self, url):\n        return self.session.get(url, timeout=10)\n',
+    'searcher.py': 'import os\nfrom acmesearch import Client\nclass AcmeSearcher:\n    def __init__(self):\n        self.client = Client(os.getenv("ACMESEARCH_API_KEY"))\n    def search(self, q):\n        return self.client.search(q)\n',
+    'old.py': 'import requests\nclass OldSearcher:\n    def search(self, q):\n        return requests.get("https://old-search.com/v1", params={"q": q})\n',
+  }
+
+  it('does not draw the address in a User-Agent, and says the real one is decided at run time', async () => {
+    const { doc } = await ingestDirectory(repo(search))
+    expect(JSON.stringify(doc)).not.toContain('my-bot.com')
+    expect(path_(doc, 'POST /scrape')).toMatchObject({ steps: [], gaps: [expect.stringMatching(/scraper\.py:8: the address is decided at run time/)] })
+  })
+
+  it('names an unknown library, with the credential that gives it away', async () => {
+    const { report } = await ingestDirectory(repo({ ...search, 'util.py': 'import oddlib\nimport json\nimport scraper\n' }))
+    expect(report.unrecognised).toEqual([
+      { name: 'acmesearch', file: 'searcher.py', line: 2, credential: 'ACMESEARCH_API_KEY' },
+      { name: 'oddlib', file: 'util.py', line: 1 },
+    ])
+  })
+
+  it('marks a connection no API leads to, and unmarks it once one does', async () => {
+    const first = await ingestDirectory(repo(search))
+    expect(first.report.unreached.map((u) => u.to)).toEqual(['old-search.com'])
+    const wired = { ...search, 'main.py': search['main.py'].replace('import AcmeSearcher\n', 'import AcmeSearcher\nfrom old import OldSearcher\n').replace('AcmeSearcher()\n', 'OldSearcher()\n') }
+    const second = await ingestDirectory(repo(wired), { previous: first.doc })
+    expect(second.report.unreached).toEqual([])
+  })
+
+  it('does not mark calls made at start-up or from a framework hook', async () => {
+    const { report } = await ingestDirectory(repo({
+      ...search,
+      'old.py': 'import requests\nfrom main import app\n@app.on_event("startup")\ndef warm():\n    requests.get("https://old-search.com/v1")\ndef load():\n    requests.get("https://feed.acme.com/x")\nif __name__ == "__main__":\n    load()\n',
+    }))
+    expect(report.unreached).toEqual([])
+  })
+})

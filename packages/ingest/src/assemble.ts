@@ -83,7 +83,7 @@ export function assemble(detections: Detections, options: AssembleOptions): { do
         type: c.type,
         ...(c.protocol ? { protocol: c.protocol } : {}),
         config: {},
-        metadata: { source: c.source, ...(c.calls ? { calls: c.calls } : {}) },
+        metadata: { source: c.source, ...(c.calls ? { calls: c.calls } : {}), ...(c.unreached ? { unreached: true } : {}) },
       },
     })
   }

@@ -177,6 +177,14 @@ reads and checks it): `entry`, ordered `steps` (`from`, `to`, `label`, `file`,
 - **Addresses decided at run time** cannot be known. They are listed as gaps, not guessed.
 - **Database per service.** When code uses a database that no manifest describes,
   each service is assumed to have its own.
+- **Unknown packages.** A package with no rule is not drawn. The command lists
+  these: `missing` when a matching credential (`ACME_API_KEY` next to `import acme`)
+  shows it is an outside service, `unknown` otherwise. A rule is one line in
+  `src/code/libraries.ts`.
+- **`unused?`** in the output, on a component in the editor, and as
+  `metadata.unreached` on a connection, means the call is in the code but no API, message, job, or start-up code
+  was found that gets there. Calls made through dynamic dispatch can be marked by mistake.
+- Web addresses inside text, such as a `User-Agent`, are not treated as calls.
 - Tests, docs, examples, migrations, and generated stubs are left out.
 - Setting *names* are kept, values are not; URLs lose credentials and queries.
 

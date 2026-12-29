@@ -10,6 +10,7 @@ import { kubernetesDetector } from './detectors/kubernetes'
 import { terraformDetector } from './detectors/terraform'
 import { buildArchitecture, mergeManifests } from './code/architecture'
 import { readCodebase, type CodeCoverage } from './code/codebase'
+import { findUnrecognised, type UnrecognisedLibrary } from './code/unrecognised'
 import { discoverProjects, isProjectFile } from './code/projects'
 import { isProductionSource } from './code/languages'
 import { emptyDetections, type Detections, type Detector } from './types'
@@ -28,6 +29,10 @@ export interface IngestReport {
   code: CodeCoverage
   /** API, message, and job paths found in the code. */
   flowCount: number
+  /** Imported packages no rule covers; calls they make are missing from the diagram. */
+  unrecognised: UnrecognisedLibrary[]
+  /** Connections in the code that no API, message, job, or start-up code was found to use. */
+  unreached: { from: string; to: string }[]
   /** No service, database, or other component was found at all. */
   nothingFound: boolean
   /** Present when merging into a previous document. */
@@ -83,6 +88,7 @@ export async function ingestDirectory(root: string, options: IngestOptions = {})
   } else {
     laidOut = await layoutDocument(doc)
   }
+  const nameOf = (id: string): string => laidOut.components.find((c) => c.id === id)?.name ?? id
   return {
     doc: laidOut,
     report: {
@@ -94,6 +100,8 @@ export async function ingestDirectory(root: string, options: IngestOptions = {})
       connectionCount: laidOut.connections.length,
       issues: checkAalDocument(laidOut),
       code: codebase.coverage,
+      unrecognised: findUnrecognised(codebase.files),
+      unreached: laidOut.connections.filter((c) => c.metadata.unreached).map((c) => ({ from: nameOf(c.from), to: nameOf(c.to) })),
       flowCount: detections.flows?.length ?? 0,
       nothingFound: detections.components.length === 0,
     },

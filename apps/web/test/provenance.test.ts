@@ -16,6 +16,7 @@ describe('readIngest', () => {
       source: { file: 'compose.yaml', line: 20, detector: 'compose', confidence: 0.9, evidence: 'image matched' },
       stale: true,
       synthetic: false,
+      unreached: false,
       detectedType: 'cache',
       assumedConfig: ['capacityRps'],
     })
@@ -28,5 +29,9 @@ describe('readIngest', () => {
     })
     expect(node.data.stale).toBe(true)
     expect(componentToNode({ id: 'b', type: 'service', name: 'B', position: { x: 0, y: 0 }, config: {}, metadata: {} }).data.stale).toBeUndefined()
+  })
+
+  it('reads a connection no API uses', () => {
+    expect(readIngest({ source: { file: 'old.py', line: 3 }, unreached: true })?.unreached).toBe(true)
   })
 })
