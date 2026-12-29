@@ -72,9 +72,9 @@ The order was settled in a design grilling and is the source of truth in
 `ARTIMUS_MASTER_CHECKLIST.md` **PART M (§35–§39)**; decisions + rationale are in
 **PART H**, the full idea backlog in **PART L §34**.
 
-1. **M8 Foundations** — legacy cleanup ✔ (slice 1), CI, Playwright smoke,
+1. **M8 Foundations** — complete, owner verified 2026-12-29: legacy cleanup, CI, Playwright smoke,
    `applyCommand` (+ `batch`), `diffDocuments`, explanation interface, code-split.
-2. **M9 Learner I** — templates, PNG/SVG export, stochastic mode, availability + SPOF.
+2. **M9 Learner I** — complete, owner verified 2026-12-29: templates, PNG/SVG export, stochastic mode, availability + SPOF.
 3. **M10 Phase 2** — complete, owner verified 2026-12-29: `artimus ingest` reads Python + Java source and compose / k8s / Terraform into components, connections, and API paths; the editor's **APIs** view shows each path; re-ingest merge. No AI. See `docs/ingest/INGEST.md`. What comes after Phase 3: `PHASE_4_DEEP_CODE_INTELLIGENCE_AND_LLD_SCOPE.md`.
 4. **M11 Learner II** — retries/timeouts/breakers, cost, challenge mode, share links.
 5. **M12 Phase 3** — FastAPI + Claude, client-run tools, BYOK, evals.

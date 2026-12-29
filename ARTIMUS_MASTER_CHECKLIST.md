@@ -31,8 +31,8 @@
 | **M5** — Simulation dashboard (§19) | ✅ Done | In-editor Simulate mode: workload controls, canvas utilization overlay, metrics, load-sweep chart, drill-down, baseline compare. 57 web tests. | merged to `main` |
 | **M6** — Failure & recovery (§20) | ✅ Done | Fault injection as AAL document transforms (component/connection outage, capacity degradation, latency increase), run on degraded doc, baseline-vs-healthy compare, canvas DOWN/impacted overlay. 7 engine + 8 web fault tests. | merged to `main` |
 | **M7** — Hardening & public demo (§21) | ✅ Done | "Load sample" demo data, empty/error states, perf baseline doc, SECURITY.md, README rewrite, Vercel deploy config (`npm run build` verified). 67 web + 29 engine tests. | merged to `main` |
-| **M8** — Foundations (§35) | ✅ Built — awaiting owner verification | Legacy cleanup, CI, Playwright smoke, `applyCommand`, `diffDocuments`, explanation interface, code-split | `phase-2` |
-| **M9** — Learner I (§36) | ✅ Built — awaiting owner verification | Templates, PNG/SVG export, stochastic mode, availability + SPOF | — |
+| **M8** — Foundations (§35) | ✅ Complete — owner verified 2026-12-29 | Legacy cleanup, CI, Playwright smoke, `applyCommand`, `diffDocuments`, explanation interface, code-split | `phase-2` |
+| **M9** — Learner I (§36) | ✅ Complete — owner verified 2026-12-29 | Templates, PNG/SVG export, stochastic mode, availability + SPOF | — |
 | **M10** — Phase 2: Codebase intelligence (§37) | ✅ Complete — owner verified 2026-12-29 | Python + Java source and compose / k8s / Terraform → components, connections, API paths; APIs view in the editor; re-ingest merge. No AI. Owner test list: `docs/TESTING_GUIDE.md`. |
 | **M11** — Learner II (§38) | ⬜ Not started | Retries/timeouts/breakers, cost model, challenge mode, share links | — |
 | **M12** — Phase 3: AI (§39) | ⬜ Not started | FastAPI + Claude, client-run tools, BYOK, evals + tracing | — |
@@ -1414,6 +1414,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-29 | M10 slice 12 — real-repository acceptance (M10 built) | `npm run accept -w @artimus/ingest` compares the output with lists written by reading two pinned public repositories. FastAPI full-stack template: 23/23 APIs, 2/2 connections. Spring PetClinic Microservices: 16/16 APIs, 10/10 connections. The six checked paths are correct; both validate and simulate. The first run found one wrong API path (`pets/visits` mistaken for a media type), now fixed and tested. Owner test list added to the testing guide. | ingest 74 (+1); acceptance not in CI (needs the repositories). | Owner tests, ticks the boxes, merges `phase-2` → `main`. |
 | 2026-12-29 | M10 — fixes from the owner's first own repository | Addresses in `User-Agent` text are no longer drawn as systems; Perplexity and Ollama recognised; packages without a rule are listed by the CLI; connections no API or job leads to are marked `unused?` (CLI, canvas, Inspector). Seven public repositories unchanged apart from the new report lines. | Unit, e2e, and acceptance checks pass. | Owner tests. |
 | 2026-12-29 | M10 / Phase 2 verified | Owner tested the branch, including one of their own repositories, and confirmed it works. §37 ticked. M8 slices 4–7 and M9 still await owner confirmation. | Owner test. | Owner merges `phase-2` → `main`. |
+| 2026-12-29 | M8 and M9 verified | Owner tested the remaining M8 slices (4–7) and all of M9 and confirmed they work. §35 and §36 ticked. | Owner test. | Owner merges `phase-2` → `main`. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
@@ -1557,19 +1558,19 @@ Use this section to record meaningful progress over time.
 -   [x] Slice 1 `chore/remove-legacy`: delete unreachable pre-AAL tree (`App.tsx`, `canvas/`, `components/`, `store/`, `parser/`, `models/`, `types/`, `renderer/`, `canvas-adapter/`, `spike/`, `persistence-demo/`, `spike.html`, `persistence.html`) and `tldraw`/`zustand` deps.
 -   [x] Slice 2 `ci/github-actions`: verify + build on push/PR.
 -   [x] Slice 3 `test/e2e-smoke`: Playwright — load sample, add + connect, simulate, inject fault, export/import.
--   [ ] Slice 4 `feat/aal-commands`: `applyCommand` + `batch` in `@artimus/aal-spec`; `EditorApp` re-pointed; no inline `docRef` mutations remain.
--   [ ] Slice 5 `feat/aal-diff`: `diffDocuments` + version-compare UI in the snapshots panel.
--   [ ] Slice 6 `feat/sim-explanations`: per-component evidence + metric-definitions registry; UI tooltips.
--   [ ] Slice 7 `perf/code-split`: lazy-load the editor; main chunk below the 500 kB warning.
+-   [x] Slice 4 `feat/aal-commands`: `applyCommand` + `batch` in `@artimus/aal-spec`; `EditorApp` re-pointed; no inline `docRef` mutations remain.
+-   [x] Slice 5 `feat/aal-diff`: `diffDocuments` + version-compare UI in the snapshots panel.
+-   [x] Slice 6 `feat/sim-explanations`: per-component evidence + metric-definitions registry; UI tooltips.
+-   [x] Slice 7 `perf/code-split`: lazy-load the editor; main chunk below the 500 kB warning.
 
 **Acceptance:** all editor mutations flow through `applyCommand`; invalid commands leave the doc unchanged; diff + evidence are covered by unit tests; CI green on `main`; build has no chunk-size warning.
 
 ## 36. Milestone 9 --- Learner I
 
--   [ ] Template library (six PRD systems), loadable from the dashboard.
--   [ ] Export canvas to PNG/SVG (optional simulation overlay).
--   [ ] Stochastic / time-stepped simulation mode (seeded) alongside analytical: percentiles, drop rate, queue depth, time-series charts, temporal fault recovery. AAL 1.1 for new optional fields.
--   [ ] Availability math (composite SLO / nines) + SPOF detection.
+-   [x] Template library (six PRD systems), loadable from the dashboard.
+-   [x] Export canvas to PNG/SVG (optional simulation overlay).
+-   [x] Stochastic / time-stepped simulation mode (seeded) alongside analytical: percentiles, drop rate, queue depth, time-series charts, temporal fault recovery. AAL 1.1 for new optional fields.
+-   [x] Availability math (composite SLO / nines) + SPOF detection.
 
 **Acceptance:** same seed → identical stochastic results; analytical ≈ stochastic on uncongested graphs (tolerance test); every template validates and simulates.
 
