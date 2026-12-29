@@ -21,6 +21,7 @@ export function ScenarioRunsPanel({
   onApplyRun,
   onDeleteRun,
   onClearRuns,
+  readOnly = false,
 }: {
   scenarios: { id: string; name: string }[]
   runs: SimulationRun[]
@@ -32,6 +33,8 @@ export function ScenarioRunsPanel({
   onApplyRun: (run: SimulationRun) => void
   onDeleteRun: (id: string) => void
   onClearRuns: () => void
+  /** Scenarios can be applied, nothing can be saved or deleted. */
+  readOnly?: boolean
 }) {
   const [naming, setNaming] = useState(false)
   const [name, setName] = useState('')
@@ -51,14 +54,16 @@ export function ScenarioRunsPanel({
           <span style={headerLabel}>
             <Bookmark size={12} /> Scenarios
           </span>
-          <button
-            type="button"
-            onClick={() => setNaming((v) => !v)}
-            style={miniBtn}
-            title="Save the current workload + faults as a scenario"
-          >
-            Save current
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => setNaming((v) => !v)}
+              style={miniBtn}
+              title="Save the current workload + faults as a scenario"
+            >
+              Save current
+            </button>
+          )}
         </div>
 
         {naming && (
@@ -81,7 +86,7 @@ export function ScenarioRunsPanel({
         )}
 
         {scenarios.length === 0 && !naming ? (
-          <div style={emptyNote}>No saved scenarios. Save the current setup to reuse it.</div>
+          <div style={emptyNote}>{readOnly ? 'No saved scenarios.' : 'No saved scenarios. Save the current setup to reuse it.'}</div>
         ) : (
           scenarios.map((s) => (
             <div key={s.id} style={rowStyle}>
@@ -89,21 +94,23 @@ export function ScenarioRunsPanel({
               <button type="button" onClick={() => onApplyScenario(s.id)} style={rowBtn} title="Apply">
                 <Play size={12} />
               </button>
-              <button
-                type="button"
-                onClick={() => onDeleteScenario(s.id)}
-                style={{ ...rowBtn, color: '#f87171' }}
-                title="Delete scenario"
-              >
-                <X size={13} />
-              </button>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => onDeleteScenario(s.id)}
+                  style={{ ...rowBtn, color: '#f87171' }}
+                  title="Delete scenario"
+                >
+                  <X size={13} />
+                </button>
+              )}
             </div>
           ))
         )}
       </section>
 
       {/* Run history */}
-      <section style={{ padding: 14 }}>
+      {!readOnly && <section style={{ padding: 14 }}>
         <div style={headerRow}>
           <span style={headerLabel}>
             <Clock size={12} /> Run history
@@ -156,7 +163,7 @@ export function ScenarioRunsPanel({
             </div>
           ))
         )}
-      </section>
+      </section>}
     </div>
   )
 }

@@ -14,7 +14,7 @@ import {
   type AalDocument,
   type ValidationIssue,
 } from '@artimus/aal-spec'
-import type { DetectedComponent, DetectedFlow, Detections } from './types'
+import type { DetectedComponent, DetectedFlow, Detections, Provenance } from './types'
 
 export const USERS_KEY = 'synthetic:users'
 export const BASELINE_SCENARIO_ID = 'ingested-baseline'
@@ -84,7 +84,7 @@ export function assemble(detections: Detections, options: AssembleOptions): { do
         type: c.type,
         ...(c.protocol ? { protocol: c.protocol } : {}),
         config: {},
-        metadata: { source: c.source, ...(c.calls ? { calls: c.calls } : {}), ...(c.unreached ? { unreached: true } : {}) },
+        metadata: { source: provenanceOf(c.source), ...(c.calls ? { calls: c.calls } : {}), ...(c.unreached ? { unreached: true } : {}) },
       },
     })
   }
@@ -144,6 +144,14 @@ export function assemble(detections: Detections, options: AssembleOptions): { do
   return { doc: { ...result.doc, metadata: { ...result.doc.metadata, createdWith: 'artimus ingest', ...(flows.length ? { flows } : {}) } }, idByKey }
 }
 
+/**
+ * Only these fields may leave the reader. Its records also hold literals from the
+ * source code, which can be secrets, and a structural type lets extra fields through.
+ */
+function provenanceOf({ file, line, detector, confidence, evidence }: Provenance): Provenance {
+  return { file, line, detector, confidence, evidence }
+}
+
 /** Flows as stored in `metadata.flows`: component keys become component ids. */
 function toFlow({ entryKey, steps, ...flow }: DetectedFlow, idByKey: Map<string, string>): Record<string, unknown> {
   return {
@@ -184,7 +192,7 @@ function toComponent(detected: DetectedComponent, id: string, takenNames: Set<st
     name: uniqueName(detected.name, takenNames),
     config: { ...base.config, ...(detected.replicas ? { replicas: detected.replicas } : {}) },
     metadata: {
-      source: detected.source,
+      source: provenanceOf(detected.source),
       ingest: { key: detected.key, ...(assumed.length ? { assumedConfig: assumed } : {}) },
       ...(detected.provider ? { provider: detected.provider } : {}),
       ...(detected.code ? { code: detected.code } : {}),

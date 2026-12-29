@@ -92,12 +92,16 @@ export function EditorApp({
   architectureId,
   onBack,
   onOpenArchitecture,
+  shared,
 }: {
   repo: ArtimusRepository
   architectureId: string
   onBack: () => void
   onOpenArchitecture: (id: string) => void
+  /** Set when showing someone's share link: nothing can be changed. */
+  shared?: { onSaveCopy: () => void }
 }) {
+  const readOnly = shared !== undefined
   const docRef = useRef<AalDocument | null>(null)
   const projectIdRef = useRef('')
 
@@ -248,7 +252,7 @@ export function EditorApp({
   const dispatch = useCallback(
     (command: AalCommand): AalDocument | null => {
       const doc = docRef.current
-      if (!doc) return null
+      if (!doc || readOnly) return null
       const result = applyCommand(doc, command)
       if (!result.ok) {
         setRejection(result.issues)
@@ -264,7 +268,7 @@ export function EditorApp({
       markDirty()
       return result.doc
     },
-    [recordBefore, bumpDoc, markDirty],
+    [readOnly, recordBefore, bumpDoc, markDirty],
   )
 
   /** ELK layered layout as ONE undo step (a batch of moveComponent). ELK loads on first use. */
@@ -765,6 +769,12 @@ export function EditorApp({
     }
   }, [repo, architectureId, nodes])
 
+  /** What is on screen, unsaved edits and positions included. */
+  const currentDocument = useCallback(
+    () => (docRef.current ? applyNodePositions(docRef.current, nodesRef.current) : null),
+    [],
+  )
+
   // --- Challenge ---
   const challenge = challengeOf(docRef.current)
   /** Saves first: opening the solution leaves this design. */
@@ -1003,6 +1013,8 @@ export function EditorApp({
       onToggleApis={toggleApis}
       onExport={handleExport}
       exporting={exporting}
+      getDocument={currentDocument}
+      onSaveCopy={shared?.onSaveCopy}
     >
       {rejection && <RejectionBanner issues={rejection} onDismiss={() => setRejection(null)} />}
       {exportError && (
@@ -1016,7 +1028,7 @@ export function EditorApp({
         {showApis ? (
           <ApisPanel flows={flows} selectedId={flowId} nameOf={componentName} onSelect={setFlowId} onClose={toggleApis} />
         ) : (
-          <Palette />
+          !readOnly && <Palette />
         )}
         {challenge && (
           <ChallengePanel
@@ -1024,9 +1036,13 @@ export function EditorApp({
             docVersion={docVersion}
             getDocument={() => docRef.current}
             onFocusEntity={focusEntity}
-            onOpenSolution={() => {
-              openSolution().catch((e) => console.error('[editor] sample solution failed', e))
-            }}
+            onOpenSolution={
+              readOnly
+                ? undefined
+                : () => {
+                    openSolution().catch((e) => console.error('[editor] sample solution failed', e))
+                  }
+            }
           />
         )}
         <ReactFlowProvider>
@@ -1044,6 +1060,7 @@ export function EditorApp({
             onAutoLayout={handleAutoLayout}
             onPaneClick={clearFlow}
             focusIds={path?.components}
+            readOnly={readOnly}
           />
         </ReactFlowProvider>
         {mode === 'simulate' ? (
@@ -1068,6 +1085,7 @@ export function EditorApp({
             engine={simEngine}
             onEngineChange={setSimEngine}
             stochastic={stochasticState}
+            readOnly={readOnly}
             onFocusEntity={focusEntity}
             onSetBaseline={() => setSimBaseline(simResult)}
             onClearBaseline={() => setSimBaseline(null)}
@@ -1094,6 +1112,7 @@ export function EditorApp({
             onConnectionChange={handleConnectionChange}
             onFocusEntity={focusEntity}
             challenge={challenge !== undefined}
+            readOnly={readOnly}
           />
         )}
         {showVersions && (
@@ -1136,6 +1155,8 @@ function Frame({
   onToggleApis,
   onExport,
   exporting,
+  getDocument,
+  onSaveCopy,
   children,
 }: {
   archName: string
@@ -1158,6 +1179,8 @@ function Frame({
   onToggleApis: () => void
   onExport?: (format: ExportFormat) => void
   exporting?: boolean
+  getDocument?: () => AalDocument | null
+  onSaveCopy?: () => void
   children: React.ReactNode
 }) {
   return (
@@ -1191,6 +1214,8 @@ function Frame({
         onToggleApis={onToggleApis}
         onExport={onExport}
         exporting={exporting}
+        getDocument={getDocument}
+        onSaveCopy={onSaveCopy}
       />
       {children}
     </div>

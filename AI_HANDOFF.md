@@ -129,7 +129,7 @@ Explicitly **deferred** (not bugs, not TODOs to silently pick up):
 
 > **Superseded (2026-12-23):** the decided plan is `ARTIMUS_MASTER_CHECKLIST.md`
 > PART M (M8–M12). M8, M9 and M10 are owner-verified and on `main`
-> (2026-12-29). M11 (§38) is in progress on `milestone-11`. The
+> (2026-12-29). M11 (§38) is built on `milestone-11` and awaits the owner's test. The
 > list below is kept for context.
 
 Each should land on its own branch with tests and a checklist reconcile. Ordered

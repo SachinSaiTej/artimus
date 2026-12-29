@@ -123,7 +123,7 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
   }
 
   const outside = (key: string, name: string, at: { file: string; line: number }, evidence: string, confidence: number): DetectedComponent =>
-    add({ key, name, type: 'service', outside: true, source: { ...at, detector: 'source', confidence, evidence } })
+    add({ key, name, type: 'service', outside: true, source: { file: at.file, line: at.line, detector: 'source', confidence, evidence } })
 
   const destination = (service: Service, to: Destination, at: { file: string; line: number }): DetectedComponent | undefined => {
     if (to.kind === 'name') {
@@ -176,7 +176,7 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
       key: shared ? `code:#${library.id}` : `code:${service.project.id}#${library.id}`,
       name: shared || single ? library.name : `${service.component.name} ${library.name}`,
       type: library.type!,
-      source: { ...at, detector: 'source', confidence: library.anyDatabase || library.embedded ? 0.6 : 0.8, evidence: shared ? `${service.component.name} uses ${library.name}` : `${service.component.name} uses ${library.name}${single ? '' : '; assumed to be its own'}` },
+      source: { file: at.file, line: at.line, detector: 'source', confidence: library.anyDatabase || library.embedded ? 0.6 : 0.8, evidence: shared ? `${service.component.name} uses ${library.name}` : `${service.component.name} uses ${library.name}${single ? '' : '; assumed to be its own'}` },
     })
     storeCache.set(cacheKey, component)
     return component

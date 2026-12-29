@@ -93,9 +93,12 @@ export function SimulatePanel({
   engine,
   onEngineChange,
   stochastic,
+  readOnly = false,
 }: {
   engine: SimEngine
   onEngineChange: (engine: SimEngine) => void
+  /** A shared design: simulate freely, save nothing. */
+  readOnly?: boolean
   stochastic: StochasticPanelState
   entryId: string | null
   rate: number
@@ -337,6 +340,7 @@ export function SimulatePanel({
         scenarios={scenarios}
         runs={runs}
         canSave={shown !== null}
+        readOnly={readOnly}
         onSaveScenario={onSaveScenario}
         onApplyScenario={onApplyScenario}
         onDeleteScenario={onDeleteScenario}

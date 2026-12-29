@@ -21,7 +21,8 @@ export function ChallengePanel({
   docVersion: number
   getDocument: () => AalDocument | null
   onFocusEntity: (id: string) => void
-  onOpenSolution: () => void
+  /** Absent in a shared, read-only design. */
+  onOpenSolution?: () => void
 }) {
   const [open, setOpen] = useState(true)
   const [graded, setGraded] = useState<{ grade: ChallengeGrade; docVersion: number } | null>(null)
@@ -88,7 +89,7 @@ export function ChallengePanel({
       <button type="button" onClick={check} disabled={running} style={{ ...primaryStyle, opacity: running ? 0.7 : 1 }}>
         {running ? 'Checking…' : 'Check my design'}
       </button>
-      {graded && (
+      {graded && onOpenSolution && (
         <button type="button" onClick={onOpenSolution} style={linkStyle}>
           Open a sample solution
         </button>

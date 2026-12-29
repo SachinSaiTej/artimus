@@ -12,7 +12,11 @@ import {
   Activity,
   History,
   Route,
+  Copy,
+  Eye,
 } from 'lucide-react'
+import type { AalDocument } from '@artimus/aal-spec'
+import { ShareMenu } from '../share/ShareMenu'
 import { ExportMenu, type ExportFormat } from './ExportMenu'
 
 export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
@@ -55,6 +59,8 @@ export function EditorTopBar({
   onToggleApis,
   onExport,
   exporting,
+  getDocument,
+  onSaveCopy,
 }: {
   archName: string
   systemName: string
@@ -77,7 +83,12 @@ export function EditorTopBar({
   /** Export the current (including unsaved) document. Absent → disabled. */
   onExport?: (format: ExportFormat) => void
   exporting?: boolean
+  /** The design as shown, for a share link. Absent → no Share button. */
+  getDocument?: () => AalDocument | null
+  /** Set for a shared design, which is read-only. */
+  onSaveCopy?: () => void
 }) {
+  const readOnly = onSaveCopy !== undefined
   const canSave = saveState === 'dirty' || saveState === 'error'
   return (
     <header
@@ -123,8 +134,9 @@ export function EditorTopBar({
 
       <div style={{ flex: 1 }} />
 
-      <ModeToggle mode={mode} onModeChange={onModeChange} />
+      <ModeToggle mode={mode} onModeChange={onModeChange} readOnly={readOnly} />
 
+      {!readOnly && (
       <div style={{ display: 'flex', gap: 2 }}>
         <HistoryButton title="Undo (⌘Z)" disabled={!canUndo} onClick={onUndo}>
           <Undo2 size={15} />
@@ -133,6 +145,7 @@ export function EditorTopBar({
           <Redo2 size={15} />
         </HistoryButton>
       </div>
+      )}
 
       <ValidationBadge errorCount={errorCount} warningCount={warningCount} />
 
@@ -159,6 +172,7 @@ export function EditorTopBar({
         APIs{apiCount > 0 ? ` ${apiCount}` : ''}
       </button>
 
+      {!readOnly && (
       <button
         type="button"
         onClick={onToggleSnapshots}
@@ -180,9 +194,34 @@ export function EditorTopBar({
         <History size={15} />
         Snapshots
       </button>
+      )}
 
+      {!readOnly && getDocument && <ShareMenu getDocument={getDocument} />}
       <ExportMenu onExport={onExport} busy={exporting} />
 
+      {readOnly ? (
+        <button
+          type="button"
+          onClick={onSaveCopy}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 7,
+            padding: '7px 14px',
+            borderRadius: 8,
+            border: '1px solid var(--color-line)',
+            background: 'var(--color-accent)',
+            color: 'var(--color-accent-foreground)',
+            fontSize: 12.5,
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          <Copy size={15} />
+          Save a copy
+        </button>
+      ) : (
+        <>
       <span style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12 }}>
         <span
           style={{ width: 7, height: 7, borderRadius: '50%', background: STATUS_COLOR[saveState] }}
@@ -211,6 +250,8 @@ export function EditorTopBar({
         <Save size={15} />
         Save
       </button>
+        </>
+      )}
     </header>
   )
 }
@@ -218,9 +259,11 @@ export function EditorTopBar({
 function ModeToggle({
   mode,
   onModeChange,
+  readOnly,
 }: {
   mode: EditorMode
   onModeChange: (mode: EditorMode) => void
+  readOnly: boolean
 }) {
   const seg = (m: EditorMode, label: string, Icon: typeof Pencil) => {
     const active = mode === m
@@ -258,7 +301,7 @@ function ModeToggle({
         background: 'var(--color-surface)',
       }}
     >
-      {seg('edit', 'Edit', Pencil)}
+      {readOnly ? seg('edit', 'View', Eye) : seg('edit', 'Edit', Pencil)}
       {seg('simulate', 'Simulate', Activity)}
     </div>
   )

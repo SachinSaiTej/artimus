@@ -39,6 +39,7 @@ export function Inspector({
   onConnectionChange,
   onFocusEntity,
   challenge = false,
+  readOnly = false,
 }: {
   selection: InspectorSelection
   summary: { systemName: string; componentCount: number; connectionCount: number }
@@ -49,6 +50,7 @@ export function Inspector({
   onFocusEntity: (id: string) => void
   /** A challenge fixes latency, availability, and price. */
   challenge?: boolean
+  readOnly?: boolean
 }) {
   return (
     <aside
@@ -63,8 +65,8 @@ export function Inspector({
         fontFamily: 'var(--font-sans)',
       }}
     >
-      <div style={{ flex: 1, overflowY: 'auto', padding: 14 }}>
-        {selection === null && <SummaryView summary={summary} />}
+      <fieldset disabled={readOnly} style={{ flex: 1, minWidth: 0, margin: 0, border: 0, overflowY: 'auto', padding: 14 }}>
+        {selection === null && <SummaryView summary={summary} readOnly={readOnly} />}
         {selection?.kind === 'component' && (
           <ComponentForm component={selection.component} onChange={onComponentChange} challenge={challenge} />
         )}
@@ -75,7 +77,7 @@ export function Inspector({
             onChange={onConnectionChange}
           />
         )}
-      </div>
+      </fieldset>
       <IssuesPanel issues={issues} onFocusEntity={onFocusEntity} />
     </aside>
   )
@@ -85,8 +87,10 @@ export function Inspector({
 
 function SummaryView({
   summary,
+  readOnly,
 }: {
   summary: { systemName: string; componentCount: number; connectionCount: number }
+  readOnly: boolean
 }) {
   return (
     <div>
@@ -95,8 +99,9 @@ function SummaryView({
       <Row label="Components" value={String(summary.componentCount)} />
       <Row label="Connections" value={String(summary.connectionCount)} />
       <p style={{ marginTop: 16, fontSize: 12, color: 'var(--color-subtle)', lineHeight: 1.5 }}>
-        Select a component or connection to edit its properties. Drag between node
-        handles to connect; press Delete to remove.
+        {readOnly
+          ? 'This is a shared design. Look around and simulate it, or save a copy to change it.'
+          : 'Select a component or connection to edit its properties. Drag between node handles to connect; press Delete to remove.'}
       </p>
     </div>
   )
