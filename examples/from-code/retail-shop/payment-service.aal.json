@@ -313,6 +313,10 @@
         "line": 17,
         "gaps": [],
         "entry": "payment-service",
+        "handler": {
+          "component": "payment-service",
+          "method": "PaymentController.get"
+        },
         "steps": [
           {
             "from": "payment-service",
@@ -337,6 +341,10 @@
         "gaps": [],
         "description": "The card is only charged once the items are set aside.",
         "entry": "payment-service",
+        "handler": {
+          "component": "payment-service",
+          "method": "PaymentListeners.onInventoryReserved"
+        },
         "steps": [
           {
             "from": "payment-service",
@@ -410,6 +418,10 @@
         "line": 26,
         "gaps": [],
         "entry": "payment-service",
+        "handler": {
+          "component": "payment-service",
+          "method": "PaymentListeners.onOrderCancelled"
+        },
         "steps": [
           {
             "from": "payment-service",
@@ -457,6 +469,638 @@
           }
         ]
       }
-    ]
+    ],
+    "codeMap": {
+      "version": 1,
+      "services": [
+        {
+          "components": [
+            "payment-service"
+          ],
+          "language": "java",
+          "units": [
+            {
+              "id": "CardProcessorClient",
+              "name": "CardProcessorClient",
+              "kind": "class",
+              "role": "outside",
+              "file": "src/main/java/com/retail/payments/CardProcessorClient.java",
+              "line": 10,
+              "methods": [
+                {
+                  "id": "CardProcessorClient.charge",
+                  "name": "charge",
+                  "params": [
+                    {
+                      "name": "orderId",
+                      "type": "String"
+                    },
+                    {
+                      "name": "amountCents",
+                      "type": "long"
+                    }
+                  ],
+                  "returns": "Charge",
+                  "line": 18,
+                  "calls": [
+                    {
+                      "line": 19,
+                      "reach": {
+                        "component": "card-processor",
+                        "label": "POST /v1/charges"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "CardProcessorClient.refund",
+                  "name": "refund",
+                  "params": [
+                    {
+                      "name": "orderId",
+                      "type": "String"
+                    },
+                    {
+                      "name": "chargeId",
+                      "type": "String"
+                    }
+                  ],
+                  "line": 25,
+                  "calls": [
+                    {
+                      "line": 26,
+                      "reach": {
+                        "component": "card-processor",
+                        "label": "POST /v1/refunds"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "Charge",
+              "name": "Charge",
+              "kind": "record",
+              "role": "other",
+              "file": "src/main/java/com/retail/payments/CardProcessorClient.java",
+              "line": 11,
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "KafkaConfig",
+              "name": "KafkaConfig",
+              "kind": "class",
+              "role": "other",
+              "file": "src/main/java/com/retail/payments/KafkaConfig.java",
+              "line": 9,
+              "methods": [
+                {
+                  "id": "KafkaConfig.jsonMessages",
+                  "name": "jsonMessages",
+                  "params": [],
+                  "returns": "RecordMessageConverter",
+                  "line": 12,
+                  "calls": []
+                }
+              ],
+              "minor": "config"
+            },
+            {
+              "id": "Payment",
+              "name": "Payment",
+              "kind": "record",
+              "role": "other",
+              "file": "src/main/java/com/retail/payments/Payment.java",
+              "line": 3,
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "PaymentController",
+              "name": "PaymentController",
+              "kind": "class",
+              "role": "entry",
+              "file": "src/main/java/com/retail/payments/PaymentController.java",
+              "line": 10,
+              "methods": [
+                {
+                  "id": "PaymentController.PaymentController",
+                  "name": "PaymentController",
+                  "params": [
+                    {
+                      "name": "service",
+                      "type": "PaymentService"
+                    }
+                  ],
+                  "line": 13,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "PaymentController.get",
+                  "name": "get",
+                  "params": [
+                    {
+                      "name": "orderId",
+                      "type": "String"
+                    }
+                  ],
+                  "returns": "Payment",
+                  "line": 18,
+                  "entry": [
+                    "GET /api/payments/{orderId}"
+                  ],
+                  "calls": [
+                    {
+                      "line": 19,
+                      "to": [
+                        "PaymentService.find"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "PaymentEvents",
+              "name": "PaymentEvents",
+              "kind": "class",
+              "role": "outside",
+              "file": "src/main/java/com/retail/payments/PaymentEvents.java",
+              "line": 7,
+              "methods": [
+                {
+                  "id": "PaymentEvents.PaymentEvents",
+                  "name": "PaymentEvents",
+                  "params": [
+                    {
+                      "name": "kafka",
+                      "type": "KafkaTemplate<String, Object>"
+                    }
+                  ],
+                  "line": 16,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "PaymentEvents.completed",
+                  "name": "completed",
+                  "params": [
+                    {
+                      "name": "orderId",
+                      "type": "String"
+                    },
+                    {
+                      "name": "chargeId",
+                      "type": "String"
+                    }
+                  ],
+                  "line": 20,
+                  "calls": [
+                    {
+                      "line": 21,
+                      "reach": {
+                        "component": "kafka",
+                        "label": "publish payment.completed",
+                        "async": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "PaymentEvents.failed",
+                  "name": "failed",
+                  "params": [
+                    {
+                      "name": "orderId",
+                      "type": "String"
+                    },
+                    {
+                      "name": "reason",
+                      "type": "String"
+                    }
+                  ],
+                  "line": 24,
+                  "calls": [
+                    {
+                      "line": 25,
+                      "reach": {
+                        "component": "kafka",
+                        "label": "publish payment.failed",
+                        "async": true
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "PaymentCompleted",
+              "name": "PaymentCompleted",
+              "kind": "record",
+              "role": "other",
+              "file": "src/main/java/com/retail/payments/PaymentEvents.java",
+              "line": 8,
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "PaymentFailed",
+              "name": "PaymentFailed",
+              "kind": "record",
+              "role": "other",
+              "file": "src/main/java/com/retail/payments/PaymentEvents.java",
+              "line": 11,
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "PaymentListeners",
+              "name": "PaymentListeners",
+              "kind": "class",
+              "role": "entry",
+              "file": "src/main/java/com/retail/payments/PaymentListeners.java",
+              "line": 7,
+              "methods": [
+                {
+                  "id": "PaymentListeners.PaymentListeners",
+                  "name": "PaymentListeners",
+                  "params": [
+                    {
+                      "name": "service",
+                      "type": "PaymentService"
+                    }
+                  ],
+                  "line": 16,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "PaymentListeners.onInventoryReserved",
+                  "name": "onInventoryReserved",
+                  "params": [
+                    {
+                      "name": "message",
+                      "type": "InventoryReserved"
+                    }
+                  ],
+                  "line": 22,
+                  "entry": [
+                    "consume inventory.reserved"
+                  ],
+                  "calls": [
+                    {
+                      "line": 23,
+                      "to": [
+                        "PaymentService.charge"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "PaymentListeners.onOrderCancelled",
+                  "name": "onOrderCancelled",
+                  "params": [
+                    {
+                      "name": "message",
+                      "type": "OrderCancelled"
+                    }
+                  ],
+                  "line": 27,
+                  "entry": [
+                    "consume order.cancelled"
+                  ],
+                  "calls": [
+                    {
+                      "line": 28,
+                      "to": [
+                        "PaymentService.cancel"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "InventoryReserved",
+              "name": "InventoryReserved",
+              "kind": "record",
+              "role": "other",
+              "file": "src/main/java/com/retail/payments/PaymentListeners.java",
+              "line": 8,
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "OrderCancelled",
+              "name": "OrderCancelled",
+              "kind": "record",
+              "role": "other",
+              "file": "src/main/java/com/retail/payments/PaymentListeners.java",
+              "line": 11,
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "PaymentRepository",
+              "name": "PaymentRepository",
+              "kind": "class",
+              "role": "data",
+              "file": "src/main/java/com/retail/payments/PaymentRepository.java",
+              "line": 9,
+              "methods": [
+                {
+                  "id": "PaymentRepository.PaymentRepository",
+                  "name": "PaymentRepository",
+                  "params": [
+                    {
+                      "name": "jdbc",
+                      "type": "JdbcTemplate"
+                    }
+                  ],
+                  "line": 12,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "PaymentRepository.create",
+                  "name": "create",
+                  "params": [
+                    {
+                      "name": "orderId",
+                      "type": "String"
+                    },
+                    {
+                      "name": "amountCents",
+                      "type": "long"
+                    },
+                    {
+                      "name": "status",
+                      "type": "String"
+                    }
+                  ],
+                  "line": 17,
+                  "calls": [
+                    {
+                      "line": 18,
+                      "reach": {
+                        "component": "payment-db",
+                        "label": "update"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "PaymentRepository.find",
+                  "name": "find",
+                  "params": [
+                    {
+                      "name": "orderId",
+                      "type": "String"
+                    }
+                  ],
+                  "returns": "Optional<Payment>",
+                  "line": 21,
+                  "calls": [
+                    {
+                      "line": 22,
+                      "reach": {
+                        "component": "payment-db",
+                        "label": "query"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "PaymentRepository.finish",
+                  "name": "finish",
+                  "params": [
+                    {
+                      "name": "orderId",
+                      "type": "String"
+                    },
+                    {
+                      "name": "status",
+                      "type": "String"
+                    },
+                    {
+                      "name": "chargeId",
+                      "type": "String"
+                    }
+                  ],
+                  "line": 26,
+                  "calls": [
+                    {
+                      "line": 27,
+                      "reach": {
+                        "component": "payment-db",
+                        "label": "update"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "PaymentService",
+              "name": "PaymentService",
+              "kind": "class",
+              "role": "logic",
+              "file": "src/main/java/com/retail/payments/PaymentService.java",
+              "line": 7,
+              "methods": [
+                {
+                  "id": "PaymentService.PaymentService",
+                  "name": "PaymentService",
+                  "params": [
+                    {
+                      "name": "payments",
+                      "type": "PaymentRepository"
+                    },
+                    {
+                      "name": "cards",
+                      "type": "CardProcessorClient"
+                    },
+                    {
+                      "name": "events",
+                      "type": "PaymentEvents"
+                    }
+                  ],
+                  "line": 12,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "PaymentService.charge",
+                  "name": "charge",
+                  "params": [
+                    {
+                      "name": "orderId",
+                      "type": "String"
+                    },
+                    {
+                      "name": "amountCents",
+                      "type": "long"
+                    }
+                  ],
+                  "line": 19,
+                  "calls": [
+                    {
+                      "line": 20,
+                      "to": [
+                        "PaymentRepository.create"
+                      ]
+                    },
+                    {
+                      "line": 21,
+                      "to": [
+                        "PaymentRepository.find"
+                      ]
+                    },
+                    {
+                      "line": 23,
+                      "to": [
+                        "PaymentService.chargeCard"
+                      ]
+                    },
+                    {
+                      "line": 24,
+                      "to": [
+                        "PaymentEvents.completed"
+                      ]
+                    },
+                    {
+                      "line": 25,
+                      "to": [
+                        "PaymentEvents.failed"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "PaymentService.chargeCard",
+                  "name": "chargeCard",
+                  "params": [
+                    {
+                      "name": "payment",
+                      "type": "Payment"
+                    }
+                  ],
+                  "line": 30,
+                  "calls": [
+                    {
+                      "line": 31,
+                      "to": [
+                        "CardProcessorClient.charge"
+                      ]
+                    },
+                    {
+                      "line": 32,
+                      "to": [
+                        "PaymentRepository.finish"
+                      ]
+                    },
+                    {
+                      "line": 34,
+                      "to": [
+                        "PaymentEvents.completed"
+                      ]
+                    },
+                    {
+                      "line": 36,
+                      "to": [
+                        "PaymentEvents.failed"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "PaymentService.cancel",
+                  "name": "cancel",
+                  "params": [
+                    {
+                      "name": "orderId",
+                      "type": "String"
+                    }
+                  ],
+                  "line": 41,
+                  "calls": [
+                    {
+                      "line": 42,
+                      "to": [
+                        "PaymentRepository.create"
+                      ]
+                    },
+                    {
+                      "line": 43,
+                      "to": [
+                        "PaymentRepository.find"
+                      ]
+                    },
+                    {
+                      "line": 44,
+                      "to": [
+                        "CardProcessorClient.refund"
+                      ]
+                    },
+                    {
+                      "line": 45,
+                      "to": [
+                        "PaymentRepository.finish"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "PaymentService.find",
+                  "name": "find",
+                  "params": [
+                    {
+                      "name": "orderId",
+                      "type": "String"
+                    }
+                  ],
+                  "returns": "Optional<Payment>",
+                  "line": 49,
+                  "calls": [
+                    {
+                      "line": 50,
+                      "to": [
+                        "PaymentRepository.find"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "PaymentServiceApplication",
+              "name": "PaymentServiceApplication",
+              "kind": "class",
+              "role": "other",
+              "file": "src/main/java/com/retail/payments/PaymentServiceApplication.java",
+              "line": 7,
+              "methods": [
+                {
+                  "id": "PaymentServiceApplication.main",
+                  "name": "main",
+                  "params": [
+                    {
+                      "name": "args",
+                      "type": "String[]"
+                    }
+                  ],
+                  "line": 8,
+                  "calls": []
+                }
+              ],
+              "minor": "config"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

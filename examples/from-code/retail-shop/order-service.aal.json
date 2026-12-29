@@ -391,6 +391,10 @@
         "line": 36,
         "gaps": [],
         "entry": "order-service",
+        "handler": {
+          "component": "order-service",
+          "method": "OrderController.place"
+        },
         "steps": [
           {
             "from": "order-service",
@@ -433,6 +437,10 @@
         "line": 42,
         "gaps": [],
         "entry": "order-service",
+        "handler": {
+          "component": "order-service",
+          "method": "OrderController.get"
+        },
         "steps": [
           {
             "from": "order-service",
@@ -456,6 +464,10 @@
         "line": 19,
         "gaps": [],
         "entry": "order-service",
+        "handler": {
+          "component": "order-service",
+          "method": "OrderListeners.onPaymentCompleted"
+        },
         "steps": [
           {
             "from": "order-service",
@@ -511,6 +523,10 @@
           "One function handles payment.failed, inventory.rejected: the steps of all of them are listed"
         ],
         "entry": "order-service",
+        "handler": {
+          "component": "order-service",
+          "method": "OrderListeners.onProblem"
+        },
         "steps": [
           {
             "from": "order-service",
@@ -557,6 +573,10 @@
           "One function handles payment.failed, inventory.rejected: the steps of all of them are listed"
         ],
         "entry": "order-service",
+        "handler": {
+          "component": "order-service",
+          "method": "OrderListeners.onProblem"
+        },
         "steps": [
           {
             "from": "order-service",
@@ -601,6 +621,10 @@
         "line": 29,
         "gaps": [],
         "entry": "order-service",
+        "handler": {
+          "component": "order-service",
+          "method": "OrderListeners.onShipmentDispatched"
+        },
         "steps": [
           {
             "from": "order-service",
@@ -626,6 +650,10 @@
         "gaps": [],
         "description": "Cancel orders that were not paid within half an hour.",
         "entry": "order-service-timers",
+        "handler": {
+          "component": "order-service",
+          "method": "OrderJobs.cancelUnpaidOrders"
+        },
         "steps": [
           {
             "from": "order-service-timers",
@@ -682,6 +710,947 @@
           }
         ]
       }
-    ]
+    ],
+    "codeMap": {
+      "version": 1,
+      "services": [
+        {
+          "components": [
+            "order-service",
+            "order-service-timers"
+          ],
+          "language": "java",
+          "units": [
+            {
+              "id": "CatalogClient",
+              "name": "CatalogClient",
+              "kind": "interface",
+              "role": "outside",
+              "file": "src/main/java/com/retail/orders/CatalogClient.java",
+              "line": 10,
+              "methods": [
+                {
+                  "id": "CatalogClient.getProduct",
+                  "name": "getProduct",
+                  "params": [
+                    {
+                      "name": "sku",
+                      "type": "String"
+                    }
+                  ],
+                  "returns": "Product",
+                  "line": 12,
+                  "abstract": true,
+                  "calls": [
+                    {
+                      "line": 12,
+                      "reach": {
+                        "component": "catalog-service",
+                        "label": "GET /api/products/{sku}"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "Product",
+              "name": "Product",
+              "kind": "record",
+              "role": "other",
+              "file": "src/main/java/com/retail/orders/CatalogClient.java",
+              "line": 14,
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "KafkaConfig",
+              "name": "KafkaConfig",
+              "kind": "class",
+              "role": "other",
+              "file": "src/main/java/com/retail/orders/KafkaConfig.java",
+              "line": 9,
+              "methods": [
+                {
+                  "id": "KafkaConfig.jsonMessages",
+                  "name": "jsonMessages",
+                  "params": [],
+                  "returns": "RecordMessageConverter",
+                  "line": 12,
+                  "calls": []
+                }
+              ],
+              "minor": "config"
+            },
+            {
+              "id": "Order",
+              "name": "Order",
+              "kind": "class",
+              "role": "other",
+              "file": "src/main/java/com/retail/orders/Order.java",
+              "line": 18,
+              "methods": [
+                {
+                  "id": "Order.Order",
+                  "name": "Order",
+                  "params": [],
+                  "line": 31,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "Order.Order~2",
+                  "name": "Order",
+                  "params": [
+                    {
+                      "name": "email",
+                      "type": "String"
+                    },
+                    {
+                      "name": "address",
+                      "type": "String"
+                    },
+                    {
+                      "name": "items",
+                      "type": "List<OrderItem>"
+                    }
+                  ],
+                  "line": 34,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "Order.getId",
+                  "name": "getId",
+                  "params": [],
+                  "returns": "String",
+                  "line": 44,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "Order.getEmail",
+                  "name": "getEmail",
+                  "params": [],
+                  "returns": "String",
+                  "line": 48,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "Order.getAddress",
+                  "name": "getAddress",
+                  "params": [],
+                  "returns": "String",
+                  "line": 52,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "Order.getStatus",
+                  "name": "getStatus",
+                  "params": [],
+                  "returns": "OrderStatus",
+                  "line": 56,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "Order.getTotalCents",
+                  "name": "getTotalCents",
+                  "params": [],
+                  "returns": "long",
+                  "line": 60,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "Order.getCreatedAt",
+                  "name": "getCreatedAt",
+                  "params": [],
+                  "returns": "Instant",
+                  "line": 64,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "Order.getItems",
+                  "name": "getItems",
+                  "params": [],
+                  "returns": "List<OrderItem>",
+                  "line": 68,
+                  "minor": true,
+                  "calls": []
+                }
+              ],
+              "minor": "data"
+            },
+            {
+              "id": "OrderController",
+              "name": "OrderController",
+              "kind": "class",
+              "role": "entry",
+              "file": "src/main/java/com/retail/orders/OrderController.java",
+              "line": 23,
+              "methods": [
+                {
+                  "id": "OrderController.OrderController",
+                  "name": "OrderController",
+                  "params": [
+                    {
+                      "name": "service",
+                      "type": "OrderService"
+                    }
+                  ],
+                  "line": 32,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "OrderController.place",
+                  "name": "place",
+                  "params": [
+                    {
+                      "name": "request",
+                      "type": "NewOrder"
+                    }
+                  ],
+                  "returns": "Order",
+                  "line": 38,
+                  "entry": [
+                    "POST /api/orders"
+                  ],
+                  "calls": [
+                    {
+                      "line": 39,
+                      "to": [
+                        "OrderService.place"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderController.get",
+                  "name": "get",
+                  "params": [
+                    {
+                      "name": "id",
+                      "type": "String"
+                    }
+                  ],
+                  "returns": "Order",
+                  "line": 43,
+                  "entry": [
+                    "GET /api/orders/{id}"
+                  ],
+                  "calls": [
+                    {
+                      "line": 44,
+                      "to": [
+                        "OrderService.find"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderController.unknownProduct",
+                  "name": "unknownProduct",
+                  "params": [],
+                  "returns": "String",
+                  "line": 49,
+                  "calls": []
+                }
+              ]
+            },
+            {
+              "id": "Line",
+              "name": "Line",
+              "kind": "record",
+              "role": "other",
+              "file": "src/main/java/com/retail/orders/OrderController.java",
+              "line": 24,
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "NewOrder",
+              "name": "NewOrder",
+              "kind": "record",
+              "role": "other",
+              "file": "src/main/java/com/retail/orders/OrderController.java",
+              "line": 27,
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "OrderEvents",
+              "name": "OrderEvents",
+              "kind": "class",
+              "role": "outside",
+              "file": "src/main/java/com/retail/orders/OrderEvents.java",
+              "line": 9,
+              "methods": [
+                {
+                  "id": "OrderEvents.OrderEvents",
+                  "name": "OrderEvents",
+                  "params": [
+                    {
+                      "name": "kafka",
+                      "type": "KafkaTemplate<String, Object>"
+                    }
+                  ],
+                  "line": 21,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "OrderEvents.placed",
+                  "name": "placed",
+                  "params": [
+                    {
+                      "name": "order",
+                      "type": "Order"
+                    }
+                  ],
+                  "line": 25,
+                  "calls": [
+                    {
+                      "line": 26,
+                      "reach": {
+                        "component": "kafka",
+                        "label": "publish order.placed",
+                        "async": true
+                      }
+                    },
+                    {
+                      "line": 26,
+                      "to": [
+                        "Order.getId"
+                      ]
+                    },
+                    {
+                      "line": 26,
+                      "to": [
+                        "Order.getId"
+                      ]
+                    },
+                    {
+                      "line": 26,
+                      "to": [
+                        "Order.getEmail"
+                      ]
+                    },
+                    {
+                      "line": 26,
+                      "to": [
+                        "Order.getTotalCents"
+                      ]
+                    },
+                    {
+                      "line": 26,
+                      "to": [
+                        "Order.getItems"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderEvents.paid",
+                  "name": "paid",
+                  "params": [
+                    {
+                      "name": "orderId",
+                      "type": "String"
+                    }
+                  ],
+                  "line": 29,
+                  "calls": [
+                    {
+                      "line": 30,
+                      "reach": {
+                        "component": "kafka",
+                        "label": "publish order.paid",
+                        "async": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderEvents.cancelled",
+                  "name": "cancelled",
+                  "params": [
+                    {
+                      "name": "order",
+                      "type": "Order"
+                    },
+                    {
+                      "name": "reason",
+                      "type": "String"
+                    }
+                  ],
+                  "line": 33,
+                  "calls": [
+                    {
+                      "line": 34,
+                      "reach": {
+                        "component": "kafka",
+                        "label": "publish order.cancelled",
+                        "async": true
+                      }
+                    },
+                    {
+                      "line": 34,
+                      "to": [
+                        "Order.getId"
+                      ]
+                    },
+                    {
+                      "line": 34,
+                      "to": [
+                        "Order.getId"
+                      ]
+                    },
+                    {
+                      "line": 34,
+                      "to": [
+                        "Order.getEmail"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "OrderPlaced",
+              "name": "OrderPlaced",
+              "kind": "record",
+              "role": "other",
+              "file": "src/main/java/com/retail/orders/OrderEvents.java",
+              "line": 10,
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "OrderPaid",
+              "name": "OrderPaid",
+              "kind": "record",
+              "role": "other",
+              "file": "src/main/java/com/retail/orders/OrderEvents.java",
+              "line": 13,
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "OrderCancelled",
+              "name": "OrderCancelled",
+              "kind": "record",
+              "role": "other",
+              "file": "src/main/java/com/retail/orders/OrderEvents.java",
+              "line": 16,
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "OrderItem",
+              "name": "OrderItem",
+              "kind": "record",
+              "role": "other",
+              "file": "src/main/java/com/retail/orders/OrderItem.java",
+              "line": 6,
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "OrderJobs",
+              "name": "OrderJobs",
+              "kind": "class",
+              "role": "entry",
+              "file": "src/main/java/com/retail/orders/OrderJobs.java",
+              "line": 7,
+              "methods": [
+                {
+                  "id": "OrderJobs.OrderJobs",
+                  "name": "OrderJobs",
+                  "params": [
+                    {
+                      "name": "service",
+                      "type": "OrderService"
+                    }
+                  ],
+                  "line": 10,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "OrderJobs.cancelUnpaidOrders",
+                  "name": "cancelUnpaidOrders",
+                  "params": [],
+                  "line": 16,
+                  "entry": [
+                    "cancelUnpaidOrders"
+                  ],
+                  "calls": [
+                    {
+                      "line": 17,
+                      "to": [
+                        "OrderService.cancelUnpaid"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "OrderListeners",
+              "name": "OrderListeners",
+              "kind": "class",
+              "role": "entry",
+              "file": "src/main/java/com/retail/orders/OrderListeners.java",
+              "line": 8,
+              "methods": [
+                {
+                  "id": "OrderListeners.OrderListeners",
+                  "name": "OrderListeners",
+                  "params": [
+                    {
+                      "name": "service",
+                      "type": "OrderService"
+                    }
+                  ],
+                  "line": 15,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "OrderListeners.onPaymentCompleted",
+                  "name": "onPaymentCompleted",
+                  "params": [
+                    {
+                      "name": "message",
+                      "type": "OrderMessage"
+                    }
+                  ],
+                  "line": 20,
+                  "entry": [
+                    "consume payment.completed"
+                  ],
+                  "calls": [
+                    {
+                      "line": 21,
+                      "to": [
+                        "OrderService.paid"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderListeners.onProblem",
+                  "name": "onProblem",
+                  "params": [
+                    {
+                      "name": "message",
+                      "type": "OrderMessage"
+                    }
+                  ],
+                  "line": 25,
+                  "entry": [
+                    "consume payment.failed",
+                    "consume inventory.rejected"
+                  ],
+                  "calls": [
+                    {
+                      "line": 26,
+                      "to": [
+                        "OrderService.cancel"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderListeners.onShipmentDispatched",
+                  "name": "onShipmentDispatched",
+                  "params": [
+                    {
+                      "name": "message",
+                      "type": "OrderMessage"
+                    }
+                  ],
+                  "line": 30,
+                  "entry": [
+                    "consume shipment.dispatched"
+                  ],
+                  "calls": [
+                    {
+                      "line": 31,
+                      "to": [
+                        "OrderService.shipped"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "OrderMessage",
+              "name": "OrderMessage",
+              "kind": "record",
+              "role": "other",
+              "file": "src/main/java/com/retail/orders/OrderListeners.java",
+              "line": 10,
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "OrderRepository",
+              "name": "OrderRepository",
+              "kind": "interface",
+              "role": "data",
+              "file": "src/main/java/com/retail/orders/OrderRepository.java",
+              "line": 10,
+              "bases": [
+                {
+                  "name": "JpaRepository"
+                }
+              ],
+              "methods": [
+                {
+                  "id": "OrderRepository.move",
+                  "name": "move",
+                  "params": [
+                    {
+                      "name": "id",
+                      "type": "String"
+                    },
+                    {
+                      "name": "from",
+                      "type": "OrderStatus"
+                    },
+                    {
+                      "name": "to",
+                      "type": "OrderStatus"
+                    }
+                  ],
+                  "returns": "int",
+                  "line": 15,
+                  "abstract": true,
+                  "calls": [
+                    {
+                      "line": 15,
+                      "reach": {
+                        "component": "order-db",
+                        "label": "move"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderRepository.findStale",
+                  "name": "findStale",
+                  "params": [
+                    {
+                      "name": "status",
+                      "type": "OrderStatus"
+                    },
+                    {
+                      "name": "before",
+                      "type": "Instant"
+                    }
+                  ],
+                  "returns": "List<Order>",
+                  "line": 18,
+                  "abstract": true,
+                  "calls": [
+                    {
+                      "line": 18,
+                      "reach": {
+                        "component": "order-db",
+                        "label": "findStale"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderRepository.save",
+                  "name": "save",
+                  "params": [],
+                  "line": 10,
+                  "inherited": true,
+                  "calls": [
+                    {
+                      "line": 10,
+                      "reach": {
+                        "component": "order-db",
+                        "label": "save"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderRepository.findById",
+                  "name": "findById",
+                  "params": [],
+                  "line": 10,
+                  "inherited": true,
+                  "calls": [
+                    {
+                      "line": 10,
+                      "reach": {
+                        "component": "order-db",
+                        "label": "findById"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "OrderService",
+              "name": "OrderService",
+              "kind": "class",
+              "role": "logic",
+              "file": "src/main/java/com/retail/orders/OrderService.java",
+              "line": 10,
+              "methods": [
+                {
+                  "id": "OrderService.OrderService",
+                  "name": "OrderService",
+                  "params": [
+                    {
+                      "name": "orders",
+                      "type": "OrderRepository"
+                    },
+                    {
+                      "name": "catalog",
+                      "type": "CatalogClient"
+                    },
+                    {
+                      "name": "events",
+                      "type": "OrderEvents"
+                    }
+                  ],
+                  "line": 17,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "OrderService.place",
+                  "name": "place",
+                  "params": [
+                    {
+                      "name": "request",
+                      "type": "OrderController.NewOrder"
+                    }
+                  ],
+                  "returns": "Order",
+                  "line": 23,
+                  "calls": [
+                    {
+                      "line": 25,
+                      "to": [
+                        "CatalogClient.getProduct"
+                      ]
+                    },
+                    {
+                      "line": 27,
+                      "to": [
+                        "OrderRepository.save"
+                      ]
+                    },
+                    {
+                      "line": 27,
+                      "to": [
+                        "Order.Order~2"
+                      ]
+                    },
+                    {
+                      "line": 29,
+                      "to": [
+                        "OrderEvents.placed"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderService.find",
+                  "name": "find",
+                  "params": [
+                    {
+                      "name": "id",
+                      "type": "String"
+                    }
+                  ],
+                  "returns": "Optional<Order>",
+                  "line": 33,
+                  "calls": [
+                    {
+                      "line": 34,
+                      "to": [
+                        "OrderRepository.findById"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderService.paid",
+                  "name": "paid",
+                  "params": [
+                    {
+                      "name": "id",
+                      "type": "String"
+                    }
+                  ],
+                  "line": 37,
+                  "calls": [
+                    {
+                      "line": 38,
+                      "to": [
+                        "OrderRepository.move"
+                      ]
+                    },
+                    {
+                      "line": 39,
+                      "to": [
+                        "OrderEvents.paid"
+                      ]
+                    },
+                    {
+                      "line": 43,
+                      "to": [
+                        "OrderRepository.findById"
+                      ]
+                    },
+                    {
+                      "line": 44,
+                      "to": [
+                        "Order.getStatus"
+                      ]
+                    },
+                    {
+                      "line": 45,
+                      "to": [
+                        "OrderEvents.cancelled"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderService.shipped",
+                  "name": "shipped",
+                  "params": [
+                    {
+                      "name": "id",
+                      "type": "String"
+                    }
+                  ],
+                  "line": 48,
+                  "calls": [
+                    {
+                      "line": 49,
+                      "to": [
+                        "OrderRepository.move"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderService.cancel",
+                  "name": "cancel",
+                  "params": [
+                    {
+                      "name": "id",
+                      "type": "String"
+                    },
+                    {
+                      "name": "reason",
+                      "type": "String"
+                    }
+                  ],
+                  "line": 52,
+                  "calls": [
+                    {
+                      "line": 53,
+                      "to": [
+                        "OrderRepository.move"
+                      ]
+                    },
+                    {
+                      "line": 54,
+                      "to": [
+                        "OrderRepository.findById"
+                      ]
+                    },
+                    {
+                      "line": 54,
+                      "to": [
+                        "OrderEvents.cancelled"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderService.cancelUnpaid",
+                  "name": "cancelUnpaid",
+                  "params": [],
+                  "line": 58,
+                  "calls": [
+                    {
+                      "line": 59,
+                      "to": [
+                        "OrderRepository.findStale"
+                      ]
+                    },
+                    {
+                      "line": 60,
+                      "to": [
+                        "Order.getId"
+                      ]
+                    },
+                    {
+                      "line": 60,
+                      "to": [
+                        "OrderService.cancel"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "OrderServiceApplication",
+              "name": "OrderServiceApplication",
+              "kind": "class",
+              "role": "other",
+              "file": "src/main/java/com/retail/orders/OrderServiceApplication.java",
+              "line": 11,
+              "methods": [
+                {
+                  "id": "OrderServiceApplication.main",
+                  "name": "main",
+                  "params": [
+                    {
+                      "name": "args",
+                      "type": "String[]"
+                    }
+                  ],
+                  "line": 12,
+                  "calls": []
+                }
+              ],
+              "minor": "config"
+            },
+            {
+              "id": "OrderStatus",
+              "name": "OrderStatus",
+              "kind": "enum",
+              "role": "other",
+              "file": "src/main/java/com/retail/orders/OrderStatus.java",
+              "line": 3,
+              "methods": [],
+              "minor": "data"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

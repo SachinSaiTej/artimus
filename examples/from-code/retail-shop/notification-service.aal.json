@@ -352,6 +352,10 @@
           "One function handles order.placed, order.cancelled, shipment.dispatched: the steps of all of them are listed"
         ],
         "entry": "notification-service",
+        "handler": {
+          "component": "notification-service",
+          "method": "app/events.py.consume_events"
+        },
         "steps": [
           {
             "from": "notification-service",
@@ -421,6 +425,10 @@
           "One function handles order.placed, order.cancelled, shipment.dispatched: the steps of all of them are listed"
         ],
         "entry": "notification-service",
+        "handler": {
+          "component": "notification-service",
+          "method": "app/events.py.consume_events"
+        },
         "steps": [
           {
             "from": "notification-service",
@@ -490,6 +498,10 @@
           "One function handles order.placed, order.cancelled, shipment.dispatched: the steps of all of them are listed"
         ],
         "entry": "notification-service",
+        "handler": {
+          "component": "notification-service",
+          "method": "app/events.py.consume_events"
+        },
         "steps": [
           {
             "from": "notification-service",
@@ -559,6 +571,10 @@
         "line": 28,
         "gaps": [],
         "entry": "notification-service",
+        "handler": {
+          "component": "notification-service",
+          "method": "app/main.py.list_notifications"
+        },
         "steps": [
           {
             "from": "notification-service",
@@ -584,6 +600,10 @@
         "gaps": [],
         "description": "Try emails again that could not be sent.",
         "entry": "notification-service-timers",
+        "handler": {
+          "component": "notification-service",
+          "method": "app/messages.py.retry_failed"
+        },
         "steps": [
           {
             "from": "notification-service-timers",
@@ -639,6 +659,289 @@
           }
         ]
       }
-    ]
+    ],
+    "codeMap": {
+      "version": 1,
+      "services": [
+        {
+          "components": [
+            "notification-service",
+            "notification-service-timers"
+          ],
+          "language": "python",
+          "units": [
+            {
+              "id": "app/events.py",
+              "name": "events.py",
+              "kind": "file",
+              "role": "entry",
+              "file": "app/events.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/events.py.handle",
+                  "name": "handle",
+                  "params": [
+                    {
+                      "name": "topic",
+                      "type": "str"
+                    },
+                    {
+                      "name": "event",
+                      "type": "dict"
+                    }
+                  ],
+                  "line": 9,
+                  "calls": [
+                    {
+                      "line": 17,
+                      "to": [
+                        "app/messages.py.notify"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "app/events.py.consume_events",
+                  "name": "consume_events",
+                  "params": [],
+                  "line": 20,
+                  "entry": [
+                    "consume order.placed",
+                    "consume order.cancelled",
+                    "consume shipment.dispatched"
+                  ],
+                  "calls": [
+                    {
+                      "line": 33,
+                      "to": [
+                        "app/events.py.handle"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "app/main.py",
+              "name": "main.py",
+              "kind": "file",
+              "role": "entry",
+              "file": "app/main.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/main.py.lifespan",
+                  "name": "lifespan",
+                  "params": [
+                    {
+                      "name": "_",
+                      "type": "FastAPI"
+                    }
+                  ],
+                  "line": 16,
+                  "calls": [
+                    {
+                      "line": 17,
+                      "to": [
+                        "app/events.py.consume_events"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "app/main.py.list_notifications",
+                  "name": "list_notifications",
+                  "params": [
+                    {
+                      "name": "order_id",
+                      "type": "str"
+                    }
+                  ],
+                  "returns": "list[dict]",
+                  "line": 29,
+                  "entry": [
+                    "GET /api/notifications/{order_id}"
+                  ],
+                  "calls": [
+                    {
+                      "line": 30,
+                      "to": [
+                        "app/messages.py.for_order"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "app/messages.py",
+              "name": "messages.py",
+              "kind": "file",
+              "role": "entry",
+              "file": "app/messages.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/messages.py.send_email",
+                  "name": "send_email",
+                  "params": [
+                    {
+                      "name": "to",
+                      "type": "str"
+                    },
+                    {
+                      "name": "subject",
+                      "type": "str"
+                    },
+                    {
+                      "name": "body",
+                      "type": "str"
+                    }
+                  ],
+                  "line": 14,
+                  "calls": [
+                    {
+                      "line": 20,
+                      "reach": {
+                        "component": "mail-server",
+                        "label": "send"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "app/messages.py.deliver",
+                  "name": "deliver",
+                  "params": [
+                    {
+                      "name": "message",
+                      "type": "dict"
+                    }
+                  ],
+                  "line": 23,
+                  "calls": [
+                    {
+                      "line": 25,
+                      "to": [
+                        "app/messages.py.send_email"
+                      ]
+                    },
+                    {
+                      "line": 28,
+                      "reach": {
+                        "component": "notification-db",
+                        "label": "update_one"
+                      }
+                    },
+                    {
+                      "line": 30,
+                      "reach": {
+                        "component": "notification-db",
+                        "label": "update_one"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "app/messages.py.notify",
+                  "name": "notify",
+                  "params": [
+                    {
+                      "name": "message_id",
+                      "type": "str"
+                    },
+                    {
+                      "name": "order_id",
+                      "type": "str"
+                    },
+                    {
+                      "name": "to",
+                      "type": "str"
+                    },
+                    {
+                      "name": "subject",
+                      "type": "str"
+                    },
+                    {
+                      "name": "body",
+                      "type": "str"
+                    }
+                  ],
+                  "line": 33,
+                  "calls": [
+                    {
+                      "line": 34,
+                      "reach": {
+                        "component": "notification-db",
+                        "label": "find_one"
+                      }
+                    },
+                    {
+                      "line": 37,
+                      "reach": {
+                        "component": "notification-db",
+                        "label": "replace_one"
+                      }
+                    },
+                    {
+                      "line": 38,
+                      "to": [
+                        "app/messages.py.deliver"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "app/messages.py.retry_failed",
+                  "name": "retry_failed",
+                  "params": [],
+                  "line": 41,
+                  "entry": [
+                    "retry_failed"
+                  ],
+                  "calls": [
+                    {
+                      "line": 43,
+                      "reach": {
+                        "component": "notification-db",
+                        "label": "find"
+                      }
+                    },
+                    {
+                      "line": 44,
+                      "to": [
+                        "app/messages.py.deliver"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "app/messages.py.for_order",
+                  "name": "for_order",
+                  "params": [
+                    {
+                      "name": "order_id",
+                      "type": "str"
+                    }
+                  ],
+                  "returns": "list[dict]",
+                  "line": 47,
+                  "calls": [
+                    {
+                      "line": 48,
+                      "reach": {
+                        "component": "notification-db",
+                        "label": "find"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
   }
 }

@@ -34,6 +34,8 @@ const flow = z.object({
   entry: z.string(),
   file: z.string().optional(),
   line: z.number().optional(),
+  /** The method that handles it: the service's component id, and a method id of its code map. */
+  handler: z.object({ component: z.string(), method: z.string() }).optional(),
   steps: z.array(step),
   /** What could not be followed, in plain words. */
   gaps: z.array(z.string()).default([]),

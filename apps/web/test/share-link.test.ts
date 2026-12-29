@@ -62,6 +62,14 @@ describe('share links', () => {
     expect(await readShareLink(payloadOf(link.url))).toEqual(fromCode)
   })
 
+  it('never puts classes and methods into a link', async () => {
+    const doc = { ...fromCode, metadata: { ...fromCode.metadata, codeMap: { version: 1, services: [{ components: ['api'], language: 'java', units: [] }] } } }
+    for (const includeCode of [true, false]) {
+      const link = await createShareLink(doc, { baseUrl, includeCode })
+      expect((await readShareLink(payloadOf(link.url))).metadata).not.toHaveProperty('codeMap')
+    }
+  })
+
   it('says when a design is too large for a link', async () => {
     const noise = Array.from({ length: 900 }, (_, i) => ({ ...fromCode.components[1]!, id: `c${i}`, name: `Part ${Math.sin(i) * 1e9}` }))
     expect((await createShareLink({ ...fromCode, components: [...fromCode.components, ...noise] }, { baseUrl })).tooLong).toBe(true)

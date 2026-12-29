@@ -274,6 +274,10 @@
           "One function handles order.placed, order.cancelled: the steps of all of them are listed"
         ],
         "entry": "inventory-service",
+        "handler": {
+          "component": "inventory-service",
+          "method": "app/events.py.consume_orders"
+        },
         "steps": [
           {
             "from": "inventory-service",
@@ -362,6 +366,10 @@
           "One function handles order.placed, order.cancelled: the steps of all of them are listed"
         ],
         "entry": "inventory-service",
+        "handler": {
+          "component": "inventory-service",
+          "method": "app/events.py.consume_orders"
+        },
         "steps": [
           {
             "from": "inventory-service",
@@ -450,6 +458,10 @@
         "line": 31,
         "gaps": [],
         "entry": "inventory-service",
+        "handler": {
+          "component": "inventory-service",
+          "method": "app/main.py.get_stock"
+        },
         "steps": [
           {
             "from": "inventory-service",
@@ -475,6 +487,10 @@
         "line": 39,
         "gaps": [],
         "entry": "inventory-service",
+        "handler": {
+          "component": "inventory-service",
+          "method": "app/main.py.receive_delivery"
+        },
         "steps": [
           {
             "from": "inventory-service",
@@ -499,6 +515,409 @@
           }
         ]
       }
-    ]
+    ],
+    "codeMap": {
+      "version": 1,
+      "services": [
+        {
+          "components": [
+            "inventory-service"
+          ],
+          "language": "python",
+          "units": [
+            {
+              "id": "app/db.py",
+              "name": "db.py",
+              "kind": "file",
+              "role": "data",
+              "file": "app/db.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/db.py.open_pool",
+                  "name": "open_pool",
+                  "params": [],
+                  "returns": "asyncpg.Pool",
+                  "line": 21,
+                  "calls": [
+                    {
+                      "line": 23,
+                      "reach": {
+                        "component": "inventory-db",
+                        "label": "create_pool"
+                      }
+                    },
+                    {
+                      "line": 25,
+                      "reach": {
+                        "component": "inventory-db",
+                        "label": "execute"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "app/events.py",
+              "name": "events.py",
+              "kind": "file",
+              "role": "entry",
+              "file": "app/events.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/events.py.start_producer",
+                  "name": "start_producer",
+                  "params": [],
+                  "returns": "AIOKafkaProducer",
+                  "line": 12,
+                  "calls": []
+                },
+                {
+                  "id": "app/events.py.announce_stock",
+                  "name": "announce_stock",
+                  "params": [
+                    {
+                      "name": "levels",
+                      "type": "dict[str, int]"
+                    }
+                  ],
+                  "line": 19,
+                  "calls": [
+                    {
+                      "line": 21,
+                      "reach": {
+                        "component": "kafka",
+                        "label": "publish stock.changed",
+                        "async": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "app/events.py.reserve_for_order",
+                  "name": "reserve_for_order",
+                  "params": [
+                    {
+                      "name": "order",
+                      "type": "dict"
+                    }
+                  ],
+                  "line": 24,
+                  "calls": [
+                    {
+                      "line": 26,
+                      "to": [
+                        "app/stock.py.reserve"
+                      ]
+                    },
+                    {
+                      "line": 28,
+                      "reach": {
+                        "component": "kafka",
+                        "label": "publish inventory.rejected",
+                        "async": true
+                      }
+                    },
+                    {
+                      "line": 30,
+                      "reach": {
+                        "component": "kafka",
+                        "label": "publish inventory.reserved",
+                        "async": true
+                      }
+                    },
+                    {
+                      "line": 31,
+                      "to": [
+                        "app/events.py.announce_stock"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "app/events.py.release_order",
+                  "name": "release_order",
+                  "params": [
+                    {
+                      "name": "order",
+                      "type": "dict"
+                    }
+                  ],
+                  "line": 34,
+                  "calls": [
+                    {
+                      "line": 35,
+                      "to": [
+                        "app/stock.py.release"
+                      ]
+                    },
+                    {
+                      "line": 35,
+                      "to": [
+                        "app/events.py.announce_stock"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "app/events.py.consume_orders",
+                  "name": "consume_orders",
+                  "params": [],
+                  "line": 38,
+                  "entry": [
+                    "consume order.placed",
+                    "consume order.cancelled"
+                  ],
+                  "calls": [
+                    {
+                      "line": 52,
+                      "to": [
+                        "app/events.py.reserve_for_order"
+                      ]
+                    },
+                    {
+                      "line": 54,
+                      "to": [
+                        "app/events.py.release_order"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "app/main.py",
+              "name": "main.py",
+              "kind": "file",
+              "role": "entry",
+              "file": "app/main.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/main.py.lifespan",
+                  "name": "lifespan",
+                  "params": [
+                    {
+                      "name": "_",
+                      "type": "FastAPI"
+                    }
+                  ],
+                  "line": 14,
+                  "calls": [
+                    {
+                      "line": 15,
+                      "to": [
+                        "app/db.py.open_pool"
+                      ]
+                    },
+                    {
+                      "line": 16,
+                      "to": [
+                        "app/events.py.start_producer"
+                      ]
+                    },
+                    {
+                      "line": 17,
+                      "to": [
+                        "app/events.py.consume_orders"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "app/main.py.get_stock",
+                  "name": "get_stock",
+                  "params": [
+                    {
+                      "name": "sku",
+                      "type": "str"
+                    }
+                  ],
+                  "returns": "dict",
+                  "line": 32,
+                  "entry": [
+                    "GET /api/stock/{sku}"
+                  ],
+                  "calls": [
+                    {
+                      "line": 33,
+                      "to": [
+                        "app/stock.py.available"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "app/main.py.receive_delivery",
+                  "name": "receive_delivery",
+                  "params": [
+                    {
+                      "name": "sku",
+                      "type": "str"
+                    },
+                    {
+                      "name": "delivery",
+                      "type": "Delivery"
+                    }
+                  ],
+                  "returns": "dict",
+                  "line": 40,
+                  "entry": [
+                    "POST /api/stock/{sku}"
+                  ],
+                  "calls": [
+                    {
+                      "line": 41,
+                      "to": [
+                        "app/stock.py.add"
+                      ]
+                    },
+                    {
+                      "line": 42,
+                      "to": [
+                        "app/events.py.announce_stock"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "Delivery",
+              "name": "Delivery",
+              "kind": "class",
+              "role": "other",
+              "file": "app/main.py",
+              "line": 27,
+              "bases": [
+                {
+                  "name": "BaseModel"
+                }
+              ],
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "app/stock.py",
+              "name": "stock.py",
+              "kind": "file",
+              "role": "data",
+              "file": "app/stock.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/stock.py.available",
+                  "name": "available",
+                  "params": [
+                    {
+                      "name": "sku",
+                      "type": "str"
+                    }
+                  ],
+                  "returns": "int | None",
+                  "line": 7,
+                  "calls": [
+                    {
+                      "line": 9,
+                      "reach": {
+                        "component": "inventory-db",
+                        "label": "fetchval"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "app/stock.py.add",
+                  "name": "add",
+                  "params": [
+                    {
+                      "name": "sku",
+                      "type": "str"
+                    },
+                    {
+                      "name": "quantity",
+                      "type": "int"
+                    }
+                  ],
+                  "returns": "int",
+                  "line": 12,
+                  "calls": [
+                    {
+                      "line": 14,
+                      "reach": {
+                        "component": "inventory-db",
+                        "label": "fetchval"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "app/stock.py.reserve",
+                  "name": "reserve",
+                  "params": [
+                    {
+                      "name": "order_id",
+                      "type": "str"
+                    },
+                    {
+                      "name": "items",
+                      "type": "list[dict]"
+                    }
+                  ],
+                  "returns": "dict[str, int] | None",
+                  "line": 23,
+                  "calls": [
+                    {
+                      "line": 28,
+                      "reach": {
+                        "component": "inventory-db",
+                        "label": "fetchval"
+                      }
+                    },
+                    {
+                      "line": 31,
+                      "reach": {
+                        "component": "inventory-db",
+                        "label": "fetchval"
+                      }
+                    },
+                    {
+                      "line": 38,
+                      "reach": {
+                        "component": "inventory-db",
+                        "label": "execute"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "app/stock.py.release",
+                  "name": "release",
+                  "params": [
+                    {
+                      "name": "order_id",
+                      "type": "str"
+                    }
+                  ],
+                  "returns": "dict[str, int]",
+                  "line": 50,
+                  "calls": [
+                    {
+                      "line": 53,
+                      "reach": {
+                        "component": "inventory-db",
+                        "label": "fetch"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
   }
 }

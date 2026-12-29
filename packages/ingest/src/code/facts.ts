@@ -26,6 +26,8 @@ export interface SymbolFact {
   kind: SymbolKind
   line: number
   endLine: number
+  /** Line of its name, when annotations come first. */
+  nameLine?: number
   /** Id of the enclosing symbol. */
   parent?: string
   /** Declared base types and interfaces (classes only). */
@@ -34,6 +36,16 @@ export interface SymbolFact {
   baseRoots?: string[]
   /** Declared return type (functions only). */
   returns?: string
+  /** Declared parameters, without default values (functions only). */
+  params?: { name: string; type?: string }[]
+  /** Return type as written (functions only). */
+  returnType?: string
+  /** A function without a body. */
+  abstract?: boolean
+  /** Only reads or sets a field. */
+  accessor?: boolean
+  /** What kind of class, when it is not a plain one. */
+  form?: 'interface' | 'enum' | 'record'
   /** First sentence of its documentation (functions only). */
   purpose?: string
 }
@@ -57,6 +69,8 @@ export interface CallFact {
   statementNames?: string[]
   /** The whole expression it is part of, masked. */
   code?: QueryFact
+  /** How many arguments it passes. */
+  args?: number
   line: number
   /** Enclosing symbol id; absent at file level. */
   in?: string
@@ -210,6 +224,22 @@ export function simpleType(raw: string): string | undefined {
   const parts = text.replace(/^["']|["']$/g, '').replace(/[<[\]|,\s].*$/s, '').split('.')
   const name = parts.find((p) => /^[A-Z]/.test(p)) ?? parts[parts.length - 1]
   return name && /^[A-Za-z_]\w*$/.test(name) ? name : undefined
+}
+
+/**
+ * A declared type fit to show: `Annotated[str, Header("x")]` → `str`. Annotations can
+ * hold literals, which may be secrets, so anything that is not a plain type is cut down.
+ */
+export function typeText(raw: string): string | undefined {
+  let text = raw.replace(/\s+/g, ' ').trim().replace(/^(["'])([A-Za-z_][\w.[\], |]*)\1$/, '$2')
+  const annotated = /^(?:typing\.)?Annotated\[(.*)\]$/.exec(text)?.[1]
+  if (annotated) {
+    let depth = 0
+    const end = [...annotated].findIndex((ch) => (ch === '[' || ch === '(' ? void depth++ : ch === ']' || ch === ')' ? void depth-- : ch === ',' && depth === 0))
+    text = annotated.slice(0, end < 0 ? undefined : end).trim()
+  }
+  text = text.replace(/\bLiteral\[[^\]]*\]/g, 'Literal').replace(/ ?([,|]) ?/g, (_, ch: string) => (ch === '|' ? ' | ' : ', '))
+  return /^[A-Za-z_][\w.<>[\], |?&]*$/.test(text) && text.length <= 80 ? text : simpleType(raw)
 }
 
 export function lastSegment(dotted: string): string {
