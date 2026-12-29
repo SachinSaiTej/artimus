@@ -142,7 +142,16 @@ README. Each fixture is checked to:
 - carry provenance;
 - leak no environment values.
 
-## Next: source code
+## Source code (in progress)
 
-What manifests cannot capture, and which language source-code ingestion should
-start with: [SOURCE_LANGUAGE_RECOMMENDATION.md](SOURCE_LANGUAGE_RECOMMENDATION.md).
+`readCodebase(dir)` parses **Python and Java** files into facts: imports, classes
+and functions, calls, annotations, injected dependencies, setting names, and
+URLs, each with its line number. It never runs the code and uses no AI.
+
+- Tests, docs, examples, migrations, and generated stubs are left out.
+- Files in other languages are counted and reported, not read.
+- Setting *names* are kept, values are not; URLs lose credentials and queries.
+
+`artimus ingest` does not use these facts yet: turning them into components,
+connections, and API paths is checklist §37 slices 8–11. Why Python and Java, and
+what manifests cannot show: [SOURCE_LANGUAGE_RECOMMENDATION.md](SOURCE_LANGUAGE_RECOMMENDATION.md).

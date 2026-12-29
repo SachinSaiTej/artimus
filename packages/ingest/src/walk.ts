@@ -1,5 +1,5 @@
 /**
- * Read candidate manifest files under a root. Read-only and defensive: never
+ * Read candidate files under a root. Read-only and defensive: never
  * follows symlinks, skips dependency/build/VCS folders, caps file size and count.
  */
 import { lstatSync, readdirSync, readFileSync } from 'node:fs'
@@ -17,10 +17,11 @@ export interface WalkResult {
   skipped: string[]
 }
 
-export function readCandidateFiles(root: string, matches: (relativePath: string) => boolean): WalkResult {
+export function readCandidateFiles(root: string, matches: (relativePath: string) => boolean, maxFiles = MAX_FILES): WalkResult {
   const files: SourceFile[] = []
   const skipped: string[] = []
   let visited = 0
+  let truncated = false
   const visit = (dir: string): void => {
     let entries: string[]
     try {
@@ -30,7 +31,7 @@ export function readCandidateFiles(root: string, matches: (relativePath: string)
       return
     }
     for (const entry of entries) {
-      if (visited >= MAX_FILES) return
+      if (truncated) return
       const full = path.join(dir, entry)
       const rel = path.relative(root, full).split(path.sep).join('/')
       const stat = lstatSync(full)
@@ -40,6 +41,11 @@ export function readCandidateFiles(root: string, matches: (relativePath: string)
         continue
       }
       if (!stat.isFile() || !matches(rel)) continue
+      if (visited >= maxFiles) {
+        truncated = true
+        skipped.push(`${rel} and everything after it (more than ${maxFiles} files)`)
+        return
+      }
       visited++
       if (stat.size > MAX_FILE_BYTES) {
         skipped.push(`${rel} (larger than ${MAX_FILE_BYTES} bytes)`)
