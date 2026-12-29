@@ -1424,7 +1424,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-30 | M11 verified | Owner tested `milestone-11` and confirmed it works. §38 ticked; merge to `main` requested. | Owner test. | M12 (§39). |
 | 2026-12-30 | Job details (built, owner request) | **Jobs** list next to APIs: timing, a one-line summary, purpose, path, and the query of each database step (values masked). Queries show for APIs too; share links leave them out by default. Branch `feat/job-details`. | Unit + e2e. | Owner test. |
 | 2026-12-30 | Job details verified | Owner tested `feat/job-details` and asked for the merge to `main`. | Owner test. | Sample multi-repo shop, one project per repo. |
-| 2026-12-30 | One project per repository (built, owner request) | Sample shop of six service repositories over Kafka, kept outside this repo as test data for §34.8. Ingest reads all topics of a consumer, asyncpg pools, and MongoDB collections. Import several files as separate projects. APIs and Jobs hidden for hand-drawn designs. | Shop run in Docker; unit + e2e. | Owner test. |
+| 2026-12-30 | Multi-repo sample (built, owner request) | Sample shop of six service repositories over Kafka, kept outside this repo as test data for §34.8. Ingest reads all topics of a consumer, asyncpg pools, and MongoDB collections. Import several files into the open project. APIs and Jobs hidden for hand-drawn designs. | Shop run in Docker; unit + e2e. | Owner test. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step

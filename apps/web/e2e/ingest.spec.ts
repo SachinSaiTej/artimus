@@ -142,7 +142,7 @@ test('scheduled jobs show their timing on the canvas, in the panel, and in the I
   await expect(page.getByTestId('api-steps').getByRole('listitem')).toHaveCount(3)
 })
 
-test('several files become one project each, or none when one is broken', async ({ page }) => {
+test('several files go into the open project, or none when one is broken', async ({ page }) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'artimus-e2e-repos-'))
   const { doc } = await ingestDirectory(path.resolve(import.meta.dirname, '../../../packages/ingest/fixtures/code/jobs'), { systemName: 'order-service' })
   const files = ['order-service', 'stock-service'].map((name) => {
@@ -159,9 +159,10 @@ test('several files become one project each, or none when one is broken', async 
   await expect(page.getByText('stock-service')).toHaveCount(0)
 
   await page.locator('input[type="file"]').setInputFiles(files)
-  await page.getByText('stock-service', { exact: true }).first().click()
-  await expect(page.getByText('order-service', { exact: true }).first()).toBeVisible()
-  await expect(page.getByText('stock-service', { exact: true })).not.toHaveCount(1) // the project and its architecture
+  await expect(page.getByText('order-service', { exact: true })).toHaveCount(1)
+  await expect(page.getByText('stock-service', { exact: true })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Open' })).toHaveCount(2)
+  await expect(page.getByRole('heading', { name: 'E2E Project' })).toBeVisible() // still the same project
 })
 
 test('a hand-drawn design has no code lists', async ({ page }) => {

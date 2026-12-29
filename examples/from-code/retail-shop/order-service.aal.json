@@ -1,0 +1,687 @@
+{
+  "aalVersion": "1.2",
+  "system": {
+    "id": "order-service",
+    "name": "order-service",
+    "description": "Ingested from 12 source file(s) and 2 infrastructure file(s) by artimus ingest."
+  },
+  "components": [
+    {
+      "id": "order-service-timers",
+      "type": "scheduler",
+      "name": "order-service timers",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "capacityRps": 100,
+        "processingLatencyMs": 10
+      },
+      "metadata": {
+        "source": {
+          "file": "src/main/java/com/retail/orders/OrderJobs.java",
+          "line": 15,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "starts 1 job(s) on a schedule"
+        },
+        "ingest": {
+          "key": "code:.#timers",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "schedules": [
+          {
+            "name": "cancelUnpaidOrders",
+            "timing": "every 5 minutes"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kafka",
+      "type": "event_stream",
+      "name": "Kafka",
+      "position": {
+        "x": 0,
+        "y": 96
+      },
+      "config": {
+        "capacityRps": 20000,
+        "processingLatencyMs": 2
+      },
+      "metadata": {
+        "source": {
+          "file": "src/main/java/com/retail/orders/OrderEvents.java",
+          "line": 34,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "order-service uses Kafka"
+        },
+        "ingest": {
+          "key": "code:#kafka",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "catalog-service",
+      "type": "service",
+      "name": "catalog-service",
+      "position": {
+        "x": 580,
+        "y": 141
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "src/main/java/com/retail/orders/OrderService.java",
+          "line": 25,
+          "detector": "source",
+          "confidence": 0.6,
+          "evidence": "the code calls host \"catalog-service\"; not found in this repository"
+        },
+        "ingest": {
+          "key": "code:#service:catalog",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "outside": true
+      }
+    },
+    {
+      "id": "order-db",
+      "type": "relational_database",
+      "name": "order-db",
+      "position": {
+        "x": 580,
+        "y": 45
+      },
+      "config": {
+        "capacityRps": 1000,
+        "processingLatencyMs": 10
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 17,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "image \"postgres:16-alpine\" matched rule postgres"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#order-db",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "provider": "postgres:16-alpine"
+      }
+    },
+    {
+      "id": "order-service",
+      "type": "service",
+      "name": "order-service",
+      "position": {
+        "x": 290,
+        "y": 92
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 2,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "built from source; assumed an application service; Java source in the repository root with 2 API(s)"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#order-service",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "code": {
+          "language": "java",
+          "endpoints": 2,
+          "file": "src/main/java/com/retail/orders/OrderController.java",
+          "line": 36
+        }
+      }
+    },
+    {
+      "id": "users",
+      "type": "client",
+      "name": "Users",
+      "position": {
+        "x": 0,
+        "y": 192
+      },
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "key": "synthetic:users",
+          "synthetic": true,
+          "reason": "Entry point added so the system can be simulated."
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "order-service-to-order-db",
+      "from": "order-service",
+      "to": "order-db",
+      "type": "synchronous",
+      "protocol": "SQL",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "src/main/java/com/retail/orders/OrderService.java",
+          "line": 59,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls order-db (findStale)"
+        },
+        "calls": [
+          {
+            "label": "findStale",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 59
+          },
+          {
+            "label": "move",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 53
+          },
+          {
+            "label": "findById",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 54
+          },
+          {
+            "label": "save",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 27
+          }
+        ]
+      }
+    },
+    {
+      "id": "order-service-to-kafka",
+      "from": "order-service",
+      "to": "kafka",
+      "type": "asynchronous",
+      "protocol": "stream",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "src/main/java/com/retail/orders/OrderEvents.java",
+          "line": 34,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls publish order.cancelled"
+        },
+        "calls": [
+          {
+            "label": "publish order.cancelled",
+            "file": "src/main/java/com/retail/orders/OrderEvents.java",
+            "line": 34
+          },
+          {
+            "label": "publish order.paid",
+            "file": "src/main/java/com/retail/orders/OrderEvents.java",
+            "line": 30
+          },
+          {
+            "label": "publish order.placed",
+            "file": "src/main/java/com/retail/orders/OrderEvents.java",
+            "line": 26
+          }
+        ]
+      }
+    },
+    {
+      "id": "order-service-to-catalog-service",
+      "from": "order-service",
+      "to": "catalog-service",
+      "type": "synchronous",
+      "protocol": "HTTP",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "src/main/java/com/retail/orders/OrderService.java",
+          "line": 25,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls GET /api/products/{sku}"
+        },
+        "calls": [
+          {
+            "label": "GET /api/products/{sku}",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 25
+          }
+        ]
+      }
+    },
+    {
+      "id": "kafka-to-order-service",
+      "from": "kafka",
+      "to": "order-service",
+      "type": "asynchronous",
+      "protocol": "stream",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "src/main/java/com/retail/orders/OrderListeners.java",
+          "line": 19,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "consume payment.completed"
+        },
+        "calls": [
+          {
+            "label": "consume payment.completed",
+            "file": "src/main/java/com/retail/orders/OrderListeners.java",
+            "line": 19
+          },
+          {
+            "label": "consume payment.failed",
+            "file": "src/main/java/com/retail/orders/OrderListeners.java",
+            "line": 24
+          },
+          {
+            "label": "consume inventory.rejected",
+            "file": "src/main/java/com/retail/orders/OrderListeners.java",
+            "line": 24
+          },
+          {
+            "label": "consume shipment.dispatched",
+            "file": "src/main/java/com/retail/orders/OrderListeners.java",
+            "line": 29
+          }
+        ]
+      }
+    },
+    {
+      "id": "order-service-timers-to-order-service",
+      "from": "order-service-timers",
+      "to": "order-service",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "src/main/java/com/retail/orders/OrderJobs.java",
+          "line": 15,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "runs cancelUnpaidOrders every 5 minutes"
+        },
+        "calls": [
+          {
+            "label": "cancelUnpaidOrders: every 5 minutes",
+            "file": "src/main/java/com/retail/orders/OrderJobs.java",
+            "line": 15
+          }
+        ]
+      }
+    },
+    {
+      "id": "users-to-order-service",
+      "from": "users",
+      "to": "order-service",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "synthetic": true,
+          "reason": "Publishes a port / public ingress."
+        }
+      }
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "ingested-baseline",
+      "name": "Ingested baseline",
+      "workload": {
+        "entryComponentId": "users",
+        "arrivalRatePerSec": 100
+      },
+      "seed": 42,
+      "durationSeconds": 60,
+      "faults": [],
+      "overrides": {},
+      "metadata": {
+        "ingest": {
+          "assumed": true,
+          "reason": "Placeholder traffic; set a real rate."
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "createdWith": "artimus ingest",
+    "flows": [
+      {
+        "id": "compose:docker-compose.yml#order-service POST /api/orders",
+        "kind": "http",
+        "name": "POST /api/orders",
+        "method": "POST",
+        "path": "/api/orders",
+        "file": "src/main/java/com/retail/orders/OrderController.java",
+        "line": 36,
+        "gaps": [],
+        "entry": "order-service",
+        "steps": [
+          {
+            "from": "order-service",
+            "to": "catalog-service",
+            "label": "GET /api/products/{sku}",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 25,
+            "in": "OrderService.place"
+          },
+          {
+            "from": "order-service",
+            "to": "order-db",
+            "label": "save",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 27,
+            "in": "OrderService.place",
+            "query": {
+              "kind": "code",
+              "text": "orders.save(new Order(request.email(), request.address(), items))"
+            }
+          },
+          {
+            "from": "order-service",
+            "to": "kafka",
+            "label": "publish order.placed",
+            "file": "src/main/java/com/retail/orders/OrderEvents.java",
+            "line": 26,
+            "async": true,
+            "in": "OrderEvents.placed"
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#order-service GET /api/orders/{id}",
+        "kind": "http",
+        "name": "GET /api/orders/{id}",
+        "method": "GET",
+        "path": "/api/orders/{id}",
+        "file": "src/main/java/com/retail/orders/OrderController.java",
+        "line": 42,
+        "gaps": [],
+        "entry": "order-service",
+        "steps": [
+          {
+            "from": "order-service",
+            "to": "order-db",
+            "label": "findById",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 34,
+            "in": "OrderService.find",
+            "query": {
+              "kind": "code",
+              "text": "orders.findById(id)"
+            }
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#order-service consume payment.completed",
+        "kind": "message",
+        "name": "consume payment.completed",
+        "file": "src/main/java/com/retail/orders/OrderListeners.java",
+        "line": 19,
+        "gaps": [],
+        "entry": "order-service",
+        "steps": [
+          {
+            "from": "order-service",
+            "to": "order-db",
+            "label": "move",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 38,
+            "in": "OrderService.paid",
+            "query": {
+              "kind": "sql",
+              "text": "update Order o set o.status = :to where o.id = :id and o.status = :from"
+            }
+          },
+          {
+            "from": "order-service",
+            "to": "kafka",
+            "label": "publish order.paid",
+            "file": "src/main/java/com/retail/orders/OrderEvents.java",
+            "line": 30,
+            "async": true,
+            "in": "OrderEvents.paid"
+          },
+          {
+            "from": "order-service",
+            "to": "order-db",
+            "label": "findById",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 43,
+            "in": "OrderService.paid",
+            "query": {
+              "kind": "code",
+              "text": "orders.findById(id).filter(order -> order.getStatus() == OrderStatus.CANCELLED)"
+            }
+          },
+          {
+            "from": "order-service",
+            "to": "kafka",
+            "label": "publish order.cancelled",
+            "file": "src/main/java/com/retail/orders/OrderEvents.java",
+            "line": 34,
+            "async": true,
+            "in": "OrderEvents.cancelled"
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#order-service consume payment.failed",
+        "kind": "message",
+        "name": "consume payment.failed",
+        "file": "src/main/java/com/retail/orders/OrderListeners.java",
+        "line": 24,
+        "gaps": [
+          "One function handles payment.failed, inventory.rejected: the steps of all of them are listed"
+        ],
+        "entry": "order-service",
+        "steps": [
+          {
+            "from": "order-service",
+            "to": "order-db",
+            "label": "move",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 53,
+            "in": "OrderService.cancel",
+            "query": {
+              "kind": "sql",
+              "text": "update Order o set o.status = :to where o.id = :id and o.status = :from"
+            }
+          },
+          {
+            "from": "order-service",
+            "to": "order-db",
+            "label": "findById",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 54,
+            "in": "OrderService.cancel",
+            "query": {
+              "kind": "code",
+              "text": "orders.findById(id)"
+            }
+          },
+          {
+            "from": "order-service",
+            "to": "kafka",
+            "label": "publish order.cancelled",
+            "file": "src/main/java/com/retail/orders/OrderEvents.java",
+            "line": 34,
+            "async": true,
+            "in": "OrderEvents.cancelled"
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#order-service consume inventory.rejected",
+        "kind": "message",
+        "name": "consume inventory.rejected",
+        "file": "src/main/java/com/retail/orders/OrderListeners.java",
+        "line": 24,
+        "gaps": [
+          "One function handles payment.failed, inventory.rejected: the steps of all of them are listed"
+        ],
+        "entry": "order-service",
+        "steps": [
+          {
+            "from": "order-service",
+            "to": "order-db",
+            "label": "move",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 53,
+            "in": "OrderService.cancel",
+            "query": {
+              "kind": "sql",
+              "text": "update Order o set o.status = :to where o.id = :id and o.status = :from"
+            }
+          },
+          {
+            "from": "order-service",
+            "to": "order-db",
+            "label": "findById",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 54,
+            "in": "OrderService.cancel",
+            "query": {
+              "kind": "code",
+              "text": "orders.findById(id)"
+            }
+          },
+          {
+            "from": "order-service",
+            "to": "kafka",
+            "label": "publish order.cancelled",
+            "file": "src/main/java/com/retail/orders/OrderEvents.java",
+            "line": 34,
+            "async": true,
+            "in": "OrderEvents.cancelled"
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#order-service consume shipment.dispatched",
+        "kind": "message",
+        "name": "consume shipment.dispatched",
+        "file": "src/main/java/com/retail/orders/OrderListeners.java",
+        "line": 29,
+        "gaps": [],
+        "entry": "order-service",
+        "steps": [
+          {
+            "from": "order-service",
+            "to": "order-db",
+            "label": "move",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 49,
+            "in": "OrderService.shipped",
+            "query": {
+              "kind": "sql",
+              "text": "update Order o set o.status = :to where o.id = :id and o.status = :from"
+            }
+          }
+        ]
+      },
+      {
+        "id": "code:.#timers cancelUnpaidOrders",
+        "kind": "schedule",
+        "name": "cancelUnpaidOrders",
+        "timing": "every 5 minutes",
+        "file": "src/main/java/com/retail/orders/OrderJobs.java",
+        "line": 15,
+        "gaps": [],
+        "description": "Cancel orders that were not paid within half an hour.",
+        "entry": "order-service-timers",
+        "steps": [
+          {
+            "from": "order-service-timers",
+            "to": "order-service",
+            "label": "every 5 minutes",
+            "file": "src/main/java/com/retail/orders/OrderJobs.java",
+            "line": 15,
+            "async": true
+          },
+          {
+            "from": "order-service",
+            "to": "order-db",
+            "label": "findStale",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 59,
+            "in": "OrderService.cancelUnpaid",
+            "query": {
+              "kind": "sql",
+              "text": "select o from Order o where o.status = :status and o.createdAt < :before order by o.createdAt"
+            }
+          },
+          {
+            "from": "order-service",
+            "to": "order-db",
+            "label": "move",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 53,
+            "in": "OrderService.cancel",
+            "query": {
+              "kind": "sql",
+              "text": "update Order o set o.status = :to where o.id = :id and o.status = :from"
+            }
+          },
+          {
+            "from": "order-service",
+            "to": "order-db",
+            "label": "findById",
+            "file": "src/main/java/com/retail/orders/OrderService.java",
+            "line": 54,
+            "in": "OrderService.cancel",
+            "query": {
+              "kind": "code",
+              "text": "orders.findById(id)"
+            }
+          },
+          {
+            "from": "order-service",
+            "to": "kafka",
+            "label": "publish order.cancelled",
+            "file": "src/main/java/com/retail/orders/OrderEvents.java",
+            "line": 34,
+            "async": true,
+            "in": "OrderEvents.cancelled"
+          }
+        ]
+      }
+    ]
+  }
+}

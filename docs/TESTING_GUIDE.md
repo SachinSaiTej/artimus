@@ -241,11 +241,11 @@ Diagrams made before this change have no queries: run `ingest` again.
    that no real values (names, emails, keys) appear in them.
 6. **Share** → open the link in a private window → **Jobs**: no queries, unless you ticked the box.
 
-## Owner test list: one project per repository (`feat/multi-repo-sample`)
+## Owner test list: many services in one project (`feat/multi-repo-sample`)
 
-Uses the sample shop in `~/Developer/retail-shop` (six repositories, not part of this one).
+Uses the sample shop in `examples/from-code/retail-shop`: six services, one file each.
 
-1. On the dashboard: **Import JSON** → select all six files in `retail-shop/artimus`. Six projects appear.
+1. Open a project → **Import JSON** → select all six files. Six architectures appear in that project.
 2. Open `order-service` → **APIs** → `POST /api/orders`: catalog-service, its own database, then Kafka.
 3. Click `consume payment.failed`: Kafka lights up as the start of the path.
 4. Open `fulfillment-service` → **Jobs** → `dispatch_pending`.

@@ -1,0 +1,644 @@
+{
+  "aalVersion": "1.2",
+  "system": {
+    "id": "notification-service",
+    "name": "notification-service",
+    "description": "Ingested from 4 source file(s) and 1 infrastructure file(s) by artimus ingest."
+  },
+  "components": [
+    {
+      "id": "notification-service-timers",
+      "type": "scheduler",
+      "name": "notification-service timers",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "capacityRps": 100,
+        "processingLatencyMs": 10
+      },
+      "metadata": {
+        "source": {
+          "file": "app/main.py",
+          "line": 12,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "starts 1 job(s) on a schedule"
+        },
+        "ingest": {
+          "key": "code:.#timers",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "schedules": [
+          {
+            "name": "retry_failed",
+            "timing": "every minute"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kafka",
+      "type": "event_stream",
+      "name": "Kafka",
+      "position": {
+        "x": 0,
+        "y": 96
+      },
+      "config": {
+        "capacityRps": 20000,
+        "processingLatencyMs": 2
+      },
+      "metadata": {
+        "source": {
+          "file": "app/events.py",
+          "line": 4,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "notification-service uses Kafka"
+        },
+        "ingest": {
+          "key": "code:#kafka",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "mail-server",
+      "type": "service",
+      "name": "Mail server",
+      "position": {
+        "x": 580,
+        "y": 144
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "app/messages.py",
+          "line": 20,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "the code uses the Mail server client"
+        },
+        "ingest": {
+          "key": "code:#smtp",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "outside": true
+      }
+    },
+    {
+      "id": "notification-db",
+      "type": "nosql_database",
+      "name": "notification-db",
+      "position": {
+        "x": 580,
+        "y": 48
+      },
+      "config": {
+        "capacityRps": 5000,
+        "processingLatencyMs": 5
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 16,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "image \"mongo:7\" matched rule mongo"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#notification-db",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "provider": "mongo:7"
+      }
+    },
+    {
+      "id": "notification-service",
+      "type": "service",
+      "name": "notification-service",
+      "position": {
+        "x": 290,
+        "y": 96
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 2,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "built from source; assumed an application service; Python source in the repository root with 1 API(s)"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#notification-service",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "code": {
+          "language": "python",
+          "endpoints": 1,
+          "file": "app/events.py",
+          "line": 21
+        }
+      }
+    },
+    {
+      "id": "users",
+      "type": "client",
+      "name": "Users",
+      "position": {
+        "x": 0,
+        "y": 192
+      },
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "key": "synthetic:users",
+          "synthetic": true,
+          "reason": "Entry point added so the system can be simulated."
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "notification-service-to-notification-db",
+      "from": "notification-service",
+      "to": "notification-db",
+      "type": "synchronous",
+      "protocol": "MongoDB",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/messages.py",
+          "line": 48,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls notification-db (find)"
+        },
+        "calls": [
+          {
+            "label": "find",
+            "file": "app/messages.py",
+            "line": 48
+          },
+          {
+            "label": "update_one",
+            "file": "app/messages.py",
+            "line": 28
+          },
+          {
+            "label": "find_one",
+            "file": "app/messages.py",
+            "line": 34
+          },
+          {
+            "label": "replace_one",
+            "file": "app/messages.py",
+            "line": 37
+          }
+        ]
+      }
+    },
+    {
+      "id": "notification-service-to-mail-server",
+      "from": "notification-service",
+      "to": "mail-server",
+      "type": "synchronous",
+      "protocol": "SMTP",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/messages.py",
+          "line": 20,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls Mail server (send)"
+        },
+        "calls": [
+          {
+            "label": "send",
+            "file": "app/messages.py",
+            "line": 20
+          }
+        ]
+      }
+    },
+    {
+      "id": "kafka-to-notification-service",
+      "from": "kafka",
+      "to": "notification-service",
+      "type": "asynchronous",
+      "protocol": "stream",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/events.py",
+          "line": 21,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "consume order.placed"
+        },
+        "calls": [
+          {
+            "label": "consume order.placed",
+            "file": "app/events.py",
+            "line": 21
+          },
+          {
+            "label": "consume order.cancelled",
+            "file": "app/events.py",
+            "line": 21
+          },
+          {
+            "label": "consume shipment.dispatched",
+            "file": "app/events.py",
+            "line": 21
+          }
+        ]
+      }
+    },
+    {
+      "id": "notification-service-timers-to-notification-service",
+      "from": "notification-service-timers",
+      "to": "notification-service",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/main.py",
+          "line": 12,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "runs retry_failed every minute"
+        },
+        "calls": [
+          {
+            "label": "retry_failed: every minute",
+            "file": "app/main.py",
+            "line": 12
+          }
+        ]
+      }
+    },
+    {
+      "id": "users-to-notification-service",
+      "from": "users",
+      "to": "notification-service",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "synthetic": true,
+          "reason": "Publishes a port / public ingress."
+        }
+      }
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "ingested-baseline",
+      "name": "Ingested baseline",
+      "workload": {
+        "entryComponentId": "users",
+        "arrivalRatePerSec": 100
+      },
+      "seed": 42,
+      "durationSeconds": 60,
+      "faults": [],
+      "overrides": {},
+      "metadata": {
+        "ingest": {
+          "assumed": true,
+          "reason": "Placeholder traffic; set a real rate."
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "createdWith": "artimus ingest",
+    "flows": [
+      {
+        "id": "compose:docker-compose.yml#notification-service consume order.placed",
+        "kind": "message",
+        "name": "consume order.placed",
+        "file": "app/events.py",
+        "line": 21,
+        "gaps": [
+          "One function handles order.placed, order.cancelled, shipment.dispatched: the steps of all of them are listed"
+        ],
+        "entry": "notification-service",
+        "steps": [
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "find_one",
+            "file": "app/messages.py",
+            "line": 34,
+            "in": "notify",
+            "query": {
+              "kind": "code",
+              "text": "messages.find_one({\"_id\": message_id, \"status\": \"…\"})"
+            }
+          },
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "replace_one",
+            "file": "app/messages.py",
+            "line": 37,
+            "in": "notify",
+            "query": {
+              "kind": "code",
+              "text": "messages.replace_one({\"_id\": message_id}, message, upsert=True)"
+            }
+          },
+          {
+            "from": "notification-service",
+            "to": "mail-server",
+            "label": "send",
+            "file": "app/messages.py",
+            "line": 20,
+            "in": "send_email"
+          },
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "update_one",
+            "file": "app/messages.py",
+            "line": 28,
+            "in": "deliver",
+            "query": {
+              "kind": "code",
+              "text": "messages.update_one({\"_id\": message[\"…\"]}, {\"$set\": {\"status\": \"…\"}, \"$inc\": {\"attempts\": 1}})"
+            }
+          },
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "update_one",
+            "file": "app/messages.py",
+            "line": 30,
+            "in": "deliver",
+            "query": {
+              "kind": "code",
+              "text": "messages.update_one({\"_id\": message[\"…\"]}, {\"$set\": {\"status\": \"…\"}})"
+            }
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#notification-service consume order.cancelled",
+        "kind": "message",
+        "name": "consume order.cancelled",
+        "file": "app/events.py",
+        "line": 21,
+        "gaps": [
+          "One function handles order.placed, order.cancelled, shipment.dispatched: the steps of all of them are listed"
+        ],
+        "entry": "notification-service",
+        "steps": [
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "find_one",
+            "file": "app/messages.py",
+            "line": 34,
+            "in": "notify",
+            "query": {
+              "kind": "code",
+              "text": "messages.find_one({\"_id\": message_id, \"status\": \"…\"})"
+            }
+          },
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "replace_one",
+            "file": "app/messages.py",
+            "line": 37,
+            "in": "notify",
+            "query": {
+              "kind": "code",
+              "text": "messages.replace_one({\"_id\": message_id}, message, upsert=True)"
+            }
+          },
+          {
+            "from": "notification-service",
+            "to": "mail-server",
+            "label": "send",
+            "file": "app/messages.py",
+            "line": 20,
+            "in": "send_email"
+          },
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "update_one",
+            "file": "app/messages.py",
+            "line": 28,
+            "in": "deliver",
+            "query": {
+              "kind": "code",
+              "text": "messages.update_one({\"_id\": message[\"…\"]}, {\"$set\": {\"status\": \"…\"}, \"$inc\": {\"attempts\": 1}})"
+            }
+          },
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "update_one",
+            "file": "app/messages.py",
+            "line": 30,
+            "in": "deliver",
+            "query": {
+              "kind": "code",
+              "text": "messages.update_one({\"_id\": message[\"…\"]}, {\"$set\": {\"status\": \"…\"}})"
+            }
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#notification-service consume shipment.dispatched",
+        "kind": "message",
+        "name": "consume shipment.dispatched",
+        "file": "app/events.py",
+        "line": 21,
+        "gaps": [
+          "One function handles order.placed, order.cancelled, shipment.dispatched: the steps of all of them are listed"
+        ],
+        "entry": "notification-service",
+        "steps": [
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "find_one",
+            "file": "app/messages.py",
+            "line": 34,
+            "in": "notify",
+            "query": {
+              "kind": "code",
+              "text": "messages.find_one({\"_id\": message_id, \"status\": \"…\"})"
+            }
+          },
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "replace_one",
+            "file": "app/messages.py",
+            "line": 37,
+            "in": "notify",
+            "query": {
+              "kind": "code",
+              "text": "messages.replace_one({\"_id\": message_id}, message, upsert=True)"
+            }
+          },
+          {
+            "from": "notification-service",
+            "to": "mail-server",
+            "label": "send",
+            "file": "app/messages.py",
+            "line": 20,
+            "in": "send_email"
+          },
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "update_one",
+            "file": "app/messages.py",
+            "line": 28,
+            "in": "deliver",
+            "query": {
+              "kind": "code",
+              "text": "messages.update_one({\"_id\": message[\"…\"]}, {\"$set\": {\"status\": \"…\"}, \"$inc\": {\"attempts\": 1}})"
+            }
+          },
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "update_one",
+            "file": "app/messages.py",
+            "line": 30,
+            "in": "deliver",
+            "query": {
+              "kind": "code",
+              "text": "messages.update_one({\"_id\": message[\"…\"]}, {\"$set\": {\"status\": \"…\"}})"
+            }
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#notification-service GET /api/notifications/{order_id}",
+        "kind": "http",
+        "name": "GET /api/notifications/{order_id}",
+        "method": "GET",
+        "path": "/api/notifications/{order_id}",
+        "file": "app/main.py",
+        "line": 28,
+        "gaps": [],
+        "entry": "notification-service",
+        "steps": [
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "find",
+            "file": "app/messages.py",
+            "line": 48,
+            "in": "for_order",
+            "query": {
+              "kind": "code",
+              "text": "messages.find({\"orderId\": order_id}, {\"_id\": 0, \"subject\": 1, \"status\": 1}).to_list(20)"
+            }
+          }
+        ]
+      },
+      {
+        "id": "code:.#timers retry_failed",
+        "kind": "schedule",
+        "name": "retry_failed",
+        "timing": "every minute",
+        "file": "app/main.py",
+        "line": 12,
+        "gaps": [],
+        "description": "Try emails again that could not be sent.",
+        "entry": "notification-service-timers",
+        "steps": [
+          {
+            "from": "notification-service-timers",
+            "to": "notification-service",
+            "label": "every minute",
+            "file": "app/main.py",
+            "line": 12,
+            "async": true
+          },
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "find",
+            "file": "app/messages.py",
+            "line": 43,
+            "in": "retry_failed",
+            "query": {
+              "kind": "code",
+              "text": "messages.find({\"status\": \"…\", \"attempts\": {\"$lt\": 5}}).to_list(50)"
+            }
+          },
+          {
+            "from": "notification-service",
+            "to": "mail-server",
+            "label": "send",
+            "file": "app/messages.py",
+            "line": 20,
+            "in": "send_email"
+          },
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "update_one",
+            "file": "app/messages.py",
+            "line": 28,
+            "in": "deliver",
+            "query": {
+              "kind": "code",
+              "text": "messages.update_one({\"_id\": message[\"…\"]}, {\"$set\": {\"status\": \"…\"}, \"$inc\": {\"attempts\": 1}})"
+            }
+          },
+          {
+            "from": "notification-service",
+            "to": "notification-db",
+            "label": "update_one",
+            "file": "app/messages.py",
+            "line": 30,
+            "in": "deliver",
+            "query": {
+              "kind": "code",
+              "text": "messages.update_one({\"_id\": message[\"…\"]}, {\"$set\": {\"status\": \"…\"}})"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

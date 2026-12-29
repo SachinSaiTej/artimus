@@ -39,3 +39,7 @@ ARTIMUS_ALL_IN_ONE_MASTER.md
 test-results/
 playwright-report/
 blob-report/
+
+# Diagrams that must not be published: keep them in private/ or directly in the root folder
+/private/
+/*.aal.json

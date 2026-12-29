@@ -1,0 +1,425 @@
+{
+  "aalVersion": "1.2",
+  "system": {
+    "id": "catalog-service",
+    "name": "catalog-service",
+    "description": "Ingested from 6 source file(s) and 1 infrastructure file(s) by artimus ingest."
+  },
+  "components": [
+    {
+      "id": "kafka",
+      "type": "event_stream",
+      "name": "Kafka",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "capacityRps": 20000,
+        "processingLatencyMs": 2
+      },
+      "metadata": {
+        "source": {
+          "file": "app/events.py",
+          "line": 6,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "catalog-service uses Kafka"
+        },
+        "ingest": {
+          "key": "code:#kafka",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "catalog-cache",
+      "type": "cache",
+      "name": "catalog-cache",
+      "position": {
+        "x": 580,
+        "y": 96
+      },
+      "config": {
+        "capacityRps": 50000,
+        "processingLatencyMs": 1
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 28,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "image \"redis:7-alpine\" matched rule redis"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#catalog-cache",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "provider": "redis:7-alpine"
+      }
+    },
+    {
+      "id": "catalog-db",
+      "type": "relational_database",
+      "name": "catalog-db",
+      "position": {
+        "x": 580,
+        "y": 0
+      },
+      "config": {
+        "capacityRps": 1000,
+        "processingLatencyMs": 10
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 17,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "image \"postgres:16-alpine\" matched rule postgres"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#catalog-db",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "provider": "postgres:16-alpine"
+      }
+    },
+    {
+      "id": "catalog-service",
+      "type": "service",
+      "name": "catalog-service",
+      "position": {
+        "x": 290,
+        "y": 48
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 2,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "built from source; assumed an application service; Python source in the repository root with 3 API(s)"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#catalog-service",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "code": {
+          "language": "python",
+          "endpoints": 3,
+          "file": "app/events.py",
+          "line": 23
+        }
+      }
+    },
+    {
+      "id": "users",
+      "type": "client",
+      "name": "Users",
+      "position": {
+        "x": 0,
+        "y": 96
+      },
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "key": "synthetic:users",
+          "synthetic": true,
+          "reason": "Entry point added so the system can be simulated."
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "catalog-service-to-catalog-db",
+      "from": "catalog-service",
+      "to": "catalog-db",
+      "type": "synchronous",
+      "protocol": "SQL",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/main.py",
+          "line": 58,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls catalog-db (get)"
+        },
+        "calls": [
+          {
+            "label": "get",
+            "file": "app/main.py",
+            "line": 58
+          },
+          {
+            "label": "scalars",
+            "file": "app/main.py",
+            "line": 38
+          },
+          {
+            "label": "create_all",
+            "file": "app/db.py",
+            "line": 18
+          },
+          {
+            "label": "get",
+            "file": "app/db.py",
+            "line": 21
+          },
+          {
+            "label": "add",
+            "file": "app/db.py",
+            "line": 22
+          },
+          {
+            "label": "execute",
+            "file": "app/events.py",
+            "line": 17
+          }
+        ]
+      }
+    },
+    {
+      "id": "catalog-service-to-catalog-cache",
+      "from": "catalog-service",
+      "to": "catalog-cache",
+      "type": "synchronous",
+      "protocol": "Redis",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/cache.py",
+          "line": 21,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls catalog-cache (delete)"
+        },
+        "calls": [
+          {
+            "label": "delete",
+            "file": "app/cache.py",
+            "line": 21
+          },
+          {
+            "label": "setex",
+            "file": "app/cache.py",
+            "line": 17
+          },
+          {
+            "label": "get",
+            "file": "app/cache.py",
+            "line": 12
+          },
+          {
+            "label": "from_url",
+            "file": "app/cache.py",
+            "line": 7
+          }
+        ]
+      }
+    },
+    {
+      "id": "kafka-to-catalog-service",
+      "from": "kafka",
+      "to": "catalog-service",
+      "type": "asynchronous",
+      "protocol": "stream",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/events.py",
+          "line": 23,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "consume stock.changed"
+        },
+        "calls": [
+          {
+            "label": "consume stock.changed",
+            "file": "app/events.py",
+            "line": 23
+          }
+        ]
+      }
+    },
+    {
+      "id": "users-to-catalog-service",
+      "from": "users",
+      "to": "catalog-service",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "synthetic": true,
+          "reason": "Publishes a port / public ingress."
+        }
+      }
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "ingested-baseline",
+      "name": "Ingested baseline",
+      "workload": {
+        "entryComponentId": "users",
+        "arrivalRatePerSec": 100
+      },
+      "seed": 42,
+      "durationSeconds": 60,
+      "faults": [],
+      "overrides": {},
+      "metadata": {
+        "ingest": {
+          "assumed": true,
+          "reason": "Placeholder traffic; set a real rate."
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "createdWith": "artimus ingest",
+    "flows": [
+      {
+        "id": "compose:docker-compose.yml#catalog-service consume stock.changed",
+        "kind": "message",
+        "name": "consume stock.changed",
+        "file": "app/events.py",
+        "line": 23,
+        "gaps": [],
+        "entry": "catalog-service",
+        "steps": []
+      },
+      {
+        "id": "compose:docker-compose.yml#catalog-service GET /api/products",
+        "kind": "http",
+        "name": "GET /api/products",
+        "method": "GET",
+        "path": "/api/products",
+        "file": "app/main.py",
+        "line": 35,
+        "gaps": [],
+        "entry": "catalog-service",
+        "steps": [
+          {
+            "from": "catalog-service",
+            "to": "catalog-db",
+            "label": "scalars",
+            "file": "app/main.py",
+            "line": 38,
+            "in": "list_products",
+            "query": {
+              "kind": "code",
+              "text": "session.scalars(select(Product).order_by(Product.name)).all()"
+            }
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#catalog-service GET /api/products/{sku}",
+        "kind": "http",
+        "name": "GET /api/products/{sku}",
+        "method": "GET",
+        "path": "/api/products/{sku}",
+        "file": "app/main.py",
+        "line": 41,
+        "gaps": [],
+        "entry": "catalog-service",
+        "steps": [
+          {
+            "from": "catalog-service",
+            "to": "catalog-cache",
+            "label": "get",
+            "file": "app/cache.py",
+            "line": 12,
+            "in": "read_product",
+            "query": {
+              "kind": "code",
+              "text": "client.get(\"…\")"
+            }
+          },
+          {
+            "from": "catalog-service",
+            "to": "catalog-db",
+            "label": "get",
+            "file": "app/main.py",
+            "line": 47,
+            "in": "get_product",
+            "query": {
+              "kind": "code",
+              "text": "session.get(Product, sku)"
+            }
+          },
+          {
+            "from": "catalog-service",
+            "to": "catalog-cache",
+            "label": "setex",
+            "file": "app/cache.py",
+            "line": 17,
+            "in": "write_product",
+            "query": {
+              "kind": "code",
+              "text": "client.setex(\"…\", TTL_SECONDS, json.dumps(product))"
+            }
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#catalog-service PUT /api/products/{sku}/price",
+        "kind": "http",
+        "name": "PUT /api/products/{sku}/price",
+        "method": "PUT",
+        "path": "/api/products/{sku}/price",
+        "file": "app/main.py",
+        "line": 55,
+        "gaps": [],
+        "entry": "catalog-service",
+        "steps": [
+          {
+            "from": "catalog-service",
+            "to": "catalog-db",
+            "label": "get",
+            "file": "app/main.py",
+            "line": 58,
+            "in": "change_price",
+            "query": {
+              "kind": "code",
+              "text": "session.get(Product, sku)"
+            }
+          },
+          {
+            "from": "catalog-service",
+            "to": "catalog-cache",
+            "label": "delete",
+            "file": "app/cache.py",
+            "line": 21,
+            "in": "forget_product",
+            "query": {
+              "kind": "code",
+              "text": "client.delete(\"…\")"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,538 @@
+{
+  "aalVersion": "1.2",
+  "system": {
+    "id": "fulfillment-service",
+    "name": "fulfillment-service",
+    "description": "Ingested from 6 source file(s) and 1 infrastructure file(s) by artimus ingest."
+  },
+  "components": [
+    {
+      "id": "fulfillment-service-timers",
+      "type": "scheduler",
+      "name": "fulfillment-service timers",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "capacityRps": 100,
+        "processingLatencyMs": 10
+      },
+      "metadata": {
+        "source": {
+          "file": "app/main.py",
+          "line": 13,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "starts 1 job(s) on a schedule"
+        },
+        "ingest": {
+          "key": "code:.#timers",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "schedules": [
+          {
+            "name": "dispatch_pending",
+            "timing": "every 15 seconds"
+          }
+        ]
+      }
+    },
+    {
+      "id": "kafka",
+      "type": "event_stream",
+      "name": "Kafka",
+      "position": {
+        "x": 0,
+        "y": 96
+      },
+      "config": {
+        "capacityRps": 20000,
+        "processingLatencyMs": 2
+      },
+      "metadata": {
+        "source": {
+          "file": "app/events.py",
+          "line": 21,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "fulfillment-service uses Kafka"
+        },
+        "ingest": {
+          "key": "code:#kafka",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "carrier",
+      "type": "service",
+      "name": "carrier",
+      "position": {
+        "x": 580,
+        "y": 96
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "app/clients.py",
+          "line": 21,
+          "detector": "source",
+          "confidence": 0.5,
+          "evidence": "called through CARRIER_API_URL; not found in this repository"
+        },
+        "ingest": {
+          "key": "code:#service:carrier",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "outside": true
+      }
+    },
+    {
+      "id": "order-service",
+      "type": "service",
+      "name": "order-service",
+      "position": {
+        "x": 580,
+        "y": 192
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "app/clients.py",
+          "line": 13,
+          "detector": "source",
+          "confidence": 0.5,
+          "evidence": "called through ORDER_SERVICE_URL; not found in this repository"
+        },
+        "ingest": {
+          "key": "code:#service:order",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "outside": true
+      }
+    },
+    {
+      "id": "fulfillment-db",
+      "type": "relational_database",
+      "name": "fulfillment-db",
+      "position": {
+        "x": 580,
+        "y": 0
+      },
+      "config": {
+        "capacityRps": 1000,
+        "processingLatencyMs": 10
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 16,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "image \"postgres:16-alpine\" matched rule postgres"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#fulfillment-db",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "provider": "postgres:16-alpine"
+      }
+    },
+    {
+      "id": "fulfillment-service",
+      "type": "service",
+      "name": "fulfillment-service",
+      "position": {
+        "x": 290,
+        "y": 94
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 2,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "built from source; assumed an application service; Python source in the repository root with 1 API(s)"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#fulfillment-service",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "code": {
+          "language": "python",
+          "endpoints": 1,
+          "file": "app/events.py",
+          "line": 25
+        }
+      }
+    },
+    {
+      "id": "users",
+      "type": "client",
+      "name": "Users",
+      "position": {
+        "x": 0,
+        "y": 192
+      },
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "key": "synthetic:users",
+          "synthetic": true,
+          "reason": "Entry point added so the system can be simulated."
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "fulfillment-service-to-fulfillment-db",
+      "from": "fulfillment-service",
+      "to": "fulfillment-db",
+      "type": "synchronous",
+      "protocol": "SQL",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/shipments.py",
+          "line": 29,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls fulfillment-db (fetch)"
+        },
+        "calls": [
+          {
+            "label": "fetch",
+            "file": "app/shipments.py",
+            "line": 29
+          },
+          {
+            "label": "execute",
+            "file": "app/shipments.py",
+            "line": 39
+          },
+          {
+            "label": "fetchrow",
+            "file": "app/shipments.py",
+            "line": 11
+          },
+          {
+            "label": "create_pool",
+            "file": "app/db.py",
+            "line": 21
+          },
+          {
+            "label": "execute",
+            "file": "app/db.py",
+            "line": 23
+          }
+        ]
+      }
+    },
+    {
+      "id": "fulfillment-service-to-kafka",
+      "from": "fulfillment-service",
+      "to": "kafka",
+      "type": "asynchronous",
+      "protocol": "stream",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/events.py",
+          "line": 21,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls publish shipment.dispatched"
+        },
+        "calls": [
+          {
+            "label": "publish shipment.dispatched",
+            "file": "app/events.py",
+            "line": 21
+          }
+        ]
+      }
+    },
+    {
+      "id": "fulfillment-service-to-carrier",
+      "from": "fulfillment-service",
+      "to": "carrier",
+      "type": "synchronous",
+      "protocol": "HTTP",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/clients.py",
+          "line": 21,
+          "detector": "source",
+          "confidence": 0.7,
+          "evidence": "the code calls POST /v1/labels"
+        },
+        "calls": [
+          {
+            "label": "POST /v1/labels",
+            "file": "app/clients.py",
+            "line": 21
+          }
+        ]
+      }
+    },
+    {
+      "id": "fulfillment-service-to-order-service",
+      "from": "fulfillment-service",
+      "to": "order-service",
+      "type": "synchronous",
+      "protocol": "HTTP",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/clients.py",
+          "line": 13,
+          "detector": "source",
+          "confidence": 0.7,
+          "evidence": "the code calls GET /api/orders/{}"
+        },
+        "calls": [
+          {
+            "label": "GET /api/orders/{}",
+            "file": "app/clients.py",
+            "line": 13
+          }
+        ]
+      }
+    },
+    {
+      "id": "kafka-to-fulfillment-service",
+      "from": "kafka",
+      "to": "fulfillment-service",
+      "type": "asynchronous",
+      "protocol": "stream",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/events.py",
+          "line": 25,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "consume order.paid"
+        },
+        "calls": [
+          {
+            "label": "consume order.paid",
+            "file": "app/events.py",
+            "line": 25
+          }
+        ]
+      }
+    },
+    {
+      "id": "fulfillment-service-timers-to-fulfillment-service",
+      "from": "fulfillment-service-timers",
+      "to": "fulfillment-service",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/main.py",
+          "line": 13,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "runs dispatch_pending every 15 seconds"
+        },
+        "calls": [
+          {
+            "label": "dispatch_pending: every 15 seconds",
+            "file": "app/main.py",
+            "line": 13
+          }
+        ]
+      }
+    },
+    {
+      "id": "users-to-fulfillment-service",
+      "from": "users",
+      "to": "fulfillment-service",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "synthetic": true,
+          "reason": "Publishes a port / public ingress."
+        }
+      }
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "ingested-baseline",
+      "name": "Ingested baseline",
+      "workload": {
+        "entryComponentId": "users",
+        "arrivalRatePerSec": 100
+      },
+      "seed": 42,
+      "durationSeconds": 60,
+      "faults": [],
+      "overrides": {},
+      "metadata": {
+        "ingest": {
+          "assumed": true,
+          "reason": "Placeholder traffic; set a real rate."
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "createdWith": "artimus ingest",
+    "flows": [
+      {
+        "id": "compose:docker-compose.yml#fulfillment-service consume order.paid",
+        "kind": "message",
+        "name": "consume order.paid",
+        "file": "app/events.py",
+        "line": 25,
+        "gaps": [],
+        "entry": "fulfillment-service",
+        "steps": [
+          {
+            "from": "fulfillment-service",
+            "to": "order-service",
+            "label": "GET /api/orders/{}",
+            "file": "app/clients.py",
+            "line": 13,
+            "in": "get_order"
+          },
+          {
+            "from": "fulfillment-service",
+            "to": "fulfillment-db",
+            "label": "execute",
+            "file": "app/shipments.py",
+            "line": 18,
+            "in": "create",
+            "query": {
+              "kind": "sql",
+              "text": "insert into shipments (order_id, address, email) values ($1, $2, $3) on conflict (order_id) do nothing"
+            }
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#fulfillment-service GET /api/shipments/{order_id}",
+        "kind": "http",
+        "name": "GET /api/shipments/{order_id}",
+        "method": "GET",
+        "path": "/api/shipments/{order_id}",
+        "file": "app/main.py",
+        "line": 32,
+        "gaps": [],
+        "entry": "fulfillment-service",
+        "steps": [
+          {
+            "from": "fulfillment-service",
+            "to": "fulfillment-db",
+            "label": "fetchrow",
+            "file": "app/shipments.py",
+            "line": 11,
+            "in": "find",
+            "query": {
+              "kind": "sql",
+              "text": "select order_id, status, tracking_number from shipments where order_id = $1"
+            }
+          }
+        ]
+      },
+      {
+        "id": "code:.#timers dispatch_pending",
+        "kind": "schedule",
+        "name": "dispatch_pending",
+        "timing": "every 15 seconds",
+        "file": "app/main.py",
+        "line": 13,
+        "gaps": [],
+        "description": "Book a carrier for every shipment that is still waiting.",
+        "entry": "fulfillment-service-timers",
+        "steps": [
+          {
+            "from": "fulfillment-service-timers",
+            "to": "fulfillment-service",
+            "label": "every 15 seconds",
+            "file": "app/main.py",
+            "line": 13,
+            "async": true
+          },
+          {
+            "from": "fulfillment-service",
+            "to": "fulfillment-db",
+            "label": "fetch",
+            "file": "app/shipments.py",
+            "line": 29,
+            "in": "dispatch_pending",
+            "query": {
+              "kind": "sql",
+              "text": "select order_id, address, email from shipments where status = '?' order by created_at limit 20"
+            }
+          },
+          {
+            "from": "fulfillment-service",
+            "to": "carrier",
+            "label": "POST /v1/labels",
+            "file": "app/clients.py",
+            "line": 21,
+            "in": "book_carrier"
+          },
+          {
+            "from": "fulfillment-service",
+            "to": "kafka",
+            "label": "publish shipment.dispatched",
+            "file": "app/events.py",
+            "line": 21,
+            "async": true,
+            "in": "announce_dispatch"
+          },
+          {
+            "from": "fulfillment-service",
+            "to": "fulfillment-db",
+            "label": "execute",
+            "file": "app/shipments.py",
+            "line": 39,
+            "in": "dispatch_pending",
+            "query": {
+              "kind": "sql",
+              "text": "update shipments set status = '?', tracking_number = $2 where order_id = $1"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
