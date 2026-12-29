@@ -108,6 +108,26 @@ Select a component in Simulate mode to see its **Why / Load comes from / Calcula
   SPOFs are tagged on the canvas.
 
 
+## Cost (M11, AAL 1.2)
+
+`estimateCost(doc, workload)` gives USD per month, for **comparing designs, not
+predicting a bill**. Built-in prices are rounded AWS list prices for US East
+(N. Virginia), on demand, checked 2026-12-29 against AWS's public price list. The
+table with a source per type is `PRICE_TABLE` in `packages/simulation-engine/src/cost.ts`.
+
+- **Priced per instance:** instances × monthly price (730 hours). `capacityRps` is the
+  component's total, so instances = max(`replicas`, `capacityRps` ÷ the catalogue's
+  default capacity, rounded up). Load balancers grow by themselves: `replicas` only.
+- **Priced by request** (CDN, object storage, serverless, DNS, and part of the load
+  balancer): requests per month × price per million. The simulated rate is taken as
+  the peak and the monthly average as **a third** of it. Serverless also pays for
+  `processingLatencyMs` at 512 MB.
+- `config.monthlyCostUsd` replaces the estimate for the whole component.
+- Clients and grouping boxes are free. Types without a price are listed and left out
+  of the total.
+- Not included: storage size, data transfer, support, discounts. Injected failures and
+  retries caused by them do not change the cost.
+
 ## Stochastic mode (M9, discrete-event)
 
 Opt-in from the Simulate panel (**Analytical | Stochastic**). It runs in a Web

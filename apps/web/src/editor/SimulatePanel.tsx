@@ -13,6 +13,7 @@ import {
   type ComponentEvidence,
   type ComponentMetrics,
   type ConnectionOutcome,
+  type CostReport,
   type Fault,
   type MetricKey,
   type SimulationResult,
@@ -20,6 +21,7 @@ import {
   type StochasticResult,
 } from '@artimus/simulation-engine'
 import { STATUS_COLOR, formatUtilization } from './sim-view'
+import { CostCard } from './CostCard'
 import { SweepChart } from './SweepChart'
 import { TimeSeriesChart, type ShadedWindow } from './TimeSeriesChart'
 import { describeFault } from './fault-view'
@@ -67,6 +69,7 @@ export function SimulatePanel({
   selectedComponentId,
   evidence,
   availability,
+  cost,
   faults,
   labelFor,
   onEntryChange,
@@ -107,6 +110,8 @@ export function SimulatePanel({
   evidence: ComponentEvidence | null
   /** Static availability / SPOF report for the current entry. */
   availability: AvailabilityReport | null
+  /** Estimated monthly cost at the current rate. */
+  cost: CostReport | null
   faults: Fault[]
   labelFor: (id: string) => string
   onEntryChange: (id: string) => void
@@ -279,14 +284,17 @@ export function SimulatePanel({
       {/* Results */}
       <div style={{ padding: 14, borderBottom: '1px solid var(--color-line)' }}>
         {isStochastic ? (
-          <StochasticResults
-            state={stochastic}
-            faults={faults}
-            labelFor={labelFor}
-            selected={selected as StochasticComponentMetrics | null}
-            selectedComponentId={selectedComponentId}
-            onFocusEntity={onFocusEntity}
-          />
+          <>
+            <StochasticResults
+              state={stochastic}
+              faults={faults}
+              labelFor={labelFor}
+              selected={selected as StochasticComponentMetrics | null}
+              selectedComponentId={selectedComponentId}
+              onFocusEntity={onFocusEntity}
+            />
+            {stochastic.result && cost && <CostCard report={cost} onFocusEntity={onFocusEntity} />}
+          </>
         ) : !result ? (
           <div style={{ fontSize: 12.5, color: 'var(--color-subtle)' }}>
             Set a workload and run to see utilization, latency, and bottlenecks.
@@ -296,6 +304,7 @@ export function SimulatePanel({
             {selected && <DrillDown metrics={selected} evidence={evidence} />}
             <Summary result={result} baseline={baseline} comparisonLabel={comparisonLabel} />
             {availability && <AvailabilityCard report={availability} onFocusEntity={onFocusEntity} />}
+            {cost && <CostCard report={cost} onFocusEntity={onFocusEntity} />}
             {sweep && sweep.points.length > 1 && (
               <div style={{ margin: '14px 0' }}>
                 <SweepChart sweep={sweep} currentRate={rate} />

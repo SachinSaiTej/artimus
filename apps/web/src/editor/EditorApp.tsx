@@ -65,6 +65,7 @@ import {
 } from './history'
 import {
   computeAvailability,
+  estimateCost,
   explainComponent,
   simulateWorkload,
   type Fault,
@@ -383,6 +384,14 @@ export function EditorApp({
     return entry ? computeAvailability(doc, entry) : null
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, simEntry, docVersion])
+
+  const cost = useMemo(() => {
+    const doc = docRef.current
+    if (!doc || mode !== 'simulate') return null
+    const entry = simEntry ?? pickDefaultEntry(doc)
+    return entry ? estimateCost(doc, { entryComponentId: entry, arrivalRatePerSec: simRate }) : null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, simEntry, simRate, docVersion])
 
   useEffect(() => {
     const spof = new Set(availability?.spofIds ?? [])
@@ -1018,6 +1027,7 @@ export function EditorApp({
             selectedComponentId={selIds.nodes[0] ?? null}
             evidence={evidence}
             availability={availability}
+            cost={cost}
             faults={simFaults}
             labelFor={labelFor}
             onEntryChange={setSimEntry}

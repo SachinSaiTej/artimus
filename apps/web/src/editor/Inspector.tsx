@@ -180,6 +180,12 @@ function ComponentForm({
         placeholder="unbounded"
         onCommit={(v) => onChange(component.id, { config: { queueCapacity: v } })}
       />
+      <NumberField
+        label="Price ($ per month, whole component)"
+        value={component.config.monthlyCostUsd}
+        placeholder="estimated"
+        onCommit={(v) => onChange(component.id, { config: { monthlyCostUsd: v } })}
+      />
       <Row label="Type id" value={component.type} mono />
       <Row label="ID" value={component.id} mono />
       <ProvenanceCard metadata={component.metadata} />
