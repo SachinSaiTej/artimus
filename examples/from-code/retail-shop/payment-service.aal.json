@@ -1,0 +1,462 @@
+{
+  "aalVersion": "1.2",
+  "system": {
+    "id": "payment-service",
+    "name": "payment-service",
+    "description": "Ingested from 9 source file(s) and 2 infrastructure file(s) by artimus ingest."
+  },
+  "components": [
+    {
+      "id": "kafka",
+      "type": "event_stream",
+      "name": "Kafka",
+      "position": {
+        "x": 580,
+        "y": 192
+      },
+      "config": {
+        "capacityRps": 20000,
+        "processingLatencyMs": 2
+      },
+      "metadata": {
+        "source": {
+          "file": "src/main/java/com/retail/payments/PaymentEvents.java",
+          "line": 25,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "payment-service uses Kafka"
+        },
+        "ingest": {
+          "key": "code:#kafka",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "card-processor",
+      "type": "service",
+      "name": "card-processor",
+      "position": {
+        "x": 580,
+        "y": 96
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "src/main/java/com/retail/payments/CardProcessorClient.java",
+          "line": 26,
+          "detector": "source",
+          "confidence": 0.5,
+          "evidence": "called through card-processor.url; not found in this repository"
+        },
+        "ingest": {
+          "key": "code:#service:cardprocessor",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "outside": true
+      }
+    },
+    {
+      "id": "payment-db",
+      "type": "relational_database",
+      "name": "payment-db",
+      "position": {
+        "x": 580,
+        "y": 0
+      },
+      "config": {
+        "capacityRps": 1000,
+        "processingLatencyMs": 10
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 17,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "image \"mysql:8.4\" matched rule mysql"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#payment-db",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "provider": "mysql:8.4"
+      }
+    },
+    {
+      "id": "payment-service",
+      "type": "service",
+      "name": "payment-service",
+      "position": {
+        "x": 290,
+        "y": 139
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 2,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "built from source; assumed an application service; Java source in the repository root with 1 API(s)"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#payment-service",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "code": {
+          "language": "java",
+          "endpoints": 1,
+          "file": "src/main/java/com/retail/payments/PaymentController.java",
+          "line": 17
+        }
+      }
+    },
+    {
+      "id": "users",
+      "type": "client",
+      "name": "Users",
+      "position": {
+        "x": 0,
+        "y": 139
+      },
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "key": "synthetic:users",
+          "synthetic": true,
+          "reason": "Entry point added so the system can be simulated."
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "payment-service-to-payment-db",
+      "from": "payment-service",
+      "to": "payment-db",
+      "type": "synchronous",
+      "protocol": "SQL",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "src/main/java/com/retail/payments/PaymentRepository.java",
+          "line": 22,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls payment-db (query)"
+        },
+        "calls": [
+          {
+            "label": "query",
+            "file": "src/main/java/com/retail/payments/PaymentRepository.java",
+            "line": 22
+          },
+          {
+            "label": "update",
+            "file": "src/main/java/com/retail/payments/PaymentRepository.java",
+            "line": 27
+          }
+        ]
+      }
+    },
+    {
+      "id": "payment-service-to-card-processor",
+      "from": "payment-service",
+      "to": "card-processor",
+      "type": "synchronous",
+      "protocol": "HTTP",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "src/main/java/com/retail/payments/CardProcessorClient.java",
+          "line": 26,
+          "detector": "source",
+          "confidence": 0.7,
+          "evidence": "the code calls POST /v1/refunds"
+        },
+        "calls": [
+          {
+            "label": "POST /v1/refunds",
+            "file": "src/main/java/com/retail/payments/CardProcessorClient.java",
+            "line": 26
+          },
+          {
+            "label": "POST /v1/charges",
+            "file": "src/main/java/com/retail/payments/CardProcessorClient.java",
+            "line": 19
+          }
+        ]
+      }
+    },
+    {
+      "id": "payment-service-to-kafka",
+      "from": "payment-service",
+      "to": "kafka",
+      "type": "asynchronous",
+      "protocol": "stream",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "src/main/java/com/retail/payments/PaymentEvents.java",
+          "line": 25,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls publish payment.failed"
+        },
+        "calls": [
+          {
+            "label": "publish payment.failed",
+            "file": "src/main/java/com/retail/payments/PaymentEvents.java",
+            "line": 25
+          },
+          {
+            "label": "publish payment.completed",
+            "file": "src/main/java/com/retail/payments/PaymentEvents.java",
+            "line": 21
+          }
+        ]
+      }
+    },
+    {
+      "id": "kafka-to-payment-service",
+      "from": "kafka",
+      "to": "payment-service",
+      "type": "asynchronous",
+      "protocol": "stream",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "src/main/java/com/retail/payments/PaymentListeners.java",
+          "line": 21,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "consume inventory.reserved"
+        },
+        "calls": [
+          {
+            "label": "consume inventory.reserved",
+            "file": "src/main/java/com/retail/payments/PaymentListeners.java",
+            "line": 21
+          },
+          {
+            "label": "consume order.cancelled",
+            "file": "src/main/java/com/retail/payments/PaymentListeners.java",
+            "line": 26
+          }
+        ]
+      }
+    },
+    {
+      "id": "users-to-payment-service",
+      "from": "users",
+      "to": "payment-service",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "synthetic": true,
+          "reason": "Publishes a port / public ingress."
+        }
+      }
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "ingested-baseline",
+      "name": "Ingested baseline",
+      "workload": {
+        "entryComponentId": "users",
+        "arrivalRatePerSec": 100
+      },
+      "seed": 42,
+      "durationSeconds": 60,
+      "faults": [],
+      "overrides": {},
+      "metadata": {
+        "ingest": {
+          "assumed": true,
+          "reason": "Placeholder traffic; set a real rate."
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "createdWith": "artimus ingest",
+    "flows": [
+      {
+        "id": "compose:docker-compose.yml#payment-service GET /api/payments/{orderId}",
+        "kind": "http",
+        "name": "GET /api/payments/{orderId}",
+        "method": "GET",
+        "path": "/api/payments/{orderId}",
+        "file": "src/main/java/com/retail/payments/PaymentController.java",
+        "line": 17,
+        "gaps": [],
+        "entry": "payment-service",
+        "steps": [
+          {
+            "from": "payment-service",
+            "to": "payment-db",
+            "label": "query",
+            "file": "src/main/java/com/retail/payments/PaymentRepository.java",
+            "line": 22,
+            "in": "PaymentRepository.find",
+            "query": {
+              "kind": "sql",
+              "text": "select order_id, amount_cents, status, charge_id from payments where order_id = ?"
+            }
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#payment-service consume inventory.reserved",
+        "kind": "message",
+        "name": "consume inventory.reserved",
+        "file": "src/main/java/com/retail/payments/PaymentListeners.java",
+        "line": 21,
+        "gaps": [],
+        "description": "The card is only charged once the items are set aside.",
+        "entry": "payment-service",
+        "steps": [
+          {
+            "from": "payment-service",
+            "to": "payment-db",
+            "label": "update",
+            "file": "src/main/java/com/retail/payments/PaymentRepository.java",
+            "line": 18,
+            "in": "PaymentRepository.create",
+            "query": {
+              "kind": "sql",
+              "text": "insert ignore into payments (order_id, amount_cents, status) values (?, ?, ?)"
+            }
+          },
+          {
+            "from": "payment-service",
+            "to": "payment-db",
+            "label": "query",
+            "file": "src/main/java/com/retail/payments/PaymentRepository.java",
+            "line": 22,
+            "in": "PaymentRepository.find",
+            "query": {
+              "kind": "sql",
+              "text": "select order_id, amount_cents, status, charge_id from payments where order_id = ?"
+            }
+          },
+          {
+            "from": "payment-service",
+            "to": "card-processor",
+            "label": "POST /v1/charges",
+            "file": "src/main/java/com/retail/payments/CardProcessorClient.java",
+            "line": 19,
+            "in": "CardProcessorClient.charge"
+          },
+          {
+            "from": "payment-service",
+            "to": "payment-db",
+            "label": "update",
+            "file": "src/main/java/com/retail/payments/PaymentRepository.java",
+            "line": 27,
+            "in": "PaymentRepository.finish",
+            "query": {
+              "kind": "sql",
+              "text": "update payments set status = ?, charge_id = ? where order_id = ?"
+            }
+          },
+          {
+            "from": "payment-service",
+            "to": "kafka",
+            "label": "publish payment.completed",
+            "file": "src/main/java/com/retail/payments/PaymentEvents.java",
+            "line": 21,
+            "async": true,
+            "in": "PaymentEvents.completed"
+          },
+          {
+            "from": "payment-service",
+            "to": "kafka",
+            "label": "publish payment.failed",
+            "file": "src/main/java/com/retail/payments/PaymentEvents.java",
+            "line": 25,
+            "async": true,
+            "in": "PaymentEvents.failed"
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#payment-service consume order.cancelled",
+        "kind": "message",
+        "name": "consume order.cancelled",
+        "file": "src/main/java/com/retail/payments/PaymentListeners.java",
+        "line": 26,
+        "gaps": [],
+        "entry": "payment-service",
+        "steps": [
+          {
+            "from": "payment-service",
+            "to": "payment-db",
+            "label": "update",
+            "file": "src/main/java/com/retail/payments/PaymentRepository.java",
+            "line": 18,
+            "in": "PaymentRepository.create",
+            "query": {
+              "kind": "sql",
+              "text": "insert ignore into payments (order_id, amount_cents, status) values (?, ?, ?)"
+            }
+          },
+          {
+            "from": "payment-service",
+            "to": "payment-db",
+            "label": "query",
+            "file": "src/main/java/com/retail/payments/PaymentRepository.java",
+            "line": 22,
+            "in": "PaymentRepository.find",
+            "query": {
+              "kind": "sql",
+              "text": "select order_id, amount_cents, status, charge_id from payments where order_id = ?"
+            }
+          },
+          {
+            "from": "payment-service",
+            "to": "card-processor",
+            "label": "POST /v1/refunds",
+            "file": "src/main/java/com/retail/payments/CardProcessorClient.java",
+            "line": 26,
+            "in": "CardProcessorClient.refund"
+          },
+          {
+            "from": "payment-service",
+            "to": "payment-db",
+            "label": "update",
+            "file": "src/main/java/com/retail/payments/PaymentRepository.java",
+            "line": 27,
+            "in": "PaymentRepository.finish",
+            "query": {
+              "kind": "sql",
+              "text": "update payments set status = ?, charge_id = ? where order_id = ?"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -12,14 +12,16 @@ export interface FlowPath {
   connections: Set<string>
 }
 
-/** Components and connections a flow uses, including the client that sends the request. */
+/** Components and connections a flow uses, including the client or queue it starts from. */
 export function flowPath(doc: AalDocument, flow: AalFlow): FlowPath {
   const { components, pairs } = flowMembers(flow)
   const connections = new Set(doc.connections.filter((c) => pairs.has(`${c.from}>${c.to}`)).map((c) => c.id))
-  if (flow.kind === 'http' || flow.kind === 'grpc') {
-    const clients = new Set(doc.components.filter((c) => c.type === 'client').map((c) => c.id))
+  // What starts it is not a step: the client that sends a request, the queue that delivers a message.
+  const starts = flow.kind === 'message' ? /^(event_stream|message_queue)$/ : flow.kind === 'schedule' ? null : /^client$/
+  if (starts) {
+    const sources = new Set(doc.components.filter((c) => starts.test(c.type)).map((c) => c.id))
     for (const c of doc.connections) {
-      if (c.to !== flow.entry || !clients.has(c.from)) continue
+      if (c.to !== flow.entry || !sources.has(c.from)) continue
       connections.add(c.id)
       components.add(c.from)
     }

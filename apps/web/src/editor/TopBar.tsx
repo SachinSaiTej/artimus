@@ -15,6 +15,7 @@ import {
   Route,
   Copy,
   Eye,
+  Workflow,
 } from 'lucide-react'
 import type { AalDocument } from '@artimus/aal-spec'
 import { ShareMenu } from '../share/ShareMenu'
@@ -57,6 +58,7 @@ export function EditorTopBar({
   onRedo,
   onSave,
   onBack,
+  onOpenProject,
   snapshotsOpen,
   onToggleSnapshots,
   flowCounts,
@@ -80,6 +82,8 @@ export function EditorTopBar({
   onRedo: () => void
   onSave: () => void
   onBack: () => void
+  /** Set when the project has other architectures to show together. */
+  onOpenProject?: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
   flowCounts: Record<FlowView, number>
@@ -129,6 +133,11 @@ export function EditorTopBar({
         <ChevronLeft size={15} />
         Projects
       </button>
+      {onOpenProject && (
+        <HistoryButton title="Open the whole project" disabled={false} onClick={onOpenProject}>
+          <Workflow size={15} />
+        </HistoryButton>
+      )}
 
       <Boxes size={16} color="var(--color-accent)" />
       <span title={archName} style={{ ...oneLine, fontSize: 14, fontWeight: 600, color: 'var(--color-foreground)' }}>
@@ -155,7 +164,8 @@ export function EditorTopBar({
 
       <ValidationBadge errorCount={errorCount} warningCount={warningCount} />
 
-      <FlowsButton view="apis" count={flowCounts.apis} open={flowView === 'apis'} onToggle={onToggleFlows} />
+      {/* Only for designs read from source code: a hand-drawn design has neither. */}
+      {(flowCounts.apis > 0 || flowView === 'apis') && <FlowsButton view="apis" count={flowCounts.apis} open={flowView === 'apis'} onToggle={onToggleFlows} />}
       {(flowCounts.jobs > 0 || flowView === 'jobs') && <FlowsButton view="jobs" count={flowCounts.jobs} open={flowView === 'jobs'} onToggle={onToggleFlows} />}
 
       {!readOnly && (

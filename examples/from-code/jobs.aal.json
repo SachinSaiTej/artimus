@@ -1,0 +1,747 @@
+{
+  "aalVersion": "1.2",
+  "system": {
+    "id": "jobs",
+    "name": "jobs",
+    "description": "Ingested from 2 source file(s) and 0 infrastructure file(s) by artimus ingest."
+  },
+  "components": [
+    {
+      "id": "celery-queue",
+      "type": "message_queue",
+      "name": "Celery queue",
+      "position": {
+        "x": 580,
+        "y": 288
+      },
+      "config": {
+        "capacityRps": 10000,
+        "processingLatencyMs": 2
+      },
+      "metadata": {
+        "source": {
+          "file": "reports/main.py",
+          "line": 24,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "reports uses Celery queue"
+        },
+        "ingest": {
+          "key": "code:#celery",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "api-exchange-rates-io",
+      "type": "service",
+      "name": "api.exchange-rates.io",
+      "position": {
+        "x": 580,
+        "y": 192
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "reports/main.py",
+          "line": 30,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "the code calls https://api.exchange-rates.io"
+        },
+        "ingest": {
+          "key": "code:#host:api.exchange-rates.io",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "outside": true
+      }
+    },
+    {
+      "id": "api-mail-vendor-io",
+      "type": "service",
+      "name": "api.mail-vendor.io",
+      "position": {
+        "x": 1160,
+        "y": 288
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "reports/tasks.py",
+          "line": 13,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "the code calls https://api.mail-vendor.io"
+        },
+        "ingest": {
+          "key": "code:#host:api.mail-vendor.io",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "outside": true
+      }
+    },
+    {
+      "id": "status-partner-io",
+      "type": "service",
+      "name": "status.partner.io",
+      "position": {
+        "x": 580,
+        "y": 0
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "reports/main.py",
+          "line": 52,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "the code calls https://status.partner.io"
+        },
+        "ingest": {
+          "key": "code:#host:status.partner.io",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "outside": true
+      }
+    },
+    {
+      "id": "reports",
+      "type": "service",
+      "name": "reports",
+      "position": {
+        "x": 290,
+        "y": 144
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "reports/main.py",
+          "line": 16,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "Python source in reports with 2 API(s)"
+        },
+        "ingest": {
+          "key": "code:reports",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "code": {
+          "language": "python",
+          "endpoints": 2,
+          "file": "reports/main.py",
+          "line": 16
+        }
+      }
+    },
+    {
+      "id": "postgresql",
+      "type": "relational_database",
+      "name": "PostgreSQL",
+      "position": {
+        "x": 580,
+        "y": 96
+      },
+      "config": {
+        "capacityRps": 1000,
+        "processingLatencyMs": 10
+      },
+      "metadata": {
+        "source": {
+          "file": "reports/main.py",
+          "line": 38,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "reports uses PostgreSQL"
+        },
+        "ingest": {
+          "key": "code:reports#postgresql",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "reports-timers",
+      "type": "scheduler",
+      "name": "reports timers",
+      "position": {
+        "x": 0,
+        "y": 288
+      },
+      "config": {
+        "capacityRps": 100,
+        "processingLatencyMs": 10
+      },
+      "metadata": {
+        "source": {
+          "file": "reports/main.py",
+          "line": 27,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "starts 4 job(s) on a schedule"
+        },
+        "ingest": {
+          "key": "code:reports#timers",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "schedules": [
+          {
+            "name": "refresh_rates",
+            "timing": "every 5 minutes"
+          },
+          {
+            "name": "delete_old_reports",
+            "timing": "every day at 03:30"
+          },
+          {
+            "name": "watch_status",
+            "timing": "every 30 seconds"
+          },
+          {
+            "name": "send_digest",
+            "timing": "Monday to Friday at 08:00"
+          }
+        ]
+      }
+    },
+    {
+      "id": "reports-worker",
+      "type": "worker",
+      "name": "reports worker",
+      "position": {
+        "x": 870,
+        "y": 288
+      },
+      "config": {
+        "capacityRps": 500,
+        "processingLatencyMs": 50
+      },
+      "metadata": {
+        "source": {
+          "file": "reports/tasks.py",
+          "line": 11,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "runs 1 queued task(s)"
+        },
+        "ingest": {
+          "key": "code:reports#worker",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "users",
+      "type": "client",
+      "name": "Users",
+      "position": {
+        "x": 0,
+        "y": 135
+      },
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "key": "synthetic:users",
+          "synthetic": true,
+          "reason": "Entry point added so the system can be simulated."
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "reports-to-status-partner-io",
+      "from": "reports",
+      "to": "status-partner-io",
+      "type": "synchronous",
+      "protocol": "HTTPS",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "reports/main.py",
+          "line": 52,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls GET /health"
+        },
+        "calls": [
+          {
+            "label": "GET /health",
+            "file": "reports/main.py",
+            "line": 52
+          }
+        ]
+      }
+    },
+    {
+      "id": "reports-to-postgresql",
+      "from": "reports",
+      "to": "postgresql",
+      "type": "synchronous",
+      "protocol": "SQL",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "reports/main.py",
+          "line": 38,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls PostgreSQL (execute)"
+        },
+        "calls": [
+          {
+            "label": "execute",
+            "file": "reports/main.py",
+            "line": 38
+          }
+        ]
+      }
+    },
+    {
+      "id": "reports-to-api-exchange-rates-io",
+      "from": "reports",
+      "to": "api-exchange-rates-io",
+      "type": "synchronous",
+      "protocol": "HTTPS",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "reports/main.py",
+          "line": 30,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls GET /latest"
+        },
+        "calls": [
+          {
+            "label": "GET /latest",
+            "file": "reports/main.py",
+            "line": 30
+          }
+        ]
+      }
+    },
+    {
+      "id": "reports-to-celery-queue",
+      "from": "reports",
+      "to": "celery-queue",
+      "type": "asynchronous",
+      "protocol": "queue",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "reports/main.py",
+          "line": 24,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls queue send_digest"
+        },
+        "calls": [
+          {
+            "label": "queue send_digest",
+            "file": "reports/main.py",
+            "line": 24
+          }
+        ]
+      }
+    },
+    {
+      "id": "reports-worker-to-api-mail-vendor-io",
+      "from": "reports-worker",
+      "to": "api-mail-vendor-io",
+      "type": "synchronous",
+      "protocol": "HTTPS",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "reports/tasks.py",
+          "line": 13,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls POST /send"
+        },
+        "calls": [
+          {
+            "label": "POST /send",
+            "file": "reports/tasks.py",
+            "line": 13
+          }
+        ]
+      }
+    },
+    {
+      "id": "celery-queue-to-reports-worker",
+      "from": "celery-queue",
+      "to": "reports-worker",
+      "type": "asynchronous",
+      "protocol": "queue",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "reports/tasks.py",
+          "line": 11,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "task send_digest"
+        },
+        "calls": [
+          {
+            "label": "task send_digest",
+            "file": "reports/tasks.py",
+            "line": 11
+          }
+        ]
+      }
+    },
+    {
+      "id": "reports-timers-to-reports",
+      "from": "reports-timers",
+      "to": "reports",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "reports/main.py",
+          "line": 27,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "runs refresh_rates every 5 minutes"
+        },
+        "calls": [
+          {
+            "label": "refresh_rates: every 5 minutes",
+            "file": "reports/main.py",
+            "line": 27
+          },
+          {
+            "label": "delete_old_reports: every day at 03:30",
+            "file": "reports/main.py",
+            "line": 41
+          },
+          {
+            "label": "watch_status: every 30 seconds",
+            "file": "reports/main.py",
+            "line": 51
+          }
+        ]
+      }
+    },
+    {
+      "id": "reports-timers-to-celery-queue",
+      "from": "reports-timers",
+      "to": "celery-queue",
+      "type": "asynchronous",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "reports/tasks.py",
+          "line": 7,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "runs send_digest Monday to Friday at 08:00"
+        },
+        "calls": [
+          {
+            "label": "send_digest: Monday to Friday at 08:00",
+            "file": "reports/tasks.py",
+            "line": 7
+          }
+        ]
+      }
+    },
+    {
+      "id": "users-to-reports",
+      "from": "users",
+      "to": "reports",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "synthetic": true,
+          "reason": "Publishes a port / public ingress."
+        }
+      }
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "ingested-baseline",
+      "name": "Ingested baseline",
+      "workload": {
+        "entryComponentId": "users",
+        "arrivalRatePerSec": 100
+      },
+      "seed": 42,
+      "durationSeconds": 60,
+      "faults": [],
+      "overrides": {},
+      "metadata": {
+        "ingest": {
+          "assumed": true,
+          "reason": "Placeholder traffic; set a real rate."
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "createdWith": "artimus ingest",
+    "flows": [
+      {
+        "id": "code:reports GET /reports",
+        "kind": "http",
+        "name": "GET /reports",
+        "method": "GET",
+        "path": "/reports",
+        "file": "reports/main.py",
+        "line": 16,
+        "gaps": [],
+        "entry": "reports",
+        "steps": [
+          {
+            "from": "reports",
+            "to": "postgresql",
+            "label": "execute",
+            "file": "reports/main.py",
+            "line": 19,
+            "in": "list_reports",
+            "query": {
+              "kind": "sql",
+              "text": "select * from reports"
+            }
+          }
+        ]
+      },
+      {
+        "id": "code:reports POST /digest",
+        "kind": "http",
+        "name": "POST /digest",
+        "method": "POST",
+        "path": "/digest",
+        "file": "reports/main.py",
+        "line": 22,
+        "gaps": [],
+        "entry": "reports",
+        "steps": [
+          {
+            "from": "reports",
+            "to": "celery-queue",
+            "label": "queue send_digest",
+            "file": "reports/main.py",
+            "line": 24,
+            "async": true,
+            "in": "request_digest"
+          },
+          {
+            "from": "celery-queue",
+            "to": "reports-worker",
+            "label": "task send_digest",
+            "file": "reports/tasks.py",
+            "line": 11,
+            "async": true
+          },
+          {
+            "from": "reports-worker",
+            "to": "api-mail-vendor-io",
+            "label": "POST /send",
+            "file": "reports/tasks.py",
+            "line": 13,
+            "in": "send_digest"
+          }
+        ]
+      },
+      {
+        "id": "code:reports#worker task send_digest",
+        "kind": "message",
+        "name": "task send_digest",
+        "file": "reports/tasks.py",
+        "line": 11,
+        "gaps": [],
+        "entry": "reports-worker",
+        "steps": [
+          {
+            "from": "reports-worker",
+            "to": "api-mail-vendor-io",
+            "label": "POST /send",
+            "file": "reports/tasks.py",
+            "line": 13,
+            "in": "send_digest"
+          }
+        ]
+      },
+      {
+        "id": "code:reports#timers refresh_rates",
+        "kind": "schedule",
+        "name": "refresh_rates",
+        "timing": "every 5 minutes",
+        "file": "reports/main.py",
+        "line": 27,
+        "gaps": [],
+        "description": "Keep the exchange rates used in reports up to date.",
+        "entry": "reports-timers",
+        "steps": [
+          {
+            "from": "reports-timers",
+            "to": "reports",
+            "label": "every 5 minutes",
+            "file": "reports/main.py",
+            "line": 27,
+            "async": true
+          },
+          {
+            "from": "reports",
+            "to": "api-exchange-rates-io",
+            "label": "GET /latest",
+            "file": "reports/main.py",
+            "line": 30,
+            "in": "refresh_rates"
+          },
+          {
+            "from": "reports",
+            "to": "postgresql",
+            "label": "execute",
+            "file": "reports/main.py",
+            "line": 32,
+            "in": "refresh_rates",
+            "query": {
+              "kind": "sql",
+              "text": "insert into rates values (:rates)"
+            }
+          }
+        ]
+      },
+      {
+        "id": "code:reports#timers delete_old_reports",
+        "kind": "schedule",
+        "name": "delete_old_reports",
+        "timing": "every day at 03:30",
+        "file": "reports/main.py",
+        "line": 41,
+        "gaps": [],
+        "description": "Remove reports older than 90 days.",
+        "entry": "reports-timers",
+        "steps": [
+          {
+            "from": "reports-timers",
+            "to": "reports",
+            "label": "every day at 03:30",
+            "file": "reports/main.py",
+            "line": 41,
+            "async": true
+          },
+          {
+            "from": "reports",
+            "to": "postgresql",
+            "label": "execute",
+            "file": "reports/main.py",
+            "line": 38,
+            "in": "delete_old_reports",
+            "query": {
+              "kind": "sql",
+              "text": "delete from reports where created_at < now() - interval '90 days'"
+            }
+          }
+        ]
+      },
+      {
+        "id": "code:reports#timers watch_status",
+        "kind": "schedule",
+        "name": "watch_status",
+        "timing": "every 30 seconds",
+        "file": "reports/main.py",
+        "line": 51,
+        "gaps": [],
+        "entry": "reports-timers",
+        "steps": [
+          {
+            "from": "reports-timers",
+            "to": "reports",
+            "label": "every 30 seconds",
+            "file": "reports/main.py",
+            "line": 51,
+            "async": true
+          },
+          {
+            "from": "reports",
+            "to": "status-partner-io",
+            "label": "GET /health",
+            "file": "reports/main.py",
+            "line": 52,
+            "in": "watch_status"
+          }
+        ]
+      },
+      {
+        "id": "code:reports#timers send_digest",
+        "kind": "schedule",
+        "name": "send_digest",
+        "timing": "Monday to Friday at 08:00",
+        "file": "reports/tasks.py",
+        "line": 7,
+        "gaps": [],
+        "entry": "reports-timers",
+        "steps": [
+          {
+            "from": "reports-timers",
+            "to": "celery-queue",
+            "label": "Monday to Friday at 08:00",
+            "file": "reports/tasks.py",
+            "line": 7,
+            "async": true
+          },
+          {
+            "from": "celery-queue",
+            "to": "reports-worker",
+            "label": "task send_digest",
+            "file": "reports/tasks.py",
+            "line": 11,
+            "async": true
+          },
+          {
+            "from": "reports-worker",
+            "to": "api-mail-vendor-io",
+            "label": "POST /send",
+            "file": "reports/tasks.py",
+            "line": 13,
+            "in": "send_digest"
+          }
+        ]
+      }
+    ]
+  }
+}

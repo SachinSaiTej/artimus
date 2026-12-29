@@ -241,7 +241,7 @@ test('new from template opens a ready-to-simulate architecture', async ({ page }
   await createProject(page)
   await page.getByRole('button', { name: 'Templates', exact: true }).click()
   const gallery = page.getByRole('dialog', { name: 'New from template' })
-  await expect(gallery.getByRole('button')).toHaveCount(7) // six templates + close
+  await expect(gallery.getByRole('button')).toHaveCount(8) // six templates, the sample project, close
   await gallery.getByTestId('template-url-shortener').click()
   await expect(nodes(page)).toHaveCount(9)
   await expect(page.getByText('Redirect Service')).toBeVisible()

@@ -106,6 +106,23 @@ function readArguments(args: Node | null): Arguments {
   return found
 }
 
+const SUBJECT_ARGUMENT = /^(topics?|queues?|channels?|destination|value)$/
+/** `@KafkaListener`, `@Incoming`, `@broker.subscriber`, `@app.agent`. */
+const LISTENER = /(Listener|^Incoming|\.subscriber|\.agent)$/
+const CONSUMER = /^(KafkaConsumer|AIOKafkaConsumer|basic_consume|subscribe)$/
+
+/** Topic names given to a listener: plain strings, alone or in a list. Group ids and other settings are not topics. */
+function readSubjects(args: Node | null): string[] {
+  const strings = (node: Node): string[] => (NODE_KINDS[node.type] === 'string' ? [literal(node)] : /^(list|tuple|set|element_value_array_initializer|array_initializer)$/.test(node.type) || /\b(List|Set|Arrays)\.(of|asList)\(/.test(node.text) ? stringsUnder(node) : [])
+  const found = (args ? children(args) : []).flatMap((child) => {
+    if (child.type !== 'keyword_argument' && child.type !== 'element_value_pair') return strings(child)
+    const name = child.childForFieldName('name') ?? child.childForFieldName('key')
+    const value = child.childForFieldName('value')
+    return name && value && SUBJECT_ARGUMENT.test(name.text) ? strings(value) : []
+  })
+  return [...new Set(found.filter((s) => s && !/[:\s]/.test(s.replace(/^[$#]\{.*\}$/, 'setting'))))]
+}
+
 interface Binding {
   names: string[]
   from?: string
@@ -144,6 +161,11 @@ function readBinding(node: Node): Binding | undefined {
   // `Annotated[Session, Depends(get_db)]`
   from ??= /\b(?:Depends|Security)\(\s*([\w.]+)/.exec(typeText ?? '')?.[1]
   let type = typeText ? simpleType(typeText) : undefined
+  const typeRoot = /^["']?(?:Optional\[)?([a-z_]\w*)\.[A-Z]/.exec(typeText ?? '')?.[1]
+  let item = value
+  while (item?.type === 'subscript' && children(item)[1]?.type === 'string') item = item.childForFieldName('value')
+  const made = item && NODE_KINDS[item.type] === 'call' ? readCall(item) : undefined
+  const itemOf = !item || item === value ? undefined : made ? `${made.callee}()` : REFERENCE.has(item.type) ? normalizeCallee(item.text) : undefined
   if (type === 'var') type = undefined
   const constant = value && NODE_KINDS[value.type] === 'string' ? literal(value) : ''
   const path = /^\/[\w\-./{}<>:]*$/.test(constant) ? constant : undefined
@@ -151,7 +173,7 @@ function readBinding(node: Node): Binding | undefined {
   const annotated = node.type === 'variable_declarator' ? node.parent : node.type === 'formal_parameter' ? node : null
   const configKey = annotated ? /@Value\(\s*(?:value\s*=\s*)?"[^"]*?\$\{([\w.-]+)/.exec(annotated.text)?.[1] : undefined
   const query = readNamedStatement(value)
-  return { names, ...(from ? { from } : {}), ...(query ? { query } : {}), ...(type ? { type } : {}), ...(path ? { path } : {}), ...(configKey ? { configKey } : {}) }
+  return { names, ...(from ? { from } : {}), ...(query ? { query } : {}), ...(type ? { type } : {}), ...(typeRoot ? { typeRoot } : {}), ...(itemOf ? { itemOf } : {}), ...(path ? { path } : {}), ...(configKey ? { configKey } : {}) }
 }
 
 function readImports(node: Node, language: Language): Omit<FileFacts['imports'][number], 'line'>[] {
@@ -256,7 +278,9 @@ export async function readSource(file: { path: string; text: string }, language:
         const sql = language === 'java' ? readStatement(args).query : undefined
         const raw = args ? target.text.slice(0, args.startIndex - target.startIndex) : target.text
         const annotates = language === 'java' && scope.symbol && node.startIndex < scope.bodyStart ? { on: scope.symbol.id } : {}
-        facts.annotations.push({ name: normalizeCallee(raw.replace(/^@/, '')), strings, references, ...(sql ? { sql } : {}), line, ...annotates })
+        const name = normalizeCallee(raw.replace(/^@/, ''))
+        const subjects = LISTENER.test(name) ? readSubjects(args) : []
+        facts.annotations.push({ name, strings, references, ...(subjects.length ? { subjects } : {}), ...(sql ? { sql } : {}), line, ...annotates })
         if (language === 'python') waiting.push(facts.annotations.length - 1)
       }
     } else if (kind === 'binding') {
@@ -277,9 +301,10 @@ export async function readSource(file: { path: string; text: string }, language:
       const ids = closures.map((c) => symbolIds.get(c.id)).filter((id): id is string => id !== undefined)
       const statement = readStatement(call.args)
       const code = readCallCode(node)
+      const subjects = CONSUMER.test(call.callee.slice(call.callee.lastIndexOf('.') + 1)) ? readSubjects(call.args) : []
       facts.calls.push({
         callee: call.callee, strings, references, closures: ids, ports, line, ...inside,
-        ...(statement.query ? { sql: statement.query } : {}), ...(statement.names.length ? { statementNames: statement.names } : {}), ...(code ? { code } : {}),
+        ...(subjects.length ? { subjects } : {}), ...(statement.query ? { sql: statement.query } : {}), ...(statement.names.length ? { statementNames: statement.names } : {}), ...(code ? { code } : {}),
       })
     }
   }

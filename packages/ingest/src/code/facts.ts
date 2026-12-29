@@ -49,6 +49,8 @@ export interface CallFact {
   closures: string[]
   /** Port-like integers passed directly. */
   ports: number[]
+  /** Topics a consumer names: `KafkaConsumer("a", "b", group_id="c")`. */
+  subjects?: string[]
   /** SQL passed directly, masked. */
   sql?: QueryFact
   /** Names that may hold the statement it runs. */
@@ -65,6 +67,8 @@ export interface AnnotationFact {
   name: string
   strings: string[]
   references: string[]
+  /** Topics or queues a listener names: `@KafkaListener(topics = {"a", "b"})`. */
+  subjects?: string[]
   /** SQL in its arguments, masked: `@Query("select …")`. */
   sql?: QueryFact
   line: number
@@ -79,6 +83,10 @@ export interface BindingFact {
   from?: string
   /** Declared type, generics stripped. */
   type?: string
+  /** Name the type is reached through: `asyncpg` in `asyncpg.Pool`. */
+  typeRoot?: string
+  /** Taken by name out of something else: `client` in `client["shop"]["orders"]`. */
+  itemOf?: string
   /** Constant URL path: `API_PREFIX = "/api/v1"`. */
   path?: string
   /** Configuration key injected into it: `@Value("${payments.url}")`. */

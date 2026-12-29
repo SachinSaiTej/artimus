@@ -196,6 +196,32 @@ export function repositoryContract(label: string, makeRepo: Factory): void {
       expect(copied.every((a) => !originalIds.includes(a.id))).toBe(true)
     })
 
+    it('stores the project view without counting it as an edit, and points a copy at its own services', async () => {
+      const repo = await makeRepo()
+      const project = await repo.createProject({ name: 'Shop' })
+      const a = await repo.createArchitecture({ projectId: project.id, name: 'A' })
+      const view = {
+        positions: { [`service:${a.id}`]: { x: 1, y: 2 }, 'topic:order.placed': { x: 3, y: 4 } },
+        links: { 'service:billing': a.id, [`api:${a.id}:GET /x`]: a.id },
+        hidden: [a.id],
+        neighbours: true,
+      }
+      await repo.saveProjectView(project.id, view)
+      const saved = (await repo.getProject(project.id))!
+      expect(saved.view).toEqual(view)
+      expect(saved.updatedAt).toBe(project.updatedAt)
+
+      const copy = await repo.duplicateProject(project.id)
+      const b = (await repo.listArchitectures(copy.id))[0]!
+      expect((await repo.getProject(copy.id))!.view).toEqual({
+        positions: { [`service:${b.id}`]: { x: 1, y: 2 }, 'topic:order.placed': { x: 3, y: 4 } },
+        links: { 'service:billing': b.id, [`api:${b.id}:GET /x`]: b.id },
+        hidden: [b.id],
+        neighbours: true,
+      })
+      await expect(repo.saveProjectView('nope', {})).rejects.toBeInstanceOf(NotFoundError)
+    })
+
     it('returns null for a missing architecture and throws for missing writes', async () => {
       const repo = await makeRepo()
       expect(await repo.getArchitecture('nope')).toBeNull()

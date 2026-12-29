@@ -80,6 +80,8 @@ import { ChallengePanel } from '../challenges/ChallengePanel'
 import { challengeOf } from '../challenges/challenges'
 import { sampleSolution } from '../challenges/solution'
 import { flowPath, highlightEdges, highlightNodes } from './flow-path'
+import { buildProjectGraph, type ProjectLinks } from '../project/project-graph'
+import { withNeighbours } from './neighbours'
 import { DEFAULT_ARRIVAL_RATE_RPS, pickDefaultEntry } from './sim-view'
 import { computeImpactedComponents } from './fault-view'
 import { computeLoadSweep, type LoadSweep } from './sweep'
@@ -92,12 +94,14 @@ export function EditorApp({
   architectureId,
   onBack,
   onOpenArchitecture,
+  onOpenProject,
   shared,
 }: {
   repo: ArtimusRepository
   architectureId: string
   onBack: () => void
   onOpenArchitecture: (id: string) => void
+  onOpenProject?: (projectId: string) => void
   /** Set when showing someone's share link: nothing can be changed. */
   shared?: { onSaveCopy: () => void }
 }) {
@@ -156,6 +160,10 @@ export function EditorApp({
   const [flowView, setFlowView] = useState<FlowView | null>(null)
   const [flowId, setFlowId] = useState<string | null>(null)
 
+  // The other services of this project, named around this one.
+  const [siblings, setSiblings] = useState<{ architectures: Architecture[]; links: ProjectLinks } | null>(null)
+  const [showNeighbours, setShowNeighbours] = useState(true)
+
   // Simulation run history.
   const [simRuns, setSimRuns] = useState<SimulationRun[]>([])
 
@@ -193,6 +201,12 @@ export function EditorApp({
         setFlowView(null)
         setFlowId(null)
         setVersions([])
+        setSiblings(null)
+        Promise.all([repo.getProject(arch.projectId), repo.listArchitectures(arch.projectId)])
+          .then(([project, architectures]) => {
+            if (!cancelled && architectures.length >= 2) setSiblings({ architectures, links: project?.view?.links ?? {} })
+          })
+          .catch((e) => console.error('[editor] loading the other services failed', e))
         repo
           .listSimulationRuns(architectureId)
           .then((list) => {
@@ -445,8 +459,21 @@ export function EditorApp({
     const flow = flows.find((f) => f.id === flowId)
     return doc && flow ? flowPath(doc, flow) : null
   }, [flows, flowId])
-  const shownNodes = useMemo(() => highlightNodes(nodes, path), [nodes, path])
-  const shownEdges = useMemo(() => highlightEdges(edges, path), [edges, path])
+  const projectGraph = useMemo(() => {
+    const doc = docRef.current
+    if (!siblings || !doc) return null
+    return buildProjectGraph(siblings.architectures.map((a) => (a.id === architectureId ? { ...a, aal: doc } : a)), siblings.links)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [siblings, architectureId, docVersion])
+  const openNeighbourRef = useRef<(id: string) => void>(() => {})
+  const { nodes: shownNodes, edges: shownEdges } = useMemo(() => {
+    const own = { nodes: highlightNodes(nodes, path), edges: highlightEdges(edges, path) }
+    const doc = docRef.current
+    if (!projectGraph || !doc || !showNeighbours || mode !== 'edit') return own
+    return withNeighbours(own, { graph: projectGraph, service: architectureId, doc, flow: flows.find((f) => f.id === flowId) ?? null, open: (id) => openNeighbourRef.current(id) })
+  }, [nodes, edges, path, projectGraph, showNeighbours, mode, architectureId, flows, flowId])
+  const neighbourKey = shownNodes.filter((n) => n.data.neighbour?.lines).map((n) => n.id).join('|')
+  const hasNeighbours = projectGraph !== null && mode === 'edit' && (!showNeighbours || shownNodes.some((n) => n.data.neighbour))
   const clearFlow = useCallback(() => setFlowId(null), [])
   const flowCounts = useMemo(() => ({ apis: flows.filter(inView('apis')).length, jobs: flows.filter(inView('jobs')).length }), [flows])
   const toggleFlows = useCallback((view: FlowView) => {
@@ -770,6 +797,17 @@ export function EditorApp({
     }
   }, [repo, architectureId, nodes])
 
+  /** Unsaved edits are stored first: leaving would lose them. */
+  const leaveFor = useCallback(
+    async (go: () => void) => {
+      if (saveState === 'idle' || saveState === 'saved' || (await handleSave())) go()
+    },
+    [saveState, handleSave],
+  )
+  useEffect(() => {
+    openNeighbourRef.current = (id) => void leaveFor(() => onOpenArchitecture(id))
+  }, [leaveFor, onOpenArchitecture])
+
   /** What is on screen, unsaved edits and positions included. */
   const currentDocument = useCallback(
     () => (docRef.current ? applyNodePositions(docRef.current, nodesRef.current) : null),
@@ -804,7 +842,7 @@ export function EditorApp({
       setExportError(null)
       try {
         const background = getComputedStyle(document.documentElement).getPropertyValue('--color-canvas').trim()
-        const dataUrl = await renderDiagramImage(format, nodes, background || '#0b0c0e')
+        const dataUrl = await renderDiagramImage(format, shownNodes, background || '#0b0c0e')
         downloadDataUrl(exportFileName(doc, format), dataUrl)
       } catch (err) {
         setExportError(err instanceof Error ? err.message : String(err))
@@ -812,7 +850,7 @@ export function EditorApp({
         setExporting(false)
       }
     },
-    [nodes],
+    [nodes, shownNodes],
   )
 
   const refreshVersions = useCallback(async () => {
@@ -1007,6 +1045,7 @@ export function EditorApp({
       onRedo={doRedo}
       onSave={handleSave}
       onBack={onBack}
+      onOpenProject={siblings && onOpenProject ? () => void leaveFor(() => onOpenProject(projectIdRef.current)) : undefined}
       snapshotsOpen={showVersions}
       onToggleSnapshots={toggleSnapshots}
       flowCounts={flowCounts}
@@ -1061,6 +1100,7 @@ export function EditorApp({
             onAutoLayout={handleAutoLayout}
             onPaneClick={clearFlow}
             focusIds={path?.components}
+            neighbours={hasNeighbours ? { shown: showNeighbours, key: neighbourKey, onToggle: () => setShowNeighbours((v) => !v) } : undefined}
             readOnly={readOnly}
           />
         </ReactFlowProvider>
@@ -1149,6 +1189,7 @@ function Frame({
   onRedo,
   onSave,
   onBack,
+  onOpenProject,
   snapshotsOpen,
   onToggleSnapshots,
   flowCounts,
@@ -1173,6 +1214,7 @@ function Frame({
   onRedo: () => void
   onSave: () => void
   onBack: () => void
+  onOpenProject?: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
   flowCounts: Record<FlowView, number>
@@ -1208,6 +1250,7 @@ function Frame({
         onRedo={onRedo}
         onSave={onSave}
         onBack={onBack}
+        onOpenProject={onOpenProject}
         snapshotsOpen={snapshotsOpen}
         onToggleSnapshots={onToggleSnapshots}
         flowCounts={flowCounts}

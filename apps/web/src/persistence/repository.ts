@@ -8,10 +8,30 @@
 import type { AalDocument } from '@artimus/aal-spec'
 import type { Fault, SimulationSummary } from '@artimus/simulation-engine'
 
+/**
+ * How the user arranged the project view. What the view shows is worked out from
+ * the services each time; only choices that cannot be derived are stored.
+ */
+export interface ProjectViewSettings {
+  /** Box positions with every service shown. */
+  positions?: Record<string, { x: number; y: number }>
+  /** Box positions for the current selection of services. */
+  selectionPositions?: Record<string, { x: number; y: number }>
+  /** Something that matched no service → the architecture the user linked it to. */
+  links?: Record<string, string>
+  /** Services left out, so that newly imported ones show up by themselves. */
+  hidden?: string[]
+  /** Services whose databases and other parts are listed. */
+  expanded?: string[]
+  /** With some services hidden: name those that talk to the shown ones. */
+  neighbours?: boolean
+}
+
 export interface Project {
   id: string
   name: string
   archived: boolean
+  view?: ProjectViewSettings
   /** ISO-8601 timestamps. */
   createdAt: string
   updatedAt: string
@@ -91,6 +111,8 @@ export interface ArtimusRepository {
   /** Deep-copies the project and its architectures (latest state) under new ids. */
   duplicateProject(id: string): Promise<Project>
   setProjectArchived(id: string, archived: boolean): Promise<Project>
+  /** Stores the arrangement of the project view. Not an edit: `updatedAt` stays. */
+  saveProjectView(id: string, view: ProjectViewSettings): Promise<Project>
 
   // --- Architectures ---
   createArchitecture(input: CreateArchitectureInput): Promise<Architecture>

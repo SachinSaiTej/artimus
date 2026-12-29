@@ -13,6 +13,7 @@ import {
   type ListProjectsOptions,
   NotFoundError,
   type Project,
+  type ProjectViewSettings,
   type SaveSimulationRunInput,
   type SimulationRun,
 } from './repository'
@@ -25,6 +26,7 @@ import {
   newId,
   nowIso,
 } from './ids'
+import { remapView } from './project-view-settings'
 
 export class InMemoryRepository implements ArtimusRepository {
   private projects = new Map<string, Project>()
@@ -68,17 +70,25 @@ export class InMemoryRepository implements ArtimusRepository {
   async duplicateProject(id: string): Promise<Project> {
     const source = this.requireProject(id)
     const copy = await this.createProject({ name: `${source.name} (copy)` })
-    for (const arch of this.architectures.values()) {
+    const newIds = new Map<string, string>()
+    for (const arch of [...this.architectures.values()]) {
       if (arch.projectId !== source.id) continue
-      await this.createArchitecture({ projectId: copy.id, name: arch.name, aal: clone(arch.aal) })
+      const created = await this.createArchitecture({ projectId: copy.id, name: arch.name, aal: clone(arch.aal) })
+      newIds.set(arch.id, created.id)
     }
-    return copy
+    return source.view ? this.saveProjectView(copy.id, remapView(source.view, newIds)) : copy
   }
 
   async setProjectArchived(id: string, archived: boolean): Promise<Project> {
     const project = this.requireProject(id)
     project.archived = archived
     project.updatedAt = nowIso()
+    return clone(project)
+  }
+
+  async saveProjectView(id: string, view: ProjectViewSettings): Promise<Project> {
+    const project = this.requireProject(id)
+    project.view = clone(view)
     return clone(project)
   }
 

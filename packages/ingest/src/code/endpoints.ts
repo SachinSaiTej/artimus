@@ -13,6 +13,8 @@ export interface Endpoint {
   path?: string
   /** Topic, queue, or task name (messages); service name (gRPC). */
   subject?: string
+  /** All topics its function handles, when there are several. */
+  shared?: string[]
   /** Celery-style tasks run in a separate worker process. */
   task?: boolean
   handler?: Ref
@@ -111,6 +113,13 @@ export function findEndpoints(project: Project, resolver: Resolver): Endpoint[] 
     found.push({ kind: 'http', name: `${method} ${path}`, method, path, ...(handler ? { handler } : {}), file, line })
   const message = (subject: string, handler: Ref | undefined, file: string, line: number, task = false) =>
     found.push({ kind: 'message', name: `${task ? 'task' : 'consume'} ${subject}`, subject, ...(task ? { task } : {}), ...(handler ? { handler } : {}), file, line })
+  /** One entry per topic, also when one function handles several. */
+  const listen = (topics: string[], handler: Ref | undefined, file: string, line: number): void => {
+    for (const topic of topics) {
+      message(topic, handler, file, line)
+      if (topics.length > 1) found[found.length - 1]!.shared = topics
+    }
+  }
   const prefixes = new RouterPrefixes(project.files, resolver)
 
   for (const file of project.files) {
@@ -150,8 +159,8 @@ export function findEndpoints(project: Project, resolver: Resolver): Endpoint[] 
           }
         }
         if (LISTENER.test(a.name) || /^(subscriber|agent)$/.test(verb)) {
-          const topics = a.strings.filter((s) => !/group/i.test(s))
-          message(configured(topics[0] ?? symbol.name), ref, file.path, a.line)
+          const topics = a.subjects ?? a.strings.filter((s) => !/group/i.test(s)).slice(0, 1) // e.g. nested `@Queue(…)`
+          listen(topics.length ? topics.map(configured) : [symbol.name], ref, file.path, a.line)
         }
         const isTask = verb === 'shared_task' || (verb === 'task' && (a.name === 'task' || resolver.libraryOfReference(file, undefined, a.name.split('.')[0]!)?.kind === 'broker'))
         if (file.language === 'python' && isTask) message(symbol.name, ref, file.path, a.line, true)
@@ -182,7 +191,7 @@ export function findEndpoints(project: Project, resolver: Resolver): Endpoint[] 
         if (receiver?.kind === 'library' && receiver.library.kind === 'web') http(verb.toUpperCase(), joinPath(project.contextPath, call.strings[0]), handler(), file.path, call.line)
       } else if (/^(KafkaConsumer|AIOKafkaConsumer|basic_consume|subscribe)$/.test(verb) && call.strings.length > 0) {
         const library = resolver.resolveCall(file, call).library
-        if (library?.kind === 'broker') message(call.strings.find((s) => !/[:\s]/.test(s)) ?? 'messages', handler() ?? resolver.symbol(file, call.in), file.path, call.line)
+        if (library?.kind === 'broker') listen(call.subjects ?? [call.strings.find((s) => !/[:\s]/.test(s)) ?? 'messages'], handler() ?? resolver.symbol(file, call.in), file.path, call.line)
       }
     }
 

@@ -1,0 +1,504 @@
+{
+  "aalVersion": "1.2",
+  "system": {
+    "id": "inventory-service",
+    "name": "inventory-service",
+    "description": "Ingested from 5 source file(s) and 1 infrastructure file(s) by artimus ingest."
+  },
+  "components": [
+    {
+      "id": "kafka",
+      "type": "event_stream",
+      "name": "Kafka",
+      "position": {
+        "x": 580,
+        "y": 96
+      },
+      "config": {
+        "capacityRps": 20000,
+        "processingLatencyMs": 2
+      },
+      "metadata": {
+        "source": {
+          "file": "app/events.py",
+          "line": 21,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "inventory-service uses Kafka"
+        },
+        "ingest": {
+          "key": "code:#kafka",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "inventory-db",
+      "type": "relational_database",
+      "name": "inventory-db",
+      "position": {
+        "x": 580,
+        "y": 0
+      },
+      "config": {
+        "capacityRps": 1000,
+        "processingLatencyMs": 10
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 14,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "image \"postgres:16-alpine\" matched rule postgres"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#inventory-db",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "provider": "postgres:16-alpine"
+      }
+    },
+    {
+      "id": "inventory-service",
+      "type": "service",
+      "name": "inventory-service",
+      "position": {
+        "x": 290,
+        "y": 89
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 2,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "built from source; assumed an application service; Python source in the repository root with 2 API(s)"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#inventory-service",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "code": {
+          "language": "python",
+          "endpoints": 2,
+          "file": "app/events.py",
+          "line": 39
+        }
+      }
+    },
+    {
+      "id": "users",
+      "type": "client",
+      "name": "Users",
+      "position": {
+        "x": 0,
+        "y": 89
+      },
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "key": "synthetic:users",
+          "synthetic": true,
+          "reason": "Entry point added so the system can be simulated."
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "inventory-service-to-inventory-db",
+      "from": "inventory-service",
+      "to": "inventory-db",
+      "type": "synchronous",
+      "protocol": "SQL",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/stock.py",
+          "line": 53,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls inventory-db (fetch)"
+        },
+        "calls": [
+          {
+            "label": "fetch",
+            "file": "app/stock.py",
+            "line": 53
+          },
+          {
+            "label": "fetchval",
+            "file": "app/stock.py",
+            "line": 28
+          },
+          {
+            "label": "execute",
+            "file": "app/stock.py",
+            "line": 38
+          },
+          {
+            "label": "create_pool",
+            "file": "app/db.py",
+            "line": 23
+          },
+          {
+            "label": "execute",
+            "file": "app/db.py",
+            "line": 25
+          }
+        ]
+      }
+    },
+    {
+      "id": "inventory-service-to-kafka",
+      "from": "inventory-service",
+      "to": "kafka",
+      "type": "asynchronous",
+      "protocol": "stream",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/events.py",
+          "line": 21,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls publish stock.changed"
+        },
+        "calls": [
+          {
+            "label": "publish stock.changed",
+            "file": "app/events.py",
+            "line": 21
+          },
+          {
+            "label": "publish inventory.rejected",
+            "file": "app/events.py",
+            "line": 28
+          },
+          {
+            "label": "publish inventory.reserved",
+            "file": "app/events.py",
+            "line": 30
+          }
+        ]
+      }
+    },
+    {
+      "id": "kafka-to-inventory-service",
+      "from": "kafka",
+      "to": "inventory-service",
+      "type": "asynchronous",
+      "protocol": "stream",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "app/events.py",
+          "line": 39,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "consume order.placed"
+        },
+        "calls": [
+          {
+            "label": "consume order.placed",
+            "file": "app/events.py",
+            "line": 39
+          },
+          {
+            "label": "consume order.cancelled",
+            "file": "app/events.py",
+            "line": 39
+          }
+        ]
+      }
+    },
+    {
+      "id": "users-to-inventory-service",
+      "from": "users",
+      "to": "inventory-service",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "synthetic": true,
+          "reason": "Publishes a port / public ingress."
+        }
+      }
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "ingested-baseline",
+      "name": "Ingested baseline",
+      "workload": {
+        "entryComponentId": "users",
+        "arrivalRatePerSec": 100
+      },
+      "seed": 42,
+      "durationSeconds": 60,
+      "faults": [],
+      "overrides": {},
+      "metadata": {
+        "ingest": {
+          "assumed": true,
+          "reason": "Placeholder traffic; set a real rate."
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "createdWith": "artimus ingest",
+    "flows": [
+      {
+        "id": "compose:docker-compose.yml#inventory-service consume order.placed",
+        "kind": "message",
+        "name": "consume order.placed",
+        "file": "app/events.py",
+        "line": 39,
+        "gaps": [
+          "One function handles order.placed, order.cancelled: the steps of all of them are listed"
+        ],
+        "entry": "inventory-service",
+        "steps": [
+          {
+            "from": "inventory-service",
+            "to": "inventory-db",
+            "label": "fetchval",
+            "file": "app/stock.py",
+            "line": 28,
+            "in": "reserve",
+            "query": {
+              "kind": "sql",
+              "text": "select count(*) from reservations where order_id = $1"
+            }
+          },
+          {
+            "from": "inventory-service",
+            "to": "inventory-db",
+            "label": "fetchval",
+            "file": "app/stock.py",
+            "line": 31,
+            "in": "reserve",
+            "query": {
+              "kind": "sql",
+              "text": "update stock set available = available - $2 where sku = $1 and available >= $2 returning available"
+            }
+          },
+          {
+            "from": "inventory-service",
+            "to": "inventory-db",
+            "label": "execute",
+            "file": "app/stock.py",
+            "line": 38,
+            "in": "reserve",
+            "query": {
+              "kind": "sql",
+              "text": "insert into reservations (order_id, sku, quantity) values ($1, $2, $3)"
+            }
+          },
+          {
+            "from": "inventory-service",
+            "to": "kafka",
+            "label": "publish inventory.rejected",
+            "file": "app/events.py",
+            "line": 28,
+            "async": true,
+            "in": "reserve_for_order"
+          },
+          {
+            "from": "inventory-service",
+            "to": "kafka",
+            "label": "publish inventory.reserved",
+            "file": "app/events.py",
+            "line": 30,
+            "async": true,
+            "in": "reserve_for_order"
+          },
+          {
+            "from": "inventory-service",
+            "to": "kafka",
+            "label": "publish stock.changed",
+            "file": "app/events.py",
+            "line": 21,
+            "async": true,
+            "in": "announce_stock"
+          },
+          {
+            "from": "inventory-service",
+            "to": "inventory-db",
+            "label": "fetch",
+            "file": "app/stock.py",
+            "line": 53,
+            "in": "release",
+            "query": {
+              "kind": "sql",
+              "text": "with released as (delete from reservations where order_id = $1 returning sku, quantity) update stock set available = available + released.quantity from released where stock.sku = released.sku returning stock.sku, stock.available"
+            }
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#inventory-service consume order.cancelled",
+        "kind": "message",
+        "name": "consume order.cancelled",
+        "file": "app/events.py",
+        "line": 39,
+        "gaps": [
+          "One function handles order.placed, order.cancelled: the steps of all of them are listed"
+        ],
+        "entry": "inventory-service",
+        "steps": [
+          {
+            "from": "inventory-service",
+            "to": "inventory-db",
+            "label": "fetchval",
+            "file": "app/stock.py",
+            "line": 28,
+            "in": "reserve",
+            "query": {
+              "kind": "sql",
+              "text": "select count(*) from reservations where order_id = $1"
+            }
+          },
+          {
+            "from": "inventory-service",
+            "to": "inventory-db",
+            "label": "fetchval",
+            "file": "app/stock.py",
+            "line": 31,
+            "in": "reserve",
+            "query": {
+              "kind": "sql",
+              "text": "update stock set available = available - $2 where sku = $1 and available >= $2 returning available"
+            }
+          },
+          {
+            "from": "inventory-service",
+            "to": "inventory-db",
+            "label": "execute",
+            "file": "app/stock.py",
+            "line": 38,
+            "in": "reserve",
+            "query": {
+              "kind": "sql",
+              "text": "insert into reservations (order_id, sku, quantity) values ($1, $2, $3)"
+            }
+          },
+          {
+            "from": "inventory-service",
+            "to": "kafka",
+            "label": "publish inventory.rejected",
+            "file": "app/events.py",
+            "line": 28,
+            "async": true,
+            "in": "reserve_for_order"
+          },
+          {
+            "from": "inventory-service",
+            "to": "kafka",
+            "label": "publish inventory.reserved",
+            "file": "app/events.py",
+            "line": 30,
+            "async": true,
+            "in": "reserve_for_order"
+          },
+          {
+            "from": "inventory-service",
+            "to": "kafka",
+            "label": "publish stock.changed",
+            "file": "app/events.py",
+            "line": 21,
+            "async": true,
+            "in": "announce_stock"
+          },
+          {
+            "from": "inventory-service",
+            "to": "inventory-db",
+            "label": "fetch",
+            "file": "app/stock.py",
+            "line": 53,
+            "in": "release",
+            "query": {
+              "kind": "sql",
+              "text": "with released as (delete from reservations where order_id = $1 returning sku, quantity) update stock set available = available + released.quantity from released where stock.sku = released.sku returning stock.sku, stock.available"
+            }
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#inventory-service GET /api/stock/{sku}",
+        "kind": "http",
+        "name": "GET /api/stock/{sku}",
+        "method": "GET",
+        "path": "/api/stock/{sku}",
+        "file": "app/main.py",
+        "line": 31,
+        "gaps": [],
+        "entry": "inventory-service",
+        "steps": [
+          {
+            "from": "inventory-service",
+            "to": "inventory-db",
+            "label": "fetchval",
+            "file": "app/stock.py",
+            "line": 9,
+            "in": "available",
+            "query": {
+              "kind": "sql",
+              "text": "select available from stock where sku = $1"
+            }
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#inventory-service POST /api/stock/{sku}",
+        "kind": "http",
+        "name": "POST /api/stock/{sku}",
+        "method": "POST",
+        "path": "/api/stock/{sku}",
+        "file": "app/main.py",
+        "line": 39,
+        "gaps": [],
+        "entry": "inventory-service",
+        "steps": [
+          {
+            "from": "inventory-service",
+            "to": "inventory-db",
+            "label": "fetchval",
+            "file": "app/stock.py",
+            "line": 14,
+            "in": "add",
+            "query": {
+              "kind": "sql",
+              "text": "insert into stock (sku, available) values ($1, $2) on conflict (sku) do update set available = stock.available + excluded.available returning available"
+            }
+          },
+          {
+            "from": "inventory-service",
+            "to": "kafka",
+            "label": "publish stock.changed",
+            "file": "app/events.py",
+            "line": 21,
+            "async": true,
+            "in": "announce_stock"
+          }
+        ]
+      }
+    ]
+  }
+}

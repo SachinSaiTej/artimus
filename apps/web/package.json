@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@artimus/aal-spec": "*",
+    "@artimus/ingest": "*",
     "@artimus/layout": "*",
     "@artimus/simulation-engine": "*",
     "@xyflow/react": "^12.12.1",
@@ -28,7 +29,6 @@
     "react-dom": "^19.2.7"
   },
   "devDependencies": {
-    "@artimus/ingest": "*",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24.13.2",

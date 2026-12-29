@@ -1,0 +1,621 @@
+{
+  "aalVersion": "1.2",
+  "system": {
+    "id": "shop",
+    "name": "shop",
+    "description": "Ingested from 13 source file(s) and 2 infrastructure file(s) by artimus ingest."
+  },
+  "components": [
+    {
+      "id": "mail-server",
+      "type": "service",
+      "name": "Mail server",
+      "position": {
+        "x": 1160,
+        "y": 96
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "notifications/src/main/java/shop/notifications/OrderListener.java",
+          "line": 20,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "the code uses the Mail server client"
+        },
+        "ingest": {
+          "key": "code:#smtp",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "outside": true
+      }
+    },
+    {
+      "id": "payments-mysql",
+      "type": "relational_database",
+      "name": "payments MySQL",
+      "position": {
+        "x": 870,
+        "y": 192
+      },
+      "config": {
+        "capacityRps": 1000,
+        "processingLatencyMs": 10
+      },
+      "metadata": {
+        "source": {
+          "file": "payments/src/main/java/shop/payments/PaymentService.java",
+          "line": 19,
+          "detector": "source",
+          "confidence": 0.8,
+          "evidence": "payments uses MySQL; assumed to be its own"
+        },
+        "ingest": {
+          "key": "code:payments#mysql",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "kafka",
+      "type": "event_stream",
+      "name": "kafka",
+      "position": {
+        "x": 580,
+        "y": 96
+      },
+      "config": {
+        "capacityRps": 20000,
+        "processingLatencyMs": 2
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 16,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "image \"apache/kafka:3.8.0\" matched rule kafka"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#kafka",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "provider": "apache/kafka:3.8.0"
+      }
+    },
+    {
+      "id": "notifications",
+      "type": "worker",
+      "name": "notifications",
+      "position": {
+        "x": 870,
+        "y": 96
+      },
+      "config": {
+        "capacityRps": 500,
+        "processingLatencyMs": 50
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 11,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "built from source; assumed an application service; Java source in notifications"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#notifications",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "code": {
+          "language": "java",
+          "endpoints": 0,
+          "file": "notifications/src/main/java/shop/notifications/OrderListener.java",
+          "line": 16
+        }
+      }
+    },
+    {
+      "id": "orders",
+      "type": "service",
+      "name": "orders",
+      "position": {
+        "x": 290,
+        "y": 96
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 2,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "built from source; assumed an application service; Python source in orders with 3 API(s)"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#orders",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "code": {
+          "language": "python",
+          "endpoints": 3,
+          "file": "orders/app/routes.py",
+          "line": 10
+        }
+      }
+    },
+    {
+      "id": "orders-db",
+      "type": "relational_database",
+      "name": "orders-db",
+      "position": {
+        "x": 580,
+        "y": 0
+      },
+      "config": {
+        "capacityRps": 1000,
+        "processingLatencyMs": 10
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 14,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "image \"postgres:16\" matched rule postgres"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#orders-db",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "provider": "postgres:16"
+      }
+    },
+    {
+      "id": "payments",
+      "type": "service",
+      "name": "payments",
+      "position": {
+        "x": 580,
+        "y": 192
+      },
+      "config": {
+        "capacityRps": 2000,
+        "processingLatencyMs": 20
+      },
+      "metadata": {
+        "source": {
+          "file": "docker-compose.yml",
+          "line": 9,
+          "detector": "compose",
+          "confidence": 0.9,
+          "evidence": "built from source; assumed an application service; Java source in payments with 1 API(s)"
+        },
+        "ingest": {
+          "key": "compose:docker-compose.yml#payments",
+          "assumedConfig": [
+            "capacityRps",
+            "processingLatencyMs"
+          ]
+        },
+        "code": {
+          "language": "java",
+          "endpoints": 1,
+          "file": "payments/src/main/java/shop/payments/PaymentController.java",
+          "line": 17
+        }
+      }
+    },
+    {
+      "id": "users",
+      "type": "client",
+      "name": "Users",
+      "position": {
+        "x": 0,
+        "y": 96
+      },
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "key": "synthetic:users",
+          "synthetic": true,
+          "reason": "Entry point added so the system can be simulated."
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "orders-to-orders-db",
+      "from": "orders",
+      "to": "orders-db",
+      "type": "synchronous",
+      "protocol": "SQL",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "orders/app/service.py",
+          "line": 18,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls orders-db (add)"
+        },
+        "calls": [
+          {
+            "label": "add",
+            "file": "orders/app/service.py",
+            "line": 18
+          },
+          {
+            "label": "execute",
+            "file": "orders/app/service.py",
+            "line": 14
+          }
+        ]
+      }
+    },
+    {
+      "id": "orders-to-kafka",
+      "from": "orders",
+      "to": "kafka",
+      "type": "asynchronous",
+      "protocol": "stream",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "orders/app/events.py",
+          "line": 9,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls publish order-placed"
+        },
+        "calls": [
+          {
+            "label": "publish order-placed",
+            "file": "orders/app/events.py",
+            "line": 9
+          }
+        ]
+      }
+    },
+    {
+      "id": "orders-to-payments",
+      "from": "orders",
+      "to": "payments",
+      "type": "synchronous",
+      "protocol": "HTTP",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "orders/app/clients.py",
+          "line": 9,
+          "detector": "source",
+          "confidence": 0.7,
+          "evidence": "the code calls POST /payments"
+        },
+        "calls": [
+          {
+            "label": "POST /payments",
+            "file": "orders/app/clients.py",
+            "line": 9
+          }
+        ]
+      }
+    },
+    {
+      "id": "notifications-to-mail-server",
+      "from": "notifications",
+      "to": "mail-server",
+      "type": "synchronous",
+      "protocol": "SMTP",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "notifications/src/main/java/shop/notifications/OrderListener.java",
+          "line": 20,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls Mail server (send)"
+        },
+        "calls": [
+          {
+            "label": "send",
+            "file": "notifications/src/main/java/shop/notifications/OrderListener.java",
+            "line": 20
+          }
+        ]
+      }
+    },
+    {
+      "id": "kafka-to-notifications",
+      "from": "kafka",
+      "to": "notifications",
+      "type": "asynchronous",
+      "protocol": "stream",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "notifications/src/main/java/shop/notifications/OrderListener.java",
+          "line": 16,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "consume order-placed"
+        },
+        "calls": [
+          {
+            "label": "consume order-placed",
+            "file": "notifications/src/main/java/shop/notifications/OrderListener.java",
+            "line": 16
+          }
+        ]
+      }
+    },
+    {
+      "id": "payments-to-payments-mysql",
+      "from": "payments",
+      "to": "payments-mysql",
+      "type": "synchronous",
+      "protocol": "SQL",
+      "config": {},
+      "metadata": {
+        "source": {
+          "file": "payments/src/main/java/shop/payments/PaymentService.java",
+          "line": 19,
+          "detector": "source",
+          "confidence": 0.9,
+          "evidence": "the code calls payments MySQL (findById)"
+        },
+        "calls": [
+          {
+            "label": "findById",
+            "file": "payments/src/main/java/shop/payments/PaymentService.java",
+            "line": 19
+          },
+          {
+            "label": "save",
+            "file": "payments/src/main/java/shop/payments/PaymentService.java",
+            "line": 20
+          }
+        ]
+      }
+    },
+    {
+      "id": "users-to-orders",
+      "from": "users",
+      "to": "orders",
+      "type": "synchronous",
+      "config": {},
+      "metadata": {
+        "ingest": {
+          "synthetic": true,
+          "reason": "Publishes a port / public ingress."
+        }
+      }
+    }
+  ],
+  "groups": [],
+  "scenarios": [
+    {
+      "id": "ingested-baseline",
+      "name": "Ingested baseline",
+      "workload": {
+        "entryComponentId": "users",
+        "arrivalRatePerSec": 100
+      },
+      "seed": 42,
+      "durationSeconds": 60,
+      "faults": [],
+      "overrides": {},
+      "metadata": {
+        "ingest": {
+          "assumed": true,
+          "reason": "Placeholder traffic; set a real rate."
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "createdWith": "artimus ingest",
+    "flows": [
+      {
+        "id": "compose:docker-compose.yml#notifications consume order-placed",
+        "kind": "message",
+        "name": "consume order-placed",
+        "file": "notifications/src/main/java/shop/notifications/OrderListener.java",
+        "line": 16,
+        "gaps": [],
+        "entry": "notifications",
+        "steps": [
+          {
+            "from": "notifications",
+            "to": "mail-server",
+            "label": "send",
+            "file": "notifications/src/main/java/shop/notifications/OrderListener.java",
+            "line": 20,
+            "in": "OrderListener.onOrder"
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#orders GET /api/orders/{order_id}",
+        "kind": "http",
+        "name": "GET /api/orders/{order_id}",
+        "method": "GET",
+        "path": "/api/orders/{order_id}",
+        "file": "orders/app/routes.py",
+        "line": 10,
+        "gaps": [],
+        "entry": "orders",
+        "steps": [
+          {
+            "from": "orders",
+            "to": "orders-db",
+            "label": "execute",
+            "file": "orders/app/service.py",
+            "line": 14,
+            "in": "OrderService.find",
+            "query": {
+              "kind": "code",
+              "text": "self.session.execute(select(Order).where(Order.id == order_id)).scalar_one()"
+            }
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#orders POST /api/orders",
+        "kind": "http",
+        "name": "POST /api/orders",
+        "method": "POST",
+        "path": "/api/orders",
+        "file": "orders/app/routes.py",
+        "line": 15,
+        "gaps": [],
+        "entry": "orders",
+        "steps": [
+          {
+            "from": "orders",
+            "to": "payments",
+            "label": "POST /payments",
+            "file": "orders/app/clients.py",
+            "line": 9,
+            "in": "charge"
+          },
+          {
+            "from": "payments",
+            "to": "payments-mysql",
+            "label": "findById",
+            "file": "payments/src/main/java/shop/payments/PaymentService.java",
+            "line": 19,
+            "in": "DefaultPaymentService.charge",
+            "query": {
+              "kind": "code",
+              "text": "payments.findById(payment.id())"
+            }
+          },
+          {
+            "from": "payments",
+            "to": "payments-mysql",
+            "label": "save",
+            "file": "payments/src/main/java/shop/payments/PaymentService.java",
+            "line": 20,
+            "in": "DefaultPaymentService.charge",
+            "query": {
+              "kind": "code",
+              "text": "payments.save(payment)"
+            }
+          },
+          {
+            "from": "orders",
+            "to": "orders-db",
+            "label": "add",
+            "file": "orders/app/service.py",
+            "line": 18,
+            "in": "OrderService.place",
+            "query": {
+              "kind": "code",
+              "text": "self.session.add(Order(**order))"
+            }
+          },
+          {
+            "from": "orders",
+            "to": "kafka",
+            "label": "publish order-placed",
+            "file": "orders/app/events.py",
+            "line": 9,
+            "async": true,
+            "in": "publish_placed"
+          },
+          {
+            "from": "kafka",
+            "to": "notifications",
+            "label": "consume order-placed",
+            "file": "notifications/src/main/java/shop/notifications/OrderListener.java",
+            "line": 16,
+            "async": true
+          },
+          {
+            "from": "notifications",
+            "to": "mail-server",
+            "label": "send",
+            "file": "notifications/src/main/java/shop/notifications/OrderListener.java",
+            "line": 20,
+            "in": "OrderListener.onOrder"
+          }
+        ]
+      },
+      {
+        "id": "compose:docker-compose.yml#orders GET /api/orders/health/live",
+        "kind": "http",
+        "name": "GET /api/orders/health/live",
+        "method": "GET",
+        "path": "/api/orders/health/live",
+        "file": "orders/app/routes.py",
+        "line": 20,
+        "gaps": [],
+        "entry": "orders",
+        "steps": []
+      },
+      {
+        "id": "compose:docker-compose.yml#payments POST /payments",
+        "kind": "http",
+        "name": "POST /payments",
+        "method": "POST",
+        "path": "/payments",
+        "file": "payments/src/main/java/shop/payments/PaymentController.java",
+        "line": 17,
+        "gaps": [],
+        "entry": "payments",
+        "steps": [
+          {
+            "from": "payments",
+            "to": "payments-mysql",
+            "label": "findById",
+            "file": "payments/src/main/java/shop/payments/PaymentService.java",
+            "line": 19,
+            "in": "DefaultPaymentService.charge",
+            "query": {
+              "kind": "code",
+              "text": "payments.findById(payment.id())"
+            }
+          },
+          {
+            "from": "payments",
+            "to": "payments-mysql",
+            "label": "save",
+            "file": "payments/src/main/java/shop/payments/PaymentService.java",
+            "line": 20,
+            "in": "DefaultPaymentService.charge",
+            "query": {
+              "kind": "code",
+              "text": "payments.save(payment)"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

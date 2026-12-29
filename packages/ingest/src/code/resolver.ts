@@ -175,6 +175,16 @@ export class Resolver {
   private fromBinding(file: FileFacts, binding: BindingFact, depth: number): Origin | undefined {
     const typed = binding.type ? this.resolveType(file, binding.type, depth + 1) : undefined
     if (typed) return typed
+    if (binding.typeRoot) {
+      // `pool: asyncpg.Pool`: only `asyncpg` is imported.
+      const root = this.imported(file, binding.typeRoot, depth + 1)
+      if (root?.kind === 'library') return root
+    }
+    if (binding.itemOf) {
+      // `client["shop"]["orders"]` is a collection; an item of any other result is just data.
+      const owner = this.resolvePath(file, binding.in, binding.itemOf, depth + 1)
+      return owner?.kind === 'library' && owner.library.id === 'mongodb' ? owner : undefined
+    }
     if (!binding.from) return undefined
     if (/(^|\.)boto3\.(client|resource)$|^session\.(client|resource)$/.test(binding.from)) {
       const call = file.calls.find((c) => c.line === binding.line && c.callee === binding.from)

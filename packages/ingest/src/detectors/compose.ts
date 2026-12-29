@@ -156,6 +156,10 @@ function detectFile(file: SourceFile, out: Detections): void {
     for (const env of environmentEntries(body.get('environment', true))) {
       for (const ref of hostsInSetting(env.name, env.value)) {
         const target = byHost.get(ref.host) ?? byHost.get(firstLabel(ref.host))
+        if (!target && ref.form === 'url' && !ref.host.includes('.') && ref.host !== 'localhost') {
+          const component = components.find((c) => c.name === name)!
+          if (!component.peers?.includes(ref.host)) component.peers = [...(component.peers ?? []), ref.host]
+        }
         if (target) connect(name, target, lineOf(env.node, lines), 0.7, `environment ${env.name} references host "${target}"`, ref.scheme)
       }
     }
