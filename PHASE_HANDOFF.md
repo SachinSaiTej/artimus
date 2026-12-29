@@ -79,7 +79,7 @@ The order was settled in a design grilling and is the source of truth in
 2. **M9 Learner I** — complete, owner verified 2026-12-29: templates, PNG/SVG export, stochastic mode, availability + SPOF.
 3. **M10 Phase 2** — complete, owner verified 2026-12-29: `artimus ingest` reads Python + Java source and compose / k8s / Terraform into components, connections, and API paths; the editor's **APIs** view shows each path; re-ingest merge. No AI. See `docs/ingest/INGEST.md`. Phase 4 scope: `PHASE_4_DEEP_CODE_INTELLIGENCE_AND_LLD_SCOPE.md`.
 4. **M11 Learner II** — complete, owner verified 2026-12-30: scheduled jobs, retries/timeouts/breakers, cost, challenge mode, share links.
-5. **M13 Phase 4** — **next**: HLD→LLD zoom (§40). Slices are proposed; wait for the owner's answers before coding.
+5. **M13 Phase 4** — **built on `milestone-13`, awaiting the owner's test**: HLD→LLD zoom (§40). Code: `packages/ingest/src/code/code-map.ts`, `apps/web/src/code/`.
 6. **M12 Phase 3** — after M13: FastAPI + Claude, client-run tools, BYOK, evals.
 
 **Branching:** M8–M11 are on `main` (M11 merged 2026-12-30).

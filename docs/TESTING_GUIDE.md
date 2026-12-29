@@ -262,3 +262,37 @@ Uses the sample shop in `examples/from-code/retail-shop`: six services, one file
 7. Click `order-service` → **Open this service**. The faded boxes are its neighbours; click one to open it.
 8. Back in **Projects**, import `order-service.aal.json` again: **Update it** or **Keep both**.
 9. A project with one hand-drawn design has no **Open project** button.
+
+## Owner test list: zoom into the code (`milestone-13`)
+
+Setup: `git checkout milestone-13 && git pull && npm install && npm run dev`.
+Projects opened before this change have no code map. Start from a new one:
+**Templates** → **Retail shop (whole project)**.
+
+**Zoom**
+
+1. Double-click `order-service`. Its classes appear by role: entry points, business logic, data access, outside calls.
+2. Double-click `OrderService`, then click `place(request)`: what it calls, in order, and who calls it.
+3. Press Esc until you are back in the project. Nothing has moved.
+4. Go in again and reload the page: you are at the same level. The browser's Back button works too.
+5. Tick **Show data classes, getters, and config**: more boxes appear.
+6. In `order-service`, click the magnifier on `catalog-service`: a Python service, with files as boxes.
+
+**Calls in order**
+
+7. In the project, click `POST /api/orders` → **Show calls in order**. Scroll down: calls that are
+   off to the side are named at the edge; click one to go there.
+8. Click a call: the file and line it comes from.
+
+**VS Code**
+
+9. **Set the folder** (bottom right) to the folder of a service's code. Click a line number: VS Code opens there.
+
+**Your own code**
+
+10. Run `ingest` again on one of your projects and import it. Is a class in the wrong group, or a call missing?
+11. Import a file you had before again and choose **Update it**: your edits stay, and zooming works.
+
+**Unchanged**
+
+12. A hand-drawn design has no zoom. A share link does not contain the code map, so it has none either.

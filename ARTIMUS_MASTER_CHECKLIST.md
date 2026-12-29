@@ -35,7 +35,7 @@
 | **M9** — Learner I (§36) | ✅ Complete — owner verified 2026-12-29 | Templates, PNG/SVG export, stochastic mode, availability + SPOF | — |
 | **M10** — Phase 2: Codebase intelligence (§37) | ✅ Complete — owner verified 2026-12-29 | Python + Java source and compose / k8s / Terraform → components, connections, API paths; APIs view in the editor; re-ingest merge. No AI. Owner test list: `docs/TESTING_GUIDE.md`. |
 | **M11** — Learner II (§38) | ✅ Complete — owner verified 2026-12-30 | Scheduled jobs, retries/timeouts/breakers, cost model, challenge mode, share links | `milestone-11` |
-| **M13** — Phase 4: HLD→LLD zoom (§40) | 🟡 Next — plan proposed, waiting for the owner's answers | Zoom from a service into its classes, methods, and call sequences. Python + Java. No AI. | — |
+| **M13** — Phase 4: HLD→LLD zoom (§40) | 🧪 Built on `milestone-13`, awaiting owner test | Zoom from a service into its classes, methods, and call sequences. Python + Java. No AI. | — |
 | **M12** — Phase 3: AI (§39) | ⏸ Moved after M13 (owner, 2026-12-30) | FastAPI + Claude, client-run tools, BYOK, evals + tracing | — |
 
 **Legend:** ✅ done · 🚧 in progress · ⬜ not started.
@@ -106,7 +106,7 @@ behave under traffic, capacity constraints, and failures.
     service, its classes and methods, and the sequence of calls behind an API.
 
 **Current scope (2026-12-30):** Phases 1 and 2 are done. **Phase 4 (M13, §40) is
-next, before Phase 3 (AI, M12, §39).** The phase numbers are kept so older notes
+built and awaiting the owner's test; Phase 3 (AI, M12, §39) comes after it.** The phase numbers are kept so older notes
 still make sense.
 
 ### Product principles
@@ -1164,7 +1164,22 @@ was blocked (Artimus requires deletion — lift it); vendor-ish node types
 |---|---|---|
 | Order | **Decided (owner)** | The HLD→LLD zoom (Phase 4, M13) is built before the AI features (Phase 3, M12). |
 | AI in Phase 4 | **Follows from the order** | The AI questions in the Phase 4 scope (§4.10, Milestone 6) stay with the AI milestone. M13 uses no AI. |
-| M13 design | **Open** | Slices in §40 are proposed. No code before the owner answers the design questions. |
+| M13 design | **Decided (owner)** | All 11 recommendations accepted; see the next addendum. |
+
+#### Decision addendum — 2026-12-30 (M13 design)
+
+| Decision | Detail |
+|---|---|
+| Scope | Four parts: code map, service zoom, class view, sequence view. Change impact, design-vs-code drift, and AI questions come later. |
+| Reader | Artimus's own reader. SpannerCG is not used now; look again if many more languages are needed. |
+| Where the code map lives | Inside the same `.aal.json`: names, parameters, and line numbers, no source code. Share links always leave it out. |
+| Grouping | By role: entry points, business logic, data access, outside calls. Unclear classes go under "Other", never guessed. |
+| Python files without classes | The file is the box and its functions are listed inside. |
+| Zooming | Double-click goes in. Breadcrumbs, Back, and Esc go out to the same place. The wheel only changes the size. |
+| Hidden at first | Getters, setters, data classes, and configuration, with a switch to show them. |
+| Uncertain calls | All possible implementations are shown as "one of". Calls that cannot be followed are listed as gaps. |
+| Editing | View-only, and only for designs made from code. |
+| Opening code | Line numbers open VS Code. The folder is set once and stays in the browser. |
 
 # PART I --- LEARNING & SCOPE CONTROL
 
@@ -1440,6 +1455,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-30 | Project view (built, owner request) | All services of a project in one derived picture: Kafka topics, API calls, paths across services, selected services only, neighbours inside a service, links by hand for what does not match, update or keep both on re-import, and the retail shop as a one-click sample. | Unit and browser tests on the retail shop. | Owner test, then merge `feat/multi-repo-sample`. |
 | 2026-12-30 | Project view verified | Owner tested `feat/multi-repo-sample` and asked for the merge to `main`. | Owner test. | README and AAL guide for new users. |
 | 2026-12-30 | Roadmap order changed (owner) | HLD→LLD zoom (M13, §40) comes before AI (M12, §39). Plan and slices proposed in §40; roadmap pages updated. | Docs only. Existing reader measured on 12 Python/Java projects (§40). | Owner answers the M13 design questions. |
+| 2026-12-30 | M13 built (branch `milestone-13`) | Code map in `ingest`; service, class, and method levels; calls in order across services; VS Code links. Sample files ingested again. | Unit and browser tests; looked at on the sample shop and piggymetrics. | Owner test (`docs/TESTING_GUIDE.md`, M13). |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
@@ -1655,9 +1671,9 @@ Use this section to record meaningful progress over time.
 -   [ ] Eval suites (headless Node CLI over TS packages) + tracing (latency, tokens, tool calls).
 -   [ ] App remains fully usable with AI off.
 
-## 40. Milestone 13 --- Phase 4: HLD→LLD zoom (next)
+## 40. Milestone 13 --- Phase 4: HLD→LLD zoom
 
-> **Proposed 2026-12-30.** Slices change with the owner's answers; no code before that.
+> **Decided 2026-12-30** (PART H). Built on `milestone-13`; boxes are ticked after the owner's test.
 > Full scope: `PHASE_4_DEEP_CODE_INTELLIGENCE_AND_LLD_SCOPE.md`.
 
 **Goal:** from the project view, go into a service, then a class, then a method, and back,
@@ -1677,10 +1693,10 @@ method, and call map is at most 66 KB (5 KB compressed). Calls with several poss
 21 in one of the two larger Java projects, 1 in the other.
 
 **SpannerCG (checked 2026-12-30, v0.1.19):** MIT; reads Python and Java; needs Cloud Spanner or a
-local Spanner Omni container (Docker, about 4 GB of memory per CPU). Proposed: use Artimus's own
-reader now and keep SpannerCG as a possible later source behind the same code map.
+local Spanner Omni container (Docker, about 4 GB of memory per CPU). Decided: Artimus's own
+reader now; SpannerCG stays a possible later source behind the same code map.
 
-**Slices (proposed)**
+**Slices** (all on `milestone-13`)
 -   [ ] Slice 1 `feat/code-map`: `ingest` saves classes, methods, signatures, calls, and file/line. *Accept:* no source text or secrets in the output (test with a planted secret); older files still open; share links leave the map out.
 -   [ ] Slice 2 `feat/service-zoom`: zoom from a service into its entry points, business logic, and data access, with breadcrumbs and Back. *Accept:* going back restores position and selection; works from the keyboard.
 -   [ ] Slice 3 `feat/class-view`: a class with its methods, what it extends or implements, callers and callees. *Accept:* several possible targets are shown as "one of"; every item has its file and line.
