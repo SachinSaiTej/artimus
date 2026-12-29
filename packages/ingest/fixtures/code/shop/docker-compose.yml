@@ -1,0 +1,17 @@
+services:
+  orders:
+    build: ./orders
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: postgresql://shop:not-a-real-secret@orders-db/orders
+      PAYMENTS_URL: http://payments:8080
+    depends_on: [orders-db, kafka]
+  payments:
+    build: ./payments
+  notifications:
+    build: ./notifications
+    depends_on: [kafka]
+  orders-db:
+    image: postgres:16
+  kafka:
+    image: apache/kafka:3.8.0

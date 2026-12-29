@@ -1,0 +1,8 @@
+<project>
+  <artifactId>payments</artifactId>
+  <dependencies>
+    <dependency><groupId>g</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
+    <dependency><groupId>g</groupId><artifactId>spring-boot-starter-data-jpa</artifactId></dependency>
+    <dependency><groupId>g</groupId><artifactId>mysql-connector-j</artifactId></dependency>
+  </dependencies>
+</project>

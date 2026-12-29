@@ -5,7 +5,7 @@
  */
 import type { ConnectionType } from '@artimus/aal-spec'
 
-export type DetectorName = 'compose' | 'kubernetes' | 'terraform'
+export type DetectorName = 'compose' | 'kubernetes' | 'terraform' | 'source'
 
 /** Where an entity came from. Stored verbatim as `metadata.source`. */
 export interface Provenance {
@@ -31,6 +31,14 @@ export interface DetectedComponent {
   replicas?: number
   /** Host-published ports / public ingress: a candidate entry point for users. */
   public?: boolean
+  /** Host names other services reach it by, when they differ from its name. */
+  hosts?: string[]
+  /** Folder its image is built from, relative to the ingested root. */
+  build?: string
+  /** What its source code showed. */
+  code?: { language: string; endpoints: number; file: string; line: number }
+  /** Reached by the code but not part of this repository. */
+  outside?: boolean
 }
 
 export interface DetectedConnection {
@@ -39,6 +47,32 @@ export interface DetectedConnection {
   type: ConnectionType
   protocol?: string
   source: Provenance
+  /** Calls in the code behind this connection. */
+  calls?: CodeEvidence[]
+}
+
+export interface CodeEvidence {
+  /** `GET /owners/{id}`, `publish orders`, `query`. */
+  label: string
+  file: string
+  line: number
+}
+
+/** The path of one API, message, or scheduled job through the system. */
+export interface DetectedFlow {
+  /** Stable across re-ingests. */
+  id: string
+  kind: 'http' | 'grpc' | 'message' | 'schedule'
+  /** `GET /owners/{ownerId}`. */
+  name: string
+  method?: string
+  path?: string
+  entryKey: string
+  file: string
+  line: number
+  steps: (CodeEvidence & { fromKey: string; toKey: string; async?: boolean })[]
+  /** What could not be followed, in plain words. */
+  gaps: string[]
 }
 
 export interface Detections {
@@ -46,6 +80,7 @@ export interface Detections {
   connections: DetectedConnection[]
   /** Things the detector saw but could not map (shown in the CLI report). */
   notes: string[]
+  flows?: DetectedFlow[]
 }
 
 export interface SourceFile {

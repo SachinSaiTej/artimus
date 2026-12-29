@@ -14,7 +14,7 @@ import {
   type AalDocument,
   type ValidationIssue,
 } from '@artimus/aal-spec'
-import type { DetectedComponent, Detections } from './types'
+import type { DetectedComponent, DetectedFlow, Detections } from './types'
 
 export const USERS_KEY = 'synthetic:users'
 export const BASELINE_SCENARIO_ID = 'ingested-baseline'
@@ -83,7 +83,7 @@ export function assemble(detections: Detections, options: AssembleOptions): { do
         type: c.type,
         ...(c.protocol ? { protocol: c.protocol } : {}),
         config: {},
-        metadata: { source: c.source },
+        metadata: { source: c.source, ...(c.calls ? { calls: c.calls } : {}) },
       },
     })
   }
@@ -92,7 +92,8 @@ export function assemble(detections: Detections, options: AssembleOptions): { do
   // client feeding the public entry points, so the result simulates.
   const detectedClient = components.find((c) => c.type === 'client')
   const candidates = components.filter((c) => isEntryCandidate(c.type) && !inbound.has(idByKey.get(c.key)!))
-  const publicOnes = candidates.filter((c) => c.public)
+  // Code shows which services offer APIs to the outside, even if something else also calls them.
+  const publicOnes = detections.flows?.length ? components.filter((c) => isEntryCandidate(c.type) && c.public) : candidates.filter((c) => c.public)
   const entries = detectedClient ? [] : publicOnes.length > 0 ? publicOnes : candidates
   if (detectedClient) commands.push(baselineScenario(idByKey.get(detectedClient.key)!))
   if (entries.length > 0) {
@@ -132,7 +133,17 @@ export function assemble(detections: Detections, options: AssembleOptions): { do
   if (!result.ok) throw new IngestError('Ingested architecture failed validation.', result.issues)
   const errors = checkAalDocument(result.doc).filter((i) => i.severity === 'error')
   if (errors.length > 0) throw new IngestError('Ingested architecture failed validation.', errors)
-  return { doc: { ...result.doc, metadata: { ...result.doc.metadata, createdWith: 'artimus ingest' } }, idByKey }
+  const flows = (detections.flows ?? []).map((f) => toFlow(f, idByKey))
+  return { doc: { ...result.doc, metadata: { ...result.doc.metadata, createdWith: 'artimus ingest', ...(flows.length ? { flows } : {}) } }, idByKey }
+}
+
+/** Flows as stored in `metadata.flows`: component keys become component ids. */
+function toFlow({ entryKey, steps, ...flow }: DetectedFlow, idByKey: Map<string, string>): Record<string, unknown> {
+  return {
+    ...flow,
+    entry: idByKey.get(entryKey)!,
+    steps: steps.map(({ fromKey, toKey, ...step }) => ({ from: idByKey.get(fromKey)!, to: idByKey.get(toKey)!, ...step })),
+  }
 }
 
 function baselineScenario(entryComponentId: string): AalCommand {
@@ -169,6 +180,8 @@ function toComponent(detected: DetectedComponent, id: string, takenNames: Set<st
       source: detected.source,
       ingest: { key: detected.key, ...(assumed.length ? { assumedConfig: assumed } : {}) },
       ...(detected.provider ? { provider: detected.provider } : {}),
+      ...(detected.code ? { code: detected.code } : {}),
+      ...(detected.outside ? { outside: true } : {}),
     },
   }
 }

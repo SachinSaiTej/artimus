@@ -342,7 +342,8 @@ test('auto-layout arranges the diagram without overlaps and undoes in one step',
   const before = await positions()
 
   await page.getByRole('button', { name: 'Auto-layout' }).click()
-  await expect.poll(positions).not.toBe(before)
+  // The first use loads the 1.5 MB layout engine, which is slow on a busy machine.
+  await expect.poll(positions, { timeout: 20_000 }).not.toBe(before)
   await expect(page.getByText('Unsaved changes')).toBeVisible()
 
   const boxes = await nodes(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))

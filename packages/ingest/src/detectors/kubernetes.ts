@@ -171,6 +171,7 @@ function detectAll(files: SourceFile[]): Detections {
     if (type === 'service' && w.kind === 'Job') ({ type, confidence, evidence } = { type: 'worker', confidence: 0.7, evidence: 'Job' })
     const specReplicas = Number(obj(w.body.spec).replicas)
     const replicas = hpaReplicas.get(w.key) ?? (Number.isFinite(specReplicas) && specReplicas >= 1 ? Math.floor(specReplicas) : undefined)
+    const hosts = [...serviceTargets].filter(([, targets]) => targets.includes(w)).map(([name]) => name.slice(name.indexOf('/') + 1).toLowerCase()).filter((h) => h !== w.name.toLowerCase())
     const component: DetectedComponent = {
       key: w.key,
       name: w.name,
@@ -179,6 +180,7 @@ function detectAll(files: SourceFile[]): Detections {
       ...(image ? { provider: image } : {}),
       ...(replicas ? { replicas } : {}),
       public: publicKeys.has(w.key),
+      ...(hosts.length ? { hosts } : {}),
     }
     out.components.push(component)
   }

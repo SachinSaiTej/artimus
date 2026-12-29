@@ -1,4 +1,4 @@
-/** Ingest a directory: read manifests, detect, assemble, lay out. Never executes repository code. */
+/** Ingest a directory: read manifests and source code, detect, assemble, lay out. Never executes repository code. */
 import path from 'node:path'
 import type { AalDocument, ValidationIssue } from '@artimus/aal-spec'
 import { checkAalDocument } from '@artimus/aal-spec'
@@ -8,6 +8,10 @@ import { mergeIngest, type MergeSummary } from './merge'
 import { composeDetector } from './detectors/compose'
 import { kubernetesDetector } from './detectors/kubernetes'
 import { terraformDetector } from './detectors/terraform'
+import { buildArchitecture, mergeManifests } from './code/architecture'
+import { readCodebase, type CodeCoverage } from './code/codebase'
+import { discoverProjects, isProjectFile } from './code/projects'
+import { isProductionSource } from './code/languages'
 import { emptyDetections, type Detections, type Detector } from './types'
 import { readCandidateFiles } from './walk'
 
@@ -20,6 +24,12 @@ export interface IngestReport {
   componentCount: number
   connectionCount: number
   issues: ValidationIssue[]
+  /** What the source reader covered. */
+  code: CodeCoverage
+  /** API, message, and job paths found in the code. */
+  flowCount: number
+  /** No service, database, or other component was found at all. */
+  nothingFound: boolean
   /** Present when merging into a previous document. */
   merge?: MergeSummary
 }
@@ -50,12 +60,19 @@ export function detectAll(root: string, detectors: readonly Detector[]): { detec
 
 export async function ingestDirectory(root: string, options: IngestOptions = {}): Promise<{ doc: AalDocument; report: IngestReport }> {
   const absolute = path.resolve(root)
-  const { detections, filesRead, skipped } = detectAll(absolute, options.detectors ?? DETECTORS)
+  const manifests = detectAll(absolute, options.detectors ?? DETECTORS)
+  const { filesRead, skipped } = manifests
   const name = options.systemName ?? path.basename(absolute)
+  const codebase = await readCodebase(absolute)
+  let detections = mergeManifests(manifests.detections)
+  if (codebase.files.length > 0) {
+    const projectFiles = readCandidateFiles(absolute, (p) => isProjectFile(p) && isProductionSource(p)).files
+    detections = buildArchitecture(discoverProjects(codebase.files, projectFiles, path.basename(absolute)), detections)
+  }
   const { doc } = assemble(detections, {
     systemId: name,
     systemName: name,
-    description: `Ingested from ${filesRead.length} manifest file(s) by artimus ingest.`,
+    description: `Ingested from ${codebase.files.length} source file(s) and ${filesRead.length} infrastructure file(s) by artimus ingest.`,
   })
   let laidOut: AalDocument
   let merge: MergeSummary | undefined
@@ -76,6 +93,9 @@ export async function ingestDirectory(root: string, options: IngestOptions = {})
       componentCount: laidOut.components.length,
       connectionCount: laidOut.connections.length,
       issues: checkAalDocument(laidOut),
+      code: codebase.coverage,
+      flowCount: detections.flows?.length ?? 0,
+      nothingFound: detections.components.length === 0,
     },
   }
 }

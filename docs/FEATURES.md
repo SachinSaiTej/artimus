@@ -59,8 +59,10 @@ A snapshot of what the application does today. All features are **local-first**
 
 ## Ingestion (Phase 2, CLI)
 
-- `npm run ingest -- <dir> -o out.aal.json` turns infrastructure manifests into an
-  AAL document (read-only; never runs repo code; never copies env values).
+- `npm run ingest -- <dir> -o out.aal.json` turns a repository into an AAL
+  document (read-only; never runs repo code; never copies env values; no AI).
+- **Python and Java source:** services, APIs, databases, queues, outside systems,
+  the calls between them, and the path of every API across services.
 - docker-compose, Kubernetes manifests, and Terraform (AWS + common GCP/Azure). Typed by a data-driven
   rule table, with provenance (`metadata.source`: file, line, confidence,
   evidence) on every entity, shown in the Inspector. See `docs/ingest/INGEST.md`.
