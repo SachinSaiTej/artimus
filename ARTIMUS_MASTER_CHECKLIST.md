@@ -33,7 +33,7 @@
 | **M7** — Hardening & public demo (§21) | ✅ Done | "Load sample" demo data, empty/error states, perf baseline doc, SECURITY.md, README rewrite, Vercel deploy config (`npm run build` verified). 67 web + 29 engine tests. | merged to `main` |
 | **M8** — Foundations (§35) | ✅ Built — awaiting owner verification | Legacy cleanup, CI, Playwright smoke, `applyCommand`, `diffDocuments`, explanation interface, code-split | `phase-2` |
 | **M9** — Learner I (§36) | ✅ Built — awaiting owner verification | Templates, PNG/SVG export, stochastic mode, availability + SPOF | — |
-| **M10** — Phase 2: Codebase intelligence (§37) | 🚧 In progress | Built: auto-layout, `packages/ingest` for compose / k8s / Terraform, provenance + merge. **Remaining: source code in any language → components, dependencies, end-to-end flows** | `phase-2` |
+| **M10** — Phase 2: Codebase intelligence (§37) | 🚧 In progress | Built: auto-layout, `packages/ingest` for compose / k8s / Terraform, provenance + merge. **Remaining: Python + Java source → components, dependencies, end-to-end API paths (click to highlight)** | `phase-2` |
 | **M11** — Learner II (§38) | ⬜ Not started | Retries/timeouts/breakers, cost model, challenge mode, share links | — |
 | **M12** — Phase 3: AI (§39) | ⬜ Not started | FastAPI + Claude, client-run tools, BYOK, evals + tracing | — |
 
@@ -1147,9 +1147,11 @@ was blocked (Artimus requires deletion — lift it); vendor-ish node types
 | Decision | Status | Detail |
 |---|---|---|
 | Phase 2 "done" | **Decided (supersedes round 6)** | Manifest ingestion alone is not Phase 2. Source code → components, dependencies, end-to-end flows is required. |
-| Languages | **Decided** | Any language. One shared pipeline; grammar + rules per language are data. Unsupported languages degrade to a lexical pass and are reported, never silently dropped. |
+| Languages | **Decided** | **Python and Java first.** Other languages later; files in them are reported as not read, never silently dropped. |
 | Code graph | **Decided** | Artimus owns a small versioned code graph (Phase 4's HLD→LLD zoom reads the same graph). The system diagram is a summary of it. |
-| SpannerCG | **Decided: optional provider later, not a dependency** | Local mode needs Docker + Spanner Omni (16 GB RAM recommended at its default 4 CPUs), which conflicts with the zero-setup rule in the Phase 4 scope §4.3. The provider interface keeps it pluggable. |
+| SpannerCG | **Deferred to Phase 4** | To be explored there (Phase 4 scope §4.2), not in Phase 2. |
+| API path view | **Decided** | Click an API → its path is enlarged and highlighted, the rest dims. Part of Phase 2. |
+| Multi-repo projects | **Later** | One repository with several services is shown end to end in Phase 2. Grouping several repositories into one project is backlog (§34.8). |
 | Boundary with Phase 4 | **Decided** | Phase 2: graph, system design, flows. Phase 4: semantic zoom, class/method views, sequence diagrams, impact analysis. |
 
 # PART I --- LEARNING & SCOPE CONTROL
@@ -1405,6 +1407,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-26 | M10 slice 5 — re-ingest merge + provenance UI | `mergeIngest` / `--merge prev.aal.json`: match by provenance key (connections by endpoint keys), manual edits win (name, type, position, config, scenarios, hand-drawn components/connections), provenance refreshed, type conflicts recorded (`detectedType`), new detections placed right of the diagram, vanished → `metadata.ingest.stale` (never deleted), reappearing → revived, idempotent; one validated batch; summary via `diffDocuments`. New `INGEST_STALE` validation warning (aal-spec). Editor: Inspector **Ingested from** card (file:line, detector · confidence, evidence, assumed defaults, stale / type-conflict notes) on components and connections; **STALE** node tag. | aal-spec 69 (+1); ingest 42 (+3: full edit-cycle merge, type conflict, revive + idempotent); web 108 (+3 provenance); e2e 18/18 (new: real ingest → merge → import shows STALE + warning + provenance); 2 mutation checks caught. | Slice 6 — source-language recommendation + Phase 2 wrap-up. |
 | 2026-12-26 | M10 slice 6 — source-language recommendation | Measured manifest gaps over all fixtures: 15 of 22 components (68%) fall back to generic `service`, 0 of 26 connections know their protocol, 4 edges exist only via `depends_on`; languages behind generic services: Go 4, Python 3, Node 3, Java/C#/PHP 1. `docs/ingest/SOURCE_LANGUAGE_RECOMMENDATION.md`: tree-sitter (WASM, parse-only), rules as data, source findings upgrade existing components; proto/OpenAPI first, then Python, then Go. Handoff docs point at the owner verification + `phase-2` → `main` merge. | Docs only; full verify + build + e2e re-run. | Owner: verify Phase 2, pick source language, merge `phase-2` → `main`. Then M11. |
 | 2026-12-29 | Phase 2 scope correction | Owner spotted that source-code ingestion and end-to-end flows were missing. M10 reopened with slices 7–10; Phase 4 scope document merged from `main`; round-7 decisions recorded. | Docs only. | Slice 7 — code graph. |
+| 2026-12-29 | Phase 2 plan agreed | Owner narrowed source reading to Python + Java, moved SpannerCG to Phase 4, added the click-an-API path view (slice 11), and asked for multi-repo projects to be tracked for later. Unscheduled features listed in §34.8. | Docs only. | Slice 7 — Python + Java reader. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
@@ -1502,6 +1505,39 @@ Use this section to record meaningful progress over time.
 -   [ ] P2 [L] — AI interviewer that grades a challenge-mode design.
 -   [ ] P2 — **Eval suites** + tracing/observability for every AI workflow (cohort §25).
 
+### 34.8 Not scheduled in any phase (tracked 2026-12-29)
+
+> The complete list of features that no milestone or phase covers yet. Move an
+> item into a milestone when it is scheduled.
+
+**Codebase**
+-   [ ] **Multi-repo projects:** group several repositories (one per service) into one project and trace paths across them.
+-   [ ] Source languages beyond Python and Java.
+-   [ ] Helm and Kustomize sources.
+-   [ ] OpenTelemetry trace import (real latency and traffic).
+
+**Simulation**
+-   [ ] Traffic shapes: spikes, daily curves, read/write mix, cache hit ratio.
+-   [ ] Autoscaling policies.
+-   [ ] Multi-region latency and replication lag.
+-   [ ] Catalogue capacity/latency accuracy pass.
+
+**Learning**
+-   [ ] Back-of-envelope calculator linked to the model.
+-   [ ] Guided walkthroughs of components and patterns.
+-   [ ] AI interviewer that grades a design (needs Phase 3).
+
+**Editor**
+-   [ ] Groups / boundaries on the canvas (region, zone, VPC).
+-   [ ] Side-by-side AAL text view.
+-   [ ] ⌘K command palette.
+-   [ ] Architecture decision records on components.
+
+**Sharing and storage**
+-   [ ] Mermaid / C4 / Structurizr import and export.
+-   [ ] YAML import/export.
+-   [ ] Accounts and cloud sync (Postgres behind `ArtimusRepository`).
+
 ------------------------------------------------------------------------
 
 # PART M --- POST-PHASE-1 ROADMAP (M8–M12)
@@ -1540,16 +1576,18 @@ Use this section to record meaningful progress over time.
 -   [ ] Terraform detector.
 -   [ ] Provenance `metadata.source` on every ingested entity; re-ingest merge via `diffDocuments`.
 -   [ ] Pinned, trimmed fixtures with source/license README.
--   [x] ~~Decide source-code ingestion language~~ — owner decision 2026-12-29: **every language**, not one (see PART H round 7).
+-   [x] ~~Decide source-code ingestion language~~ — owner decision 2026-12-29: **Python and Java first**; other languages later (see PART H round 7).
 
 **Scope correction (2026-12-29).** Slices 1–6 covered infrastructure manifests only and were wrongly reported as "Phase 2 complete". The goal (PART A §1) is to ingest a *codebase* and map components, dependencies, and end-to-end flows. Remaining slices:
 
--   [ ] Slice 7 `feat/code-graph`: language-independent source reader (tree-sitter WASM, parse-only) → versioned Artimus **code graph** (files, symbols, imports, calls, routes; every fact with file + line) behind a provider interface. Languages without a grammar still get a lexical pass; coverage is reported.
--   [ ] Slice 8 `feat/code-architecture`: services, data stores, queues, external APIs and their connections derived from the code graph, with or without manifests; fused with manifest detections (types, protocol, sync/async).
--   [ ] Slice 9 `feat/code-flows`: end-to-end flows (route → services → stores), including gRPC via `.proto`; shown in the editor with source evidence.
--   [ ] Slice 10 `test/real-repos`: acceptance on complete real repositories in several languages; accuracy recorded.
+-   [ ] Slice 7 `feat/code-graph`: source reader for **Python and Java** (parse-only, no AI) → files, symbols, imports, calls, annotations; every fact with file + line.
+-   [ ] Slice 8 `feat/code-components`: services, APIs, databases, caches, queues, and external calls found in the code, with or without manifests.
+-   [ ] Slice 9 `feat/code-connections`: connections from real calls in the code, combined with manifest detections (types, protocol, sync/async).
+-   [ ] Slice 10 `feat/code-flows`: trace each API from start to finish across the services in the repository.
+-   [ ] Slice 11 `feat/api-path-view`: API list in the editor. Selecting an API enlarges the components on its path slightly, highlights their connections, and dims everything else; clicking empty canvas or Esc resets.
+-   [ ] Slice 12 `test/real-repos`: acceptance on a real FastAPI app and Spring PetClinic Microservices; accuracy recorded; owner test list.
 
-**Acceptance:** each fixture renders, validates with no errors, and simulates; re-ingest preserves manual edits; **a real polyglot repository, ingested from source code alone, yields its services, dependencies and end-to-end flows.**
+**Acceptance:** each fixture renders, validates with no errors, and simulates; re-ingest preserves manual edits; **real Python and Java repositories, ingested from source, yield their services, dependencies, and end-to-end API paths.**
 
 ## 38. Milestone 11 --- Learner II
 
