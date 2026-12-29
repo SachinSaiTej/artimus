@@ -27,6 +27,8 @@ export interface ComponentNodeData extends Record<string, unknown> {
   spof?: boolean
   /** View-only: set while comparing against a snapshot. */
   diff?: 'added' | 'changed'
+  /** View-only: an API path is selected; is this component on it? */
+  path?: 'on' | 'off'
   /** Re-ingest no longer found this component in the source. */
   stale?: boolean
 }

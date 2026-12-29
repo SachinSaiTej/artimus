@@ -4,7 +4,7 @@
  * model mutations. Node move/create/connect/delete are handled here as view
  * events and reflected into the AAL doc by the parent's callbacks.
  */
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   ReactFlow,
   Background,
@@ -59,6 +59,8 @@ export function Canvas({
   onAddComponent,
   onDuplicateNodes,
   onAutoLayout,
+  onPaneClick,
+  focusIds,
 }: {
   nodes: ComponentNodeType[]
   edges: Edge[]
@@ -73,8 +75,14 @@ export function Canvas({
   onDuplicateNodes: (ids: string[]) => void
   /** Re-arrange every component; resolves true when positions changed. */
   onAutoLayout?: () => Promise<boolean>
+  onPaneClick?: () => void
+  /** Bring these components into view whenever the set changes. */
+  focusIds?: ReadonlySet<string>
 }) {
   const { screenToFlowPosition, deleteElements, fitView } = useReactFlow()
+  useEffect(() => {
+    if (focusIds?.size) void fitView({ nodes: [...focusIds].map((id) => ({ id })), padding: 0.2, maxZoom: 1, duration: 300 })
+  }, [focusIds, fitView])
   const [layingOut, setLayingOut] = useState(false)
   const autoLayout = useCallback(async () => {
     if (!onAutoLayout) return
@@ -146,10 +154,12 @@ export function Canvas({
         onBeforeDelete={onBeforeDelete}
         onSelectionChange={onSelectionChange}
         onNodeDragStart={onNodeDragStart}
+        onPaneClick={onPaneClick}
         nodeTypes={nodeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
         colorMode="dark"
         deleteKeyCode={['Backspace', 'Delete']}
+        minZoom={0.15}
         fitView
         fitViewOptions={{ padding: 0.3, maxZoom: 1 }}
         proOptions={{ hideAttribution: true }}

@@ -123,7 +123,7 @@ IPv4; `localhost` may resolve to IPv6 and refuse the connection).
 
 ## E2E smoke tests (Playwright)
 
-Twelve flows run against the **production build** (`vite preview` on
+The flows below run against the **production build** (`vite preview` on
 `127.0.0.1:4173`), each in a fresh browser context (empty IndexedDB):
 
 1. Load sample → editor shows all 9 components / 9 connections.
@@ -145,6 +145,7 @@ Twelve flows run against the **production build** (`vite preview` on
 16. Stochastic timed outage (Redirect Service @8s for 4s): error chart, ~15–30% error rate, not 100%.
 17. Auto-layout rearranges the sample with no overlapping nodes; one Undo restores it.
 18. Ingest → change source → merge → import: STALE tag, INGEST_STALE warning, provenance card (file:line, detector · confidence, evidence).
+19. APIs → select one: path components enlarged, others dimmed, steps with file:line; Esc and empty canvas reset; nothing marked unsaved.
 
 ```bash
 npx playwright install chromium   # once (from apps/web)

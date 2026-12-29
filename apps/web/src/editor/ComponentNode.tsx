@@ -20,10 +20,12 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
   const outage = data.fault === 'outage'
   const impacted = data.fault === 'impacted'
   const diffColor = data.diff === 'added' ? '#34d399' : data.diff === 'changed' ? '#fbbf24' : null
+  const onPath = data.path === 'on'
   const ring = diffColor ?? (data.invalid ? '#f87171' : (simColor ?? accent))
 
   return (
     <div
+      data-path={data.path}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -37,9 +39,12 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
         borderLeft: `3px solid ${simColor ?? accent}`,
         background: 'var(--color-surface)',
         color: 'var(--color-foreground)',
-        opacity: outage ? 0.55 : 1,
+        opacity: data.path === 'off' ? 0.18 : outage ? 0.55 : 1,
+        transform: onPath ? 'scale(1.1)' : undefined,
         fontFamily: 'var(--font-sans)',
-        boxShadow: selected
+        boxShadow: onPath
+          ? '0 0 0 2px var(--color-accent), 0 10px 24px rgba(0,0,0,.5)'
+          : selected
           ? `0 0 0 2px ${ring}, 0 6px 16px rgba(0,0,0,.45)`
           : diffColor
             ? `0 0 0 2px ${diffColor}, 0 1px 2px rgba(0,0,0,.4)`
@@ -48,7 +53,7 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
             : simColor
               ? `0 0 0 1px ${simColor}, 0 1px 2px rgba(0,0,0,.4)`
               : '0 1px 2px rgba(0,0,0,.4)',
-        transition: 'box-shadow .12s ease',
+        transition: 'box-shadow .12s ease, opacity .18s ease, transform .18s ease',
       }}
     >
       <Handle type="target" position={Position.Left} style={handleStyle} />

@@ -32,3 +32,66 @@ test('an ingested, re-merged architecture shows provenance and stale components'
   await expect(card.getByText('compose · 90%')).toBeVisible()
   await expect(card.getByText(/image "redis:7" matched rule redis/)).toBeVisible()
 })
+
+test('selecting an API highlights its path across services and Esc or empty canvas resets it', async ({ page }) => {
+  const shop = path.resolve(import.meta.dirname, '../../../packages/ingest/fixtures/code/shop')
+  const { doc } = await ingestDirectory(shop, { systemName: 'Shop' })
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'artimus-e2e-apis-')), 'shop.aal.json')
+  writeFileSync(file, serializeAalDocument(doc))
+
+  await createProject(page)
+  await page.locator('input[type="file"]').setInputFiles(file)
+  await expect(nodes(page)).toHaveCount(8)
+  const on = page.locator('[data-path="on"]')
+  const off = page.locator('[data-path="off"]')
+
+  await page.getByRole('button', { name: 'APIs 5' }).click()
+  const panel = page.getByRole('complementary', { name: 'APIs' })
+
+  // One service and its database, reached by users.
+  await panel.getByRole('button', { name: /GET.*\/api\/orders\/\{order_id\}/ }).click()
+  await expect(on).toHaveCount(3)
+  await expect(off).toHaveCount(5)
+  await expect(page.locator('.react-flow__edge.on-path')).toHaveCount(2)
+  await expect(off.first()).toHaveCSS('opacity', '0.18')
+  await expect
+    .poll(async () => (await on.first().boundingBox())!.height / (await off.first().boundingBox())!.height)
+    .toBeGreaterThan(1.05)
+
+  // Drag the diagram mostly out of view; the next selection must bring its path back.
+  const pane = (await page.locator('.react-flow__pane').boundingBox())!
+  await page.mouse.move(pane.x + 40, pane.y + 40)
+  await page.mouse.down()
+  await page.mouse.move(pane.x + pane.width - 40, pane.y + 40, { steps: 5 })
+  await page.mouse.up()
+
+  // Through every service, the queue, and out to the mail server.
+  await panel.getByRole('button', { name: /POST.*\/api\/orders/ }).click()
+  await expect(on).toHaveCount(8)
+  // The whole path is brought into view, not hidden behind the side panels.
+  const canvas = (await page.locator('.react-flow').boundingBox())!
+  const inside = async (name: string) => {
+    const box = (await nodes(page).filter({ hasText: name }).boundingBox())!
+    return box.x >= canvas.x && box.x + box.width <= canvas.x + canvas.width
+  }
+  for (const name of ['Users', 'Mail server']) await expect.poll(() => inside(name)).toBe(true)
+  const steps = page.getByTestId('api-steps')
+  await expect(steps.getByRole('listitem')).toHaveCount(7)
+  await expect(steps.getByText('clients.py:9')).toBeVisible()
+
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-path]')).toHaveCount(0)
+
+  await panel.getByRole('button', { name: /health/ }).click()
+  await expect(on).toHaveCount(2)
+  await expect(page.getByText('Handled inside orders; it calls nothing else.')).toBeVisible()
+  await page.locator('.react-flow__pane').click({ position: { x: 8, y: 8 } })
+  await expect(page.locator('[data-path]')).toHaveCount(0)
+
+  // Looking at paths is not an edit.
+  await expect(page.getByText('Unsaved changes')).toHaveCount(0)
+
+  await panel.getByLabel('Search APIs').fill('mail')
+  await expect(panel.getByRole('button', { name: /POST.*\/api\/orders/ })).toBeVisible()
+  await expect(panel.getByRole('button', { name: /health/ })).toHaveCount(0)
+})

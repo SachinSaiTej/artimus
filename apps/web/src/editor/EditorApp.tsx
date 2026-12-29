@@ -20,6 +20,7 @@ import {
   componentChangeSets,
   createComponent,
   diffDocuments,
+  readFlows,
   type AalCommand,
   type AalConnection,
   type AalDocument,
@@ -73,6 +74,8 @@ import {
 import { SimulatePanel, type SimEngine, type StochasticPanelState } from './SimulatePanel'
 import { runStochastic, type StochasticRun } from './stochastic-runner'
 import { VersionsPanel } from './VersionsPanel'
+import { ApisPanel } from './ApisPanel'
+import { flowPath, highlightEdges, highlightNodes } from './flow-path'
 import { DEFAULT_ARRIVAL_RATE_RPS, pickDefaultEntry } from './sim-view'
 import { computeImpactedComponents } from './fault-view'
 import { computeLoadSweep, type LoadSweep } from './sweep'
@@ -138,6 +141,10 @@ export function EditorApp({
   const [versionsBusy, setVersionsBusy] = useState(false)
   const [compareVersionId, setCompareVersionId] = useState<string | null>(null)
 
+  // APIs found in the code, and the one whose path is shown.
+  const [showApis, setShowApis] = useState(false)
+  const [flowId, setFlowId] = useState<string | null>(null)
+
   // Simulation run history.
   const [simRuns, setSimRuns] = useState<SimulationRun[]>([])
 
@@ -170,6 +177,8 @@ export function EditorApp({
         setSimHealthy(null)
         setShowVersions(false)
         setCompareVersionId(null)
+        setShowApis(false)
+        setFlowId(null)
         setVersions([])
         repo
           .listSimulationRuns(architectureId)
@@ -403,6 +412,33 @@ export function EditorApp({
       }),
     )
   }, [compare, setNodes])
+
+  // --- API paths (view only: derived from the document, never written back) ---
+  const flows = useMemo(() => {
+    const doc = docRef.current
+    return doc ? readFlows(doc) : []
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docVersion])
+  const path = useMemo(() => {
+    const doc = docRef.current
+    const flow = flows.find((f) => f.id === flowId)
+    return doc && flow ? flowPath(doc, flow) : null
+  }, [flows, flowId])
+  const shownNodes = useMemo(() => highlightNodes(nodes, path), [nodes, path])
+  const shownEdges = useMemo(() => highlightEdges(edges, path), [edges, path])
+  const clearFlow = useCallback(() => setFlowId(null), [])
+  const toggleApis = useCallback(() => {
+    setShowApis((open) => !open)
+    setFlowId(null)
+  }, [])
+  useEffect(() => {
+    if (!flowId) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFlowId(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [flowId])
 
   // --- Simulation ---
   const runSimulation = useCallback(() => {
@@ -902,6 +938,9 @@ export function EditorApp({
         onBack={onBack}
         snapshotsOpen={false}
         onToggleSnapshots={() => {}}
+        apiCount={0}
+        apisOpen={false}
+        onToggleApis={() => {}}
       >
         <CenterNote tone={status === 'error' ? 'error' : undefined}>
           {status === 'loading' && 'Loading architecture…'}
@@ -929,6 +968,9 @@ export function EditorApp({
       onBack={onBack}
       snapshotsOpen={showVersions}
       onToggleSnapshots={toggleSnapshots}
+      apiCount={flows.length}
+      apisOpen={showApis}
+      onToggleApis={toggleApis}
       onExport={handleExport}
       exporting={exporting}
     >
@@ -941,11 +983,15 @@ export function EditorApp({
         />
       )}
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
-        <Palette />
+        {showApis ? (
+          <ApisPanel flows={flows} selectedId={flowId} nameOf={componentName} onSelect={setFlowId} onClose={toggleApis} />
+        ) : (
+          <Palette />
+        )}
         <ReactFlowProvider>
           <Canvas
-            nodes={nodes}
-            edges={edges}
+            nodes={shownNodes}
+            edges={shownEdges}
             onNodesChange={handleNodesChange}
             onEdgesChange={handleEdgesChange}
             onConnect={handleConnect}
@@ -955,6 +1001,8 @@ export function EditorApp({
             onAddComponent={handleAddComponent}
             onDuplicateNodes={handleDuplicateNodes}
             onAutoLayout={handleAutoLayout}
+            onPaneClick={clearFlow}
+            focusIds={path?.components}
           />
         </ReactFlowProvider>
         {mode === 'simulate' ? (
@@ -1040,6 +1088,9 @@ function Frame({
   onBack,
   snapshotsOpen,
   onToggleSnapshots,
+  apiCount,
+  apisOpen,
+  onToggleApis,
   onExport,
   exporting,
   children,
@@ -1059,6 +1110,9 @@ function Frame({
   onBack: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
+  apiCount: number
+  apisOpen: boolean
+  onToggleApis: () => void
   onExport?: (format: ExportFormat) => void
   exporting?: boolean
   children: React.ReactNode
@@ -1089,6 +1143,9 @@ function Frame({
         onBack={onBack}
         snapshotsOpen={snapshotsOpen}
         onToggleSnapshots={onToggleSnapshots}
+        apiCount={apiCount}
+        apisOpen={apisOpen}
+        onToggleApis={onToggleApis}
         onExport={onExport}
         exporting={exporting}
       />

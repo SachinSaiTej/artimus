@@ -11,6 +11,7 @@ import {
   Pencil,
   Activity,
   History,
+  Route,
 } from 'lucide-react'
 import { ExportMenu, type ExportFormat } from './ExportMenu'
 
@@ -49,6 +50,9 @@ export function EditorTopBar({
   onBack,
   snapshotsOpen,
   onToggleSnapshots,
+  apiCount,
+  apisOpen,
+  onToggleApis,
   onExport,
   exporting,
 }: {
@@ -67,6 +71,9 @@ export function EditorTopBar({
   onBack: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
+  apiCount: number
+  apisOpen: boolean
+  onToggleApis: () => void
   /** Export the current (including unsaved) document. Absent → disabled. */
   onExport?: (format: ExportFormat) => void
   exporting?: boolean
@@ -128,6 +135,29 @@ export function EditorTopBar({
       </div>
 
       <ValidationBadge errorCount={errorCount} warningCount={warningCount} />
+
+      <button
+        type="button"
+        onClick={onToggleApis}
+        aria-pressed={apisOpen}
+        title="APIs found in the source code, and the path each one takes"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '6px 11px',
+          borderRadius: 8,
+          border: '1px solid var(--color-line)',
+          background: apisOpen ? 'var(--color-accent-muted)' : 'var(--color-surface)',
+          color: apisOpen ? 'var(--color-accent)' : 'var(--color-muted)',
+          fontSize: 12.5,
+          fontWeight: 600,
+          cursor: 'pointer',
+        }}
+      >
+        <Route size={15} />
+        APIs{apiCount > 0 ? ` ${apiCount}` : ''}
+      </button>
 
       <button
         type="button"
