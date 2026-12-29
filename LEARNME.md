@@ -145,7 +145,7 @@ Sending an email should not make the user wait, so the API puts it in a queue an
 }
 ```
 
-Import it, open **Simulate**, and pick a scenario:
+Import it, open **Simulate**, and click ▷ next to a scenario:
 
 | Traffic | What happens |
 |---|---|

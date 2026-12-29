@@ -46,8 +46,8 @@ Open <http://127.0.0.1:5173>. Use this address, not `localhost`, which may not c
 ### 3. Overload a system, then fix it
 
 1. In a project, click **Import JSON** and choose [`examples/notes-app.aal.json`](examples/notes-app.aal.json).
-2. Open **Simulate** and pick **Busy day** under **Scenarios**: 600 requests per second. The database
-   turns red, because it can handle only 500.
+2. Open **Simulate**. Near the bottom of the panel, under **Scenarios**, click ▷ next to **Busy day**:
+   600 requests per second. The database turns red, because it can handle only 500.
 3. Go back to **Edit**, select the database, and raise its capacity to 1000. Simulate again: it holds.
 4. Add a failure in **Simulate**, such as an outage of the database, and see what it takes down.
 
