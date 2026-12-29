@@ -155,7 +155,8 @@ export function EditorTopBar({
 
       <ValidationBadge errorCount={errorCount} warningCount={warningCount} />
 
-      <FlowsButton view="apis" count={flowCounts.apis} open={flowView === 'apis'} onToggle={onToggleFlows} />
+      {/* Only for designs read from source code: a hand-drawn design has neither. */}
+      {(flowCounts.apis > 0 || flowView === 'apis') && <FlowsButton view="apis" count={flowCounts.apis} open={flowView === 'apis'} onToggle={onToggleFlows} />}
       {(flowCounts.jobs > 0 || flowView === 'jobs') && <FlowsButton view="jobs" count={flowCounts.jobs} open={flowView === 'jobs'} onToggle={onToggleFlows} />}
 
       {!readOnly && (

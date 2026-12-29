@@ -22,6 +22,12 @@ describe('API path on the canvas', () => {
     expect([...path.components].sort()).toEqual(['api', 'db', 'users'])
     expect([...path.connections].sort()).toEqual(['api-db', 'users-api'])
   })
+  it('shows the queue that delivers a message', () => {
+    const withQueue = { ...doc, components: [...doc.components, createComponent('event_stream', { x: 0, y: 1 }, 'kafka', [])], connections: [...doc.connections, connection('kafka', 'api')] }
+    const path = flowPath(withQueue, { ...flow, kind: 'message' })
+    expect([...path.components].sort()).toEqual(['api', 'db', 'kafka'])
+    expect([...path.connections].sort()).toEqual(['api-db', 'kafka-api'])
+  })
   it('does not show users calling a scheduled job', () => {
     expect([...flowPath(doc, { ...flow, kind: 'schedule' }).components].sort()).toEqual(['api', 'db'])
   })

@@ -33,6 +33,8 @@ export interface DetectedComponent {
   public?: boolean
   /** Host names other services reach it by, when they differ from its name. */
   hosts?: string[]
+  /** Hosts its settings name that are not part of this repository. Host names only. */
+  peers?: string[]
   /** Folder its image is built from, relative to the ingested root. */
   build?: string
   /** What its source code showed. */

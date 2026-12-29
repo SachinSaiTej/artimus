@@ -168,6 +168,13 @@ reads and checks it): `entry`, ordered `steps` (`from`, `to`, `label`, `file`,
 `line`, `async`, `in`, `query`), and `gaps`. Connections list the calls behind them in
 `metadata.calls`.
 
+### One repository per service
+
+Ingest each repository on its own. Kafka and the services it calls appear as outside parts. A
+consumer of several topics gets one entry per topic; when one function handles them all, each entry
+lists the steps of all of them and says so. Joining repositories into one project is planned
+(checklist §34.8).
+
 ### Queries
 
 A step that uses a database also says what it runs (`step.query`) and the function it is written in (`step.in`).

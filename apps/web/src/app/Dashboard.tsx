@@ -135,6 +135,23 @@ export function Dashboard({
     return createFromBundled(challengeStart(c), c.title, `Challenge "${c.title}"`)
   }
 
+  /** Several files at once, such as one per repository: each becomes a project of its own. All or nothing. */
+  const importAsProjects = async (files: File[]) => {
+    setError(null)
+    const read = await Promise.all(files.map(async (file) => ({ file, result: parseAalText(await file.text()) })))
+    const failed = read.flatMap(({ file, result }) => (result.ok ? [] : [`${file.name}: ${result.errors.map((e) => e.message).join('; ')}`]))
+    if (failed.length > 0) {
+      setError(`Import failed, nothing was added. ${failed.join(' · ')}`)
+      return
+    }
+    for (const { file, result } of read) {
+      if (!result.ok) continue
+      const name = result.aal.system.name || file.name.replace(/(\.aal)?\.json$/i, '')
+      const project = await repo.createProject({ name })
+      await repo.createArchitecture({ projectId: project.id, name, aal: result.aal })
+    }
+    await loadProjects()
+  }
   const importFromFile = async (file: File) => {
     if (!selectedId) return
     setError(null)
@@ -221,11 +238,13 @@ export function Dashboard({
         ref={fileInputRef}
         type="file"
         accept="application/json,.json"
+        multiple
         style={{ display: 'none' }}
         onChange={(e) => {
-          const file = e.target.files?.[0]
+          const files = [...(e.target.files ?? [])]
           e.target.value = ''
-          if (file) importFromFile(file).catch((err) => setError(String(err)))
+          const work = files.length > 1 ? importAsProjects(files) : files[0] ? importFromFile(files[0]) : undefined
+          work?.catch((err) => setError(String(err)))
         }}
       />
       {showTemplates && (

@@ -240,3 +240,13 @@ Diagrams made before this change have no queries: run `ingest` again.
 5. Ingest a project of your own with scheduled jobs. Compare the queries with the code, and check
    that no real values (names, emails, keys) appear in them.
 6. **Share** → open the link in a private window → **Jobs**: no queries, unless you ticked the box.
+
+## Owner test list: one project per repository (`feat/multi-repo-sample`)
+
+Uses the sample shop in `~/Developer/retail-shop` (six repositories, not part of this one).
+
+1. On the dashboard: **Import JSON** → select all six files in `retail-shop/artimus`. Six projects appear.
+2. Open `order-service` → **APIs** → `POST /api/orders`: catalog-service, its own database, then Kafka.
+3. Click `consume payment.failed`: Kafka lights up as the start of the path.
+4. Open `fulfillment-service` → **Jobs** → `dispatch_pending`.
+5. Open any template: no **APIs** or **Jobs** buttons.

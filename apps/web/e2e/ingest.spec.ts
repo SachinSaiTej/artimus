@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { serializeAalDocument } from '@artimus/aal-spec'
 import { ingestDirectory } from '@artimus/ingest'
-import { createProject, nodes } from './helpers'
+import { createProject, nodes, openSample } from './helpers'
 
 test('an ingested, re-merged architecture shows provenance and stale components', async ({ page }) => {
   // Ingest v1, then re-ingest v2 (cache removed) into it — exactly what the CLI does.
@@ -140,4 +140,32 @@ test('scheduled jobs show their timing on the canvas, in the panel, and in the I
   await jobs.getByRole('button', { name: /JOB.*send_digest.*Monday to Friday/ }).click()
   await expect(page.locator('[data-path="on"]')).toHaveCount(4) // timers, queue, worker, mail vendor
   await expect(page.getByTestId('api-steps').getByRole('listitem')).toHaveCount(3)
+})
+
+test('several files become one project each, or none when one is broken', async ({ page }) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'artimus-e2e-repos-'))
+  const { doc } = await ingestDirectory(path.resolve(import.meta.dirname, '../../../packages/ingest/fixtures/code/jobs'), { systemName: 'order-service' })
+  const files = ['order-service', 'stock-service'].map((name) => {
+    const file = path.join(dir, `${name}.aal.json`)
+    writeFileSync(file, serializeAalDocument({ ...doc, system: { ...doc.system, name } }))
+    return file
+  })
+  const broken = path.join(dir, 'broken.aal.json')
+  writeFileSync(broken, '{}')
+
+  await createProject(page)
+  await page.locator('input[type="file"]').setInputFiles([...files, broken])
+  await expect(page.getByText(/Import failed, nothing was added\. broken\.aal\.json/)).toBeVisible()
+  await expect(page.getByText('stock-service')).toHaveCount(0)
+
+  await page.locator('input[type="file"]').setInputFiles(files)
+  await page.getByText('stock-service', { exact: true }).first().click()
+  await expect(page.getByText('order-service', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('stock-service', { exact: true })).not.toHaveCount(1) // the project and its architecture
+})
+
+test('a hand-drawn design has no code lists', async ({ page }) => {
+  await openSample(page)
+  await expect(page.getByRole('button', { name: 'Snapshots' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^(APIs|Jobs)/ })).toHaveCount(0)
 })

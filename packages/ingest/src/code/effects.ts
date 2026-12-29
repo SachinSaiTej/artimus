@@ -23,13 +23,15 @@ export type Effect = { file: string; line: number; label: string } & (
 
 const PUBLISH = /^(send|produce|publish|basic_publish|send_and_wait|convertAndSend|convertSendAndReceive|send_message|sendMessage|send_messages|enqueue|put_record|putRecord|send_task|sendDefault)$/
 /** Creating a client or handle is not yet a call to the outside. */
-const NOT_A_CALL = /^(connect|create_engine|builder|build|close|cursor|getOptionalValue|opsFor\w+|getResource|collection|get_collection)$/
+const NOT_A_CALL = /^(connect|acquire|create_engine|builder|build|close|cursor|getOptionalValue|opsFor\w+|getResource|collection|get_collection)$/
 /** Builds or unpacks a statement in memory, or only closes a unit of work: not a step worth showing. */
 const IN_MEMORY = /^(where|order_by|offset|limit|desc|asc|select_from|join|outerjoin|options|group_by|having|returning|label|in_|is_|like|ilike|model_\w+|sqlmodel_update|begin|atomic|commit|rollback|astimezone|total_seconds|isoformat|flush|refresh|transaction|ifPresent\w*|isPresent|isEmpty|orElse\w*|forEach)$/
 /** For these clients only some methods reach the service; the rest fill in a message. */
 const SENDS: Readonly<Record<string, RegExp>> = { smtp: /^send/i, 'ai-model': /^(prompt|embed|call|stream)$/ }
 /** Methods every Django model or manager has, even when a project overrides them. */
 const ORM_METHOD = /^a?(save|delete|create|get|update|filter|exclude|all|first|last|count|exists|get_or_create|update_or_create|bulk_\w+|values|values_list|aggregate|annotate|order_by|latest|earliest|execute|add|set|clear|remove)$/
+/** Standard library calls: a query result passed to them is data, not a connection. */
+const IN_PROCESS = /^(json|logging|log|logger|asyncio|math|time|copy|pickle|re|os|sys|uuid|hashlib|base64|itertools|functools|datetime)\./
 const HTTP_VERB = /^(get|post|put|patch|delete|head|request|send|urlopen|stream|exchange|execute|uri|retrieve|newCall|(get|post|put|patch)For\w+)$/i
 const ADDRESS_SUFFIX = /[_-]?(base[_-]?url|base[_-]?uri|api[_-]?url|service[_-]?(url|uri|host|addr|address|endpoint)|url|uri|host(name)?|addr(ess)?|endpoint|server)$/i
 
@@ -88,7 +90,7 @@ export class EffectReader {
 
       const resolved = this.resolver.resolveCall(file, call)
       let library = resolved.library
-      if (!library && resolved.targets.length === 0) {
+      if (!library && resolved.targets.length === 0 && !IN_PROCESS.test(call.callee)) {
         // `queries.get_all(self.connection)`: the connection is passed along.
         library = call.references.map((ref) => this.resolver.libraryOfReference(file, call.in, ref)).find((l) => l?.kind === 'store')
       }

@@ -128,7 +128,9 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
   const destination = (service: Service, to: Destination, at: { file: string; line: number }): DetectedComponent | undefined => {
     if (to.kind === 'name') {
       const found = services.find((s) => s !== service && s.project.aliases.has(normalizeName(to.name)))?.component ?? [...components.values()].find((c) => c.key !== service.key && normalizeName(c.name) === normalizeName(to.name))
-      return found ?? outside(`code:#service:${normalizeName(to.name)}`, to.name, at, `called through ${to.from}; not found in this repository`, 0.5)
+      // The manifest may give its full name: `ORDER_SERVICE_URL: http://order-service:8080`.
+      const written = service.component.peers?.find((host) => host !== to.name && host.startsWith(`${to.name}-`) && normalizeName(host) === normalizeName(to.name))
+      return found ?? outside(`code:#service:${normalizeName(to.name)}`, written ?? to.name, at, `called through ${to.from}; not found in this repository`, 0.5)
     }
     if (LOCAL.test(to.host)) {
       const local = to.port ? services.find((s) => s !== service && s.project.ports.includes(to.port!)) : undefined
@@ -455,6 +457,7 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
       if (task) flow.steps.push({ fromKey: to, toKey: service.workerKey, label: task.name, file: task.file, line: task.line, async: true })
       if (!endpoint.handler) flow.gaps.push(`${endpoint.name}: the function it runs was not found in this repository`)
     }
+    if (endpoint.shared) flow.gaps.push(`One function handles ${endpoint.shared.join(', ')}: the steps of all of them are listed`)
     const purpose = (task ?? endpoint).handler?.symbol.purpose
     if (purpose) flow.description = purpose
     trace(flow, service, task ?? endpoint)
