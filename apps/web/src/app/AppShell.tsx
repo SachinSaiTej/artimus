@@ -28,6 +28,7 @@ export function AppShell() {
           repo={repo}
           architectureId={route.architectureId}
           onBack={() => navigate(toDashboard())}
+          onOpenArchitecture={(id) => navigate(toEditor(id))}
         />
       </Suspense>
     )

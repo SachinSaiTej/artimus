@@ -38,6 +38,7 @@ export function Inspector({
   onComponentChange,
   onConnectionChange,
   onFocusEntity,
+  challenge = false,
 }: {
   selection: InspectorSelection
   summary: { systemName: string; componentCount: number; connectionCount: number }
@@ -46,6 +47,8 @@ export function Inspector({
   onComponentChange: (id: string, patch: ComponentPatch) => void
   onConnectionChange: (id: string, patch: ConnectionPatch) => void
   onFocusEntity: (id: string) => void
+  /** A challenge fixes latency, availability, and price. */
+  challenge?: boolean
 }) {
   return (
     <aside
@@ -63,7 +66,7 @@ export function Inspector({
       <div style={{ flex: 1, overflowY: 'auto', padding: 14 }}>
         {selection === null && <SummaryView summary={summary} />}
         {selection?.kind === 'component' && (
-          <ComponentForm component={selection.component} onChange={onComponentChange} />
+          <ComponentForm component={selection.component} onChange={onComponentChange} challenge={challenge} />
         )}
         {selection?.kind === 'connection' && (
           <ConnectionForm
@@ -102,9 +105,11 @@ function SummaryView({
 function ComponentForm({
   component,
   onChange,
+  challenge,
 }: {
   component: AalComponent
   onChange: (id: string, patch: ComponentPatch) => void
+  challenge: boolean
 }) {
   const schedules = readSchedules(component.metadata)
   const def = getComponentTypeDef(component.type)
@@ -157,35 +162,47 @@ function ComponentForm({
         value={component.config.capacityRps}
         onCommit={(v) => onChange(component.id, { config: { capacityRps: v } })}
       />
-      <NumberField
-        label="Processing latency (ms)"
-        value={component.config.processingLatencyMs}
-        onCommit={(v) => onChange(component.id, { config: { processingLatencyMs: v } })}
-      />
+      {!challenge && (
+        <NumberField
+          label="Processing latency (ms)"
+          value={component.config.processingLatencyMs}
+          onCommit={(v) => onChange(component.id, { config: { processingLatencyMs: v } })}
+        />
+      )}
       <NumberField
         label="Replicas"
         value={component.config.replicas}
         placeholder="1"
         onCommit={(v) => onChange(component.id, { config: { replicas: v } })}
       />
-      <NumberField
-        label="Availability (0–1, per replica)"
-        value={component.config.availability}
-        placeholder={String(baseAvailabilityOf(component.type, undefined).value)}
-        onCommit={(v) => onChange(component.id, { config: { availability: v } })}
-      />
+      {!challenge && (
+        <NumberField
+          label="Availability (0–1, per replica)"
+          value={component.config.availability}
+          placeholder={String(baseAvailabilityOf(component.type, undefined).value)}
+          onCommit={(v) => onChange(component.id, { config: { availability: v } })}
+        />
+      )}
       <NumberField
         label="Queue capacity (stochastic)"
         value={component.config.queueCapacity}
         placeholder="unbounded"
         onCommit={(v) => onChange(component.id, { config: { queueCapacity: v } })}
       />
-      <NumberField
-        label="Price ($ per month, whole component)"
-        value={component.config.monthlyCostUsd}
-        placeholder="estimated"
-        onCommit={(v) => onChange(component.id, { config: { monthlyCostUsd: v } })}
-      />
+      {challenge ? (
+        <div data-testid="fixed-values" style={{ marginBottom: 8 }}>
+          <SectionLabel>Fixed in this challenge</SectionLabel>
+          <Row label="Processing latency" value={`${def?.defaultConfig.processingLatencyMs ?? 0} ms`} />
+          <Row label="Availability per replica" value={`${Number((baseAvailabilityOf(component.type, undefined).value * 100).toFixed(4))}%`} />
+        </div>
+      ) : (
+        <NumberField
+          label="Price ($ per month, whole component)"
+          value={component.config.monthlyCostUsd}
+          placeholder="estimated"
+          onCommit={(v) => onChange(component.id, { config: { monthlyCostUsd: v } })}
+        />
+      )}
       <Row label="Type id" value={component.type} mono />
       <Row label="ID" value={component.id} mono />
       <ProvenanceCard metadata={component.metadata} />

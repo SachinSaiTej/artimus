@@ -76,6 +76,9 @@ import { SimulatePanel, type SimEngine, type StochasticPanelState } from './Simu
 import { runStochastic, type StochasticRun } from './stochastic-runner'
 import { VersionsPanel } from './VersionsPanel'
 import { ApisPanel } from './ApisPanel'
+import { ChallengePanel } from '../challenges/ChallengePanel'
+import { challengeOf } from '../challenges/challenges'
+import { sampleSolution } from '../challenges/solution'
 import { flowPath, highlightEdges, highlightNodes } from './flow-path'
 import { DEFAULT_ARRIVAL_RATE_RPS, pickDefaultEntry } from './sim-view'
 import { computeImpactedComponents } from './fault-view'
@@ -88,12 +91,15 @@ export function EditorApp({
   repo,
   architectureId,
   onBack,
+  onOpenArchitecture,
 }: {
   repo: ArtimusRepository
   architectureId: string
   onBack: () => void
+  onOpenArchitecture: (id: string) => void
 }) {
   const docRef = useRef<AalDocument | null>(null)
+  const projectIdRef = useRef('')
 
   const [nodes, setNodes, onNodesChange] = useNodesState<ComponentNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
@@ -162,6 +168,8 @@ export function EditorApp({
           return
         }
         docRef.current = arch.aal
+        projectIdRef.current = arch.projectId
+        setSimRate(challengeOf(arch.aal)?.requestsPerSecond ?? DEFAULT_ARRIVAL_RATE_RPS)
         const graph = documentToGraph(arch.aal)
         setNodes(graph.nodes)
         setEdges(graph.edges)
@@ -740,20 +748,33 @@ export function EditorApp({
     [setNodes, setEdges],
   )
 
-  const handleSave = useCallback(async () => {
+  const handleSave = useCallback(async (): Promise<boolean> => {
     const doc = docRef.current
-    if (!doc) return
+    if (!doc) return false
     setSaveState('saving')
     try {
       const merged = applyNodePositions(doc, nodes)
       const saved = await repo.saveArchitecture(architectureId, merged)
       docRef.current = saved.aal
       setSaveState('saved')
+      return true
     } catch (error) {
       console.error('[editor] save failed', error)
       setSaveState('error')
+      return false
     }
   }, [repo, architectureId, nodes])
+
+  // --- Challenge ---
+  const challenge = challengeOf(docRef.current)
+  /** Saves first: opening the solution leaves this design. */
+  const openSolution = useCallback(async () => {
+    const current = challengeOf(docRef.current)
+    if (!current || !(await handleSave())) return
+    const aal = sampleSolution(current)
+    const arch = await repo.createArchitecture({ projectId: projectIdRef.current, name: aal.system.name, aal })
+    onOpenArchitecture(arch.id)
+  }, [handleSave, repo, onOpenArchitecture])
 
   // --- Snapshots (version history) ---
   /** Export exactly what the user sees: current doc incl. unsaved edits + live node positions. */
@@ -997,6 +1018,17 @@ export function EditorApp({
         ) : (
           <Palette />
         )}
+        {challenge && (
+          <ChallengePanel
+            challenge={challenge}
+            docVersion={docVersion}
+            getDocument={() => docRef.current}
+            onFocusEntity={focusEntity}
+            onOpenSolution={() => {
+              openSolution().catch((e) => console.error('[editor] sample solution failed', e))
+            }}
+          />
+        )}
         <ReactFlowProvider>
           <Canvas
             nodes={shownNodes}
@@ -1061,6 +1093,7 @@ export function EditorApp({
             onComponentChange={handleComponentChange}
             onConnectionChange={handleConnectionChange}
             onFocusEntity={focusEntity}
+            challenge={challenge !== undefined}
           />
         )}
         {showVersions && (

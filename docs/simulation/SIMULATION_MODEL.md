@@ -128,6 +128,22 @@ table with a source per type is `PRICE_TABLE` in `packages/simulation-engine/src
 - Not included: storage size, data transfer, support, discounts. Injected failures and
   retries caused by them do not change the cost.
 
+## Challenge grading (M11)
+
+`challengeRuns` + `gradeChallenge` in `packages/simulation-engine/src/challenge.ts`. The
+six challenges are data in `apps/web/src/challenges/challenges.ts`.
+
+- **Measured:** p99 latency and error rate from three stochastic runs of 20 simulated
+  seconds (shorter for very busy designs) with fixed seeds. The worst run counts.
+- **Calculated:** no overloaded component, availability, and cost, as described above.
+- **Fixed:** processing latency, availability, and prices come from the catalogue;
+  values in the document are ignored, and a cleared capacity means the default.
+- **Hit rate:** at most 90% for a cache or CDN, read from `callsPerRequest` behind it.
+- **Required parts** must be reached by a minimum share of the incoming requests. Where
+  the user's answer depends on the part, only synchronous, non-optional calls count.
+- A sample solution is the template of the same system plus the changes the rules need.
+  Tests check that all six pass and that Client → Service → Database fails.
+
 ## Stochastic mode (M9, discrete-event)
 
 Opt-in from the Simulate panel (**Analytical | Stochastic**). It runs in a Web

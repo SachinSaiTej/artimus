@@ -25,6 +25,7 @@
 import type { AalComponent, AalDocument, AalScenario, AalWorkload } from '@artimus/aal-spec'
 import { CircuitBreaker } from './breaker'
 import { EventQueue, type TimedEvent } from './event-queue'
+import { Fifo } from './fifo'
 import type { Fault } from './faults'
 import { buildGraph, topologicalOrder, type SimEdge } from './graph'
 import { createRng, type Rng } from './rng'
@@ -149,7 +150,7 @@ interface Station {
   workers: number | null
   meanServiceMs: number
   busy: number
-  queue: Call[]
+  queue: Fifo<Call>
   outgoing: SimEdge[]
   // stats (measured window only, except the queue samples)
   arrivals: number
@@ -313,7 +314,7 @@ export function simulateStochastic(
       component,
       ...workersFor(component),
       busy: 0,
-      queue: [],
+      queue: new Fifo(),
       outgoing: [],
       arrivals: 0,
       completed: 0,
