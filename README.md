@@ -1,88 +1,141 @@
 # Artimus
 
-[![CI](https://github.com/SachinSaiTej/artimus/actions/workflows/ci.yml/badge.svg?branch=phase-2)](https://github.com/SachinSaiTej/artimus/actions/workflows/ci.yml)
+[![CI](https://github.com/SachinSaiTej/artimus/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SachinSaiTej/artimus/actions/workflows/ci.yml)
 
-> **A flight simulator for system design — Design it. Load it. Break it. Explain it.**
+> **A flight simulator for system design: Design it. Load it. Break it. Explain it.**
 
-**System Design & Architecture Engineering Platform.** Visually model software
-systems, represent them in a structured architecture language (**AAL**), and
-simulate how they behave under traffic, capacity limits, and failures.
+Artimus lets you draw a system, send traffic through it, break parts of it, and see what happens
+and why. It can also read an existing Python or Java codebase and draw the system for you.
 
-> **Phase 1 rule:** Artimus works with **no LLM, AI API, agent, embeddings, or
-> paid AI service.** AI is Phase 3 and enters only through the interface
-> boundaries reserved in Phase 1. See `ARTIMUS_MASTER_CHECKLIST.md` (the
-> top-level source of truth and progress tracker).
+Everything runs on your computer. There is no account and no server, and no AI is used. Your
+designs are stored in your browser.
 
-## What it does today
+![Six services of a sample shop, and everything that placing an order sets off](docs/images/project-view.png)
 
-- **Dashboard** — projects & architectures, create / rename / duplicate /
-  archive / delete, import AAL JSON, and one-click **Load sample**.
-- **Visual editor** — React Flow canvas: iconed **searchable** palette,
-  drag-to-add, move, connect, **duplicate** (⌘/Ctrl+D), delete, a properties
-  inspector, live validation, undo/redo, and **snapshots** (version history).
-- **AAL** — every architecture is a validated AAL v1 document (vendor-neutral
-  JSON). Import/export round-trips through a Zod schema.
-- **Simulation** — deterministic analytical model (flow propagation + M/M/1
-  queueing): per-component utilization, latency, throughput, bottlenecks, a
-  load-sweep chart, baseline comparison, named **scenarios**, and **run history**.
-- **Failure injection** — component/connection outage, capacity degradation,
-  latency increase, modeled as document transforms; the canvas shows DOWN /
-  impacted overlays and the panel compares degraded vs healthy.
-- **Local-first** — all data persists in the browser's IndexedDB behind the
-  `ArtimusRepository` seam. No backend, no account, no secrets.
+## Start
 
-## Monorepo layout
-
-```
-artimus/
-  apps/
-    web/                 # Vite + React + TS app: dashboard + React Flow editor + simulate
-  packages/
-    aal-spec/            # AAL v1 schema (Zod), types, catalogue, parser/serializer   (M1)
-    simulation-engine/   # deterministic analytical simulation + fault injection      (M4/M6)
-  docs/
-    aal/                 # AAL spec, catalogue, validation rules, JSON schema
-    simulation/          # simulation model assumptions & limitations
-    performance/         # performance baseline
-    product/             # PRD, UX references, scope
-    VISION_AND_ROADMAP.md  # Phase 1→2→3 + AI-readiness interface map
-    TESTING_GUIDE.md · FEATURES.md
-  examples/              # sample AAL architectures
-  ARTIMUS_MASTER_CHECKLIST.md
-  SECURITY.md
-```
-
-## Status
-
-Phase 1 milestones **M0–M7 complete**. Local-first; a FastAPI + Postgres backend
-is deferred behind the unchanged `ArtimusRepository` seam.
-
-Building further? Start at [PHASE_HANDOFF.md](PHASE_HANDOFF.md) (the on-ramp to
-Phase 2 codebase intelligence and Phase 3 AI assistance).
-
-## Develop
-
-Requires **Node ≥ 22.12** (`nvm use` reads `.nvmrc`). Older Node 22 silently
-skips Vite/rolldown native bindings and the build fails.
+You need [Git](https://git-scm.com) and [Node.js](https://nodejs.org) 22 (22.12 or newer).
 
 ```bash
+git clone https://github.com/SachinSaiTej/artimus.git
+cd artimus
 npm install
-npm run dev          # apps/web at http://127.0.0.1:5173  (use 127.0.0.1, not localhost)
-npm run verify       # typecheck + tests across all workspaces
-npm run build        # production build → apps/web/dist
+npm run dev
 ```
 
-> Tip: Vite binds IPv4 `127.0.0.1`; open that host rather than `localhost`
-> (which can resolve to IPv6 and refuse the connection).
+Open <http://127.0.0.1:5173>. Use this address, not `localhost`, which may not connect.
 
-## Deploy
+## Try it
 
-Static SPA. Configured for Vercel via `vercel.json`
-(`buildCommand: npm run build`, output `apps/web/dist`). Any static host works —
-serve `apps/web/dist` with an SPA fallback to `index.html`.
+### 1. Follow an order through a whole company
 
-## Learn the AAL
+1. On the first screen, click **Open the sample project**. (If you already have a project:
+   **Templates** → **Retail shop**.) You see six services, connected by Kafka topics and APIs.
+2. On the right, click `POST /api/orders`. The path lights up, with each step listed.
+3. Click the topic `order.placed` to see who publishes it and who consumes it.
+4. On the left, click **None**, then tick order, inventory, and payment to see only those three.
+5. Click `order-service`, then **Open this service**. The faded boxes are its neighbours; click one to go there.
 
-See `LEARNME.md` for a hands-on AAL tutorial and `docs/aal/` for the full spec.
-Load the bundled sample from the dashboard, or import
-`examples/ecommerce-checkout.aal.json`.
+### 2. Import the files yourself
+
+1. Go back to **Projects** and create a new project with **+**.
+2. Click **Import JSON** and select all six files in
+   [`examples/from-code/retail-shop`](examples/from-code/retail-shop).
+3. Click **Open project**.
+
+### 3. Overload a system, then fix it
+
+1. In a project, click **Import JSON** and choose [`examples/notes-app.aal.json`](examples/notes-app.aal.json).
+2. Open **Simulate** and pick **Busy day** under **Scenarios**: 600 requests per second. The database
+   turns red, because it can handle only 500.
+3. Go back to **Edit**, select the database, and raise its capacity to 1000. Simulate again: it holds.
+4. Add a failure in **Simulate**, such as an outage of the database, and see what it takes down.
+
+### 4. Take a challenge
+
+In a project, open **Challenges**. You get a brief and a budget, design the system, and are told
+which targets you missed and why.
+
+### 5. Read your own code
+
+Works for Python and Java. It only reads files; it never runs your code or copies secret values.
+
+```bash
+npm run ingest -- ../my-service -o my-service.aal.json
+```
+
+Then use **Import JSON**. For several services, run it once per repository and import all the
+files into one project. Files saved directly in the `artimus` folder like this are ignored by git.
+[More about reading code](docs/ingest/INGEST.md)
+
+## Learn AAL
+
+Every design is a readable JSON file in **AAL**, the Artimus Architecture Language.
+**[Learn AAL](LEARNME.md)** teaches it from an empty file to a system you can simulate.
+
+## Vision
+
+Most system designs are drawings: they cannot tell you whether the system will hold. Artimus
+makes a design something you can test before building it, and keeps it connected to the real code
+afterwards.
+
+| Phase | Goal | Status |
+|---|---|---|
+| 1. Design and simulate | Draw a system, load it, break it, understand the result | Done |
+| 2. Understand code | Turn repositories into diagrams, and trace APIs and events across services | Done |
+| 3. AI assistance | Generate, explain, and review designs, with every change checked and approved by you | Next |
+| 4. Deep code view | Zoom from the whole system down to classes and methods | Later |
+
+[The full vision and roadmap](docs/VISION_AND_ROADMAP.md)
+
+## Good to know
+
+- Simulation results are estimates for comparing designs, not predictions for production.
+  [How it calculates](docs/simulation/SIMULATION_MODEL.md)
+- Costs are rough, based on AWS list prices.
+- Designs live in one browser. Clearing its site data deletes them; use **Export** to keep a copy.
+- Share links only open on your own computer until Artimus is hosted somewhere.
+
+**Something wrong?** [Open an issue](https://github.com/SachinSaiTej/artimus/issues) with what you
+clicked, what you expected, and what happened. If a diagram made from code is wrong, say what is missing.
+
+| Problem | Fix |
+|---|---|
+| The page does not open | Use `http://127.0.0.1:5173`, not `localhost` |
+| Install or build fails | Check that `node --version` shows 22.12 or a newer 22 |
+| Import is refused | The message names the problem; see [Fixing errors](LEARNME.md#8-fixing-errors) |
+| `ingest` finds nothing | It reads Python, Java, docker-compose, Kubernetes, and Terraform only |
+
+## All documents
+
+| I want to… | Read |
+|---|---|
+| Learn the language | [LEARNME.md](LEARNME.md) |
+| See every feature | [docs/FEATURES.md](docs/FEATURES.md) |
+| Know where this is going | [docs/VISION_AND_ROADMAP.md](docs/VISION_AND_ROADMAP.md) |
+| Turn code into diagrams | [docs/ingest/INGEST.md](docs/ingest/INGEST.md) |
+| Look up an AAL field, type, or rule | [Specification](docs/aal/AAL_SPECIFICATION.md) · [Component types](docs/aal/COMPONENT_CATALOGUE.md) · [Validation rules](docs/aal/VALIDATION_RULES.md) |
+| Understand the simulation | [docs/simulation/SIMULATION_MODEL.md](docs/simulation/SIMULATION_MODEL.md) |
+| Test features in detail | [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) |
+| Host it | [docs/DEPLOY.md](docs/DEPLOY.md) |
+| Work on the code | [AI_HANDOFF.md](AI_HANDOFF.md), then the [master checklist](ARTIMUS_MASTER_CHECKLIST.md) |
+| Report a security problem | [SECURITY.md](SECURITY.md) |
+
+## For developers
+
+| Folder | What it is |
+|---|---|
+| `apps/web` | The app: React, TypeScript, Vite |
+| `packages/aal-spec` | The language: schema, validation, commands |
+| `packages/simulation-engine` | Load, failures, cost, availability |
+| `packages/ingest` | Reads code and infrastructure files |
+| `packages/layout` | Arranges diagrams |
+
+```bash
+npm run verify   # type checks and unit tests
+npm run build    # production build
+npx playwright install chromium   # once, before the first browser tests
+npm run e2e      # browser tests, against the production build
+```
+
+No license has been chosen yet, so please ask before reusing the code.

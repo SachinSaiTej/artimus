@@ -1,0 +1,23 @@
+{
+  "aalVersion": "1.2",
+  "system": { "id": "notes", "name": "Notes app" },
+  "components": [
+    { "id": "users", "type": "client", "name": "Users", "position": { "x": 0, "y": 80 } },
+    { "id": "api", "type": "service", "name": "Notes API", "position": { "x": 280, "y": 80 },
+      "config": { "capacityRps": 800, "processingLatencyMs": 20, "replicas": 2 } },
+    { "id": "db", "type": "relational_database", "name": "Notes DB", "position": { "x": 560, "y": 0 },
+      "config": { "capacityRps": 500, "processingLatencyMs": 10 } },
+    { "id": "queue", "type": "message_queue", "name": "Email queue", "position": { "x": 560, "y": 160 } },
+    { "id": "mailer", "type": "worker", "name": "Mailer", "position": { "x": 840, "y": 160 } }
+  ],
+  "connections": [
+    { "id": "users-api", "from": "users", "to": "api", "type": "synchronous", "protocol": "HTTPS" },
+    { "id": "api-db", "from": "api", "to": "db", "type": "synchronous", "protocol": "SQL" },
+    { "id": "api-queue", "from": "api", "to": "queue", "type": "asynchronous", "protocol": "queue" },
+    { "id": "queue-mailer", "from": "queue", "to": "mailer", "type": "asynchronous" }
+  ],
+  "scenarios": [
+    { "id": "normal", "name": "Normal day", "workload": { "entryComponentId": "users", "arrivalRatePerSec": 200 } },
+    { "id": "busy", "name": "Busy day", "workload": { "entryComponentId": "users", "arrivalRatePerSec": 600 } }
+  ]
+}

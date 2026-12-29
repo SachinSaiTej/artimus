@@ -1,49 +1,41 @@
 # Artimus — Vision & Roadmap
 
-Where Artimus is going, and how the Phase 1 foundation we built bridges to it.
-This is the "first step toward the ultimate project" context: read it alongside
-`ARTIMUS_MASTER_CHECKLIST.md` (PART A §1 is the canonical vision) and
-`AI_HANDOFF.md`.
+> **A flight simulator for system design: Design it. Load it. Break it. Explain it.**
 
-## Motto & positioning (decided 2026-12-23)
+## Why Artimus exists
 
-> **A flight simulator for system design — Design it. Load it. Break it. Explain it.**
+A system design usually ends as a drawing. A drawing cannot say whether the system survives a
+busy day, what fails when a database goes down, or whether the code still looks like that a year
+later. Artimus turns the drawing into something you can test before you build it, and connects it
+to the real code once it exists.
 
-Simulate before you build. **Primary persona:** system-design learners and
-interview candidates; working engineers/architects become the target once
-Phase 2 ingestion lands. **Goal:** portfolio + learning vehicle now, with a real
-product kept possible. **Build order (2026-12-23):** foundations → learner
-features → Phase 2 ingestion → Phase 3 AI. The full future-scope backlog lives in
-`ARTIMUS_MASTER_CHECKLIST.md` **PART L (§34)**.
+**Who it is for:** first, people learning system design or preparing for interviews. With code
+reading in place, also engineers and architects who need to understand systems that already exist.
 
-## The long-term product (three phases)
+**What stays true in every phase**
 
-1. **Phase 1 — Visual Architecture Engineering** *(current; substantially complete)*
-   Create/edit architectures, validate them, simulate traffic & failures, inspect
-   behaviour. Deterministic core, **no AI**.
-2. **Phase 2 — Codebase Intelligence**
-   Ingest an existing codebase and map its components, dependencies, and
-   end-to-end flows into an AAL document — so a real system can be visualized and
-   simulated, not just hand-drawn.
-3. **Phase 3 — AI-assisted Architecture Engineering**
-   Generate, explain, modify, compare, and improve architectures with AI — always
-   by proposing **structured, validated operations**, never free-form writes.
+- Useful without AI. The core gives the same answer for the same input and can explain it.
+- Nothing is guessed. What cannot be read from the code or matched is listed as such.
+- Vendor-neutral. A design says "event stream", not a product name.
+- Your designs and code stay on your computer unless you choose to share them.
+- Simulations are estimates for comparing designs, not predictions for production.
 
-**Principle that makes this possible:** a deterministic, explainable, vendor-neutral
-core that is useful *before* any AI exists. AI and ingestion are additive layers
-on top of the same AAL document + validation + simulation seams.
+## The phases
 
-## Why Phase 1 is the right first step
+| Phase | What it gives you | Status |
+|---|---|---|
+| **1. Design and simulate** | Draw and check architectures; simulate load, failures, retries, cost, and availability; templates, challenges, and share links | Done |
+| **2. Understand code** | Python and Java repositories, docker-compose, Kubernetes, and Terraform become diagrams; APIs, jobs, and events are traced across services; several repositories form one project | Done |
+| **3. AI assistance** | Generate, explain, review, and improve designs. The AI proposes changes, the same checks as for your own edits apply, and you approve them. You bring your own API key | Next |
+| **4. Deep code view** | Zoom from the whole system into a service, its classes, and its methods; sequence diagrams; see what a change affects. [Plan](../PHASE_4_DEEP_CODE_INTELLIGENCE_AND_LLD_SCOPE.md) | Later |
 
-Everything later phases need already exists as a clean, tested seam:
+**Ideas without a date:** more languages, traffic shapes and autoscaling, simulating a whole
+project, splitting a hand-drawn design into services, Mermaid and C4 import and export, accounts
+and sync. The full list is in the [master checklist](../ARTIMUS_MASTER_CHECKLIST.md), §34.8.
 
-| Need in Phase 2/3 | Provided by Phase 1 |
-|---|---|
-| A canonical, machine-readable model of a system | **AAL v1** (`@artimus/aal-spec`) — typed, Zod-validated, import/export round-tripping JSON |
-| A way to reject bad changes (human *or* AI or ingested) | **Validation interface** — `validateAalDocument` returns structured issues (severity, code, message, entity ids) |
-| A way to answer "what happens under load / failure?" | **Simulation interface** — `simulateWorkload` / fault injection return machine-readable results |
-| Portable, versioned definitions | Import/export + **snapshots** (version history) + **scenarios** + **run history** |
-| A storage boundary that can move to the cloud | **`ArtimusRepository` seam** — swap IndexedDB for FastAPI+Postgres with no caller changes |
+---
+
+*The rest of this page is for people working on the code.*
 
 ## AI-readiness interface boundaries (§13) — status
 
@@ -59,18 +51,8 @@ validation as user edits**. Current state of each seam:
 | **Explanation** (metric definitions, assumptions, evidence) | ✅ Clean seam (M8) | `METRIC_DEFINITIONS`, `MODEL_ASSUMPTIONS`, `explainComponent` in the engine; Simulate drill-down **Why**. |
 | **Version/diff** | ✅ Clean seam (M8) | Snapshots + `diffDocuments` (`docs/aal/DIFF.md`); Snapshots panel **Compare**. |
 
-## Known Phase 1 deferrals (deliberate, not gaps to silently fix)
+## Not built yet, on purpose
 
-- **Analytical, not discrete-event, simulation** (approved at M4). Consequences:
-  no percentile latency, no explicit drop-rate, no time-series/queue-depth-over-time.
-  These arrive with a future **stochastic / time-stepped mode** (the seeded
-  `createRng` seam is already in place).
-- **Temporal failure recovery** ("recover after N seconds") — needs the same
-  time-stepped mode. Steady-state "recovery" today = re-run without the fault.
-- **Cloud backend** (FastAPI + Postgres) — reserved behind `ArtimusRepository`.
+- **Cloud backend** (FastAPI and Postgres): reserved behind `ArtimusRepository`, so the app does not change when it arrives.
 
-## Recommended next steps
-
-Superseded by the decided milestone plan (2026-12-23): see
-`ARTIMUS_MASTER_CHECKLIST.md` PART M — **M8 Foundations → M9 Learner I → M10
-Phase 2 ingestion → M11 Learner II → M12 Phase 3 AI**.
+The milestone plan, M8 to M12, is in `ARTIMUS_MASTER_CHECKLIST.md`, Part M.
