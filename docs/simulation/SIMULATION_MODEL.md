@@ -59,8 +59,8 @@ one is clamped to what its bottleneck admits.
 
 ## Limitations (today)
 
-- No retries / timeouts / backpressure dynamics (connection `retries`,
-  `timeoutMs` are not yet consumed).
+- Retries are a steady-state estimate and circuit breakers a yes/no check (see
+  *Retries, circuit breakers, and optional dependencies*). Nothing here changes over time.
 - No failure injection — scenario `faults` are ignored until **M6**.
 - No percentiles/variance — a single steady-state response time per component.
   A seeded discrete-event mode (the `seed` + `createRng` seam already exist) can
@@ -123,8 +123,8 @@ press **Run**, because a run takes up to ~2 s. Engine entry point:
 | Fan-out | After its own service a request calls each dependency. `callsPerRequest` is sampled: 2.3 ⇒ 2 calls plus a 3rd with probability 0.3; 0.05 ⇒ a call 5% of the time |
 | Sync vs async | Synchronous calls run in parallel and the caller waits for all of them. Asynchronous calls are fire-and-forget: they load the target but never add latency or errors upstream |
 | Workers | Freed after their own service (non-blocking servers); they do not wait on downstream calls |
-| Failures | A dropped, down, or timed-out synchronous call fails its caller immediately, all the way to the end user |
-| Timeouts | Connection `timeoutMs`: the caller gives up and fails; the downstream work still runs (and still loads the target) |
+| Failures | A synchronous call that is dropped, hits an outage, or times out is retried if the connection allows it. When no try is left the caller fails, all the way to the end user, unless the connection is `optional` |
+| Timeouts | Connection `timeoutMs`, per try: the caller gives up; the downstream work still runs (and still loads the target) |
 | Faults | Same four kinds as analytical. Optional `startSeconds` / `durationSeconds` window; without one a fault lasts the whole run. Capacity degradation scales service time by `1 / remainingFraction`; latency increase applies `× factor + addMs` |
 | Run | Default 60 s simulated, first 10% excluded from metrics (warm-up), 1 s time-series buckets. Seeded (mulberry32); same seed ⇒ identical result |
 | Budget | Up to 3 M events. If a run would exceed it, the duration is shortened (never below 5 s) with a `STOCHASTIC_SHORTENED` warning; a hard stop adds `STOCHASTIC_EVENT_CAP` |
@@ -150,3 +150,30 @@ overlay works unchanged.
   - analytical reports ∞ latency at ρ ≥ 1;
   - stochastic shows a queue growing for the length of the run (unbounded), or
     drops plus errors (bounded).
+
+## Retries, circuit breakers, and optional dependencies (M11, AAL 1.2)
+
+Settings on a **synchronous** connection (`config`). Asynchronous connections ignore them, because nobody waits.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `timeoutMs` | How long one try may take | waits forever |
+| `retries` | Extra tries after a timeout, drop, or outage (at most 10 are simulated) | 0 |
+| `retryBackoffMs` | Wait before the first retry; doubles each time, with 50–100% jitter | 100 |
+| `optional` | The caller carries on without this answer when it fails | off |
+| `circuitBreaker` | `failureThreshold`, `windowSeconds`, `minimumCalls`, `openSeconds` | off; `{}` = 0.5, 5, 20, 5 |
+
+**Stochastic mode** plays all of it out over time:
+- Abandoned tries stay in the dependency's queue and keep using its capacity. That is what makes a retry storm outlast the outage that started it.
+- A breaker counts failed tries over a sliding window. Open, it rejects calls at once, and a rejected call is not retried. After `openSeconds` a single test call decides whether it closes.
+- Results add retries, rejected calls, requests answered without an optional part, and per-connection outcomes with the times each breaker was open.
+- An outage counts as an instant failure, not a hang. To see hanging calls, raise the latency instead.
+
+**Analytical mode** estimates the steady state:
+- Chance that a try fails: `p = 1 − (1 − e^(−timeout / R)) × (1 − failure of the target)`, where R is the target's response time with its dependencies. A dependency whose queue only grows makes every call late.
+- Tries per call: `1 + p + … + p^retries`. More tries raise the load and so p; the calculation repeats, only ever upwards, until it settles.
+- `RETRY_OVERLOAD` warns when a component copes with its normal load but not with the retries. `BREAKER_WOULD_OPEN` says a breaker would trip; its retries are then left out.
+
+**Availability:** optional connections are not on the critical path.
+
+Try it with `examples/retry-storm.aal.json`.

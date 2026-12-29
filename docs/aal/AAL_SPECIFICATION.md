@@ -15,7 +15,7 @@ layout styling. Any renderer or provider mapping sits on top of it.
 ## Serialization & versioning
 
 - Canonical serialization is **JSON** (YAML deferred until JSON stabilizes).
-- Every document carries `aalVersion` (current: **`"1.1"`**; supported: `1.0`, `1.1`).
+- Every document carries `aalVersion` (current: **`"1.2"`**; supported: `1.0`, `1.1`, `1.2`).
 - **Unknown-field policy:** unknown keys inside `config` and `metadata` are
   **preserved**, not rejected — documents are forward-compatible.
 - **Unsupported version policy:** a document with an unknown `aalVersion` parses
@@ -33,6 +33,7 @@ layout styling. Any renderer or provider mapping sits on top of it.
 |---|---|---|
 | 1.0 | 2026-12-06 | Initial AAL. |
 | 1.1 | 2026-12-25 | Optional component `config.replicas` (int ≥ 1; availability only — `capacityRps` stays the total), `config.availability` (0–1 per replica; default from the catalogue type), `config.queueCapacity` (int ≥ 0; stochastic mode drops beyond it). Optional fault `startSeconds` (≥ 0) and `durationSeconds` (> 0) for temporal faults/recovery in stochastic mode. |
+| 1.2 | 2026-12-29 | Optional connection `config.retryBackoffMs` (≥ 0), `config.optional` (boolean), `config.circuitBreaker` (`failureThreshold` 0–1, `windowSeconds`, `minimumCalls`, `openSeconds`; `{}` = on with defaults). Optional component `config.monthlyCostUsd` (≥ 0). `retries` and `timeoutMs` now affect both simulation modes. |
 
 - **Round-trip guarantee:** `parse(serialize(doc))` yields a document deep-equal
   to `doc`. Export → import never loses information (covered by tests).

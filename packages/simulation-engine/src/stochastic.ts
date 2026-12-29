@@ -11,13 +11,19 @@
  *    sampled (2.3 ⇒ 2 calls, plus a 3rd with probability 0.3). Synchronous calls
  *    run in parallel and the caller waits for all of them; asynchronous calls are
  *    fire-and-forget. Workers are freed after their own service (non-blocking).
- *  - A failed, dropped, or timed-out (`timeoutMs`) synchronous call fails the
- *    caller immediately; failures propagate up to the end user.
+ *  - A synchronous call that is dropped, hits an outage, or takes longer than
+ *    `timeoutMs` is tried again up to `retries` times. The wait before a retry
+ *    doubles each time, with jitter. Abandoned tries keep running and keep
+ *    loading the target: that is how retry storms start.
+ *  - When every try failed, the caller fails too (up to the end user), unless the
+ *    connection is `optional`: then it carries on without the answer.
+ *  - A `circuitBreaker` rejects calls to a failing dependency for a while (breaker.ts).
  *  - Faults may carry a time window (startSeconds / durationSeconds) to show
  *    degradation and recovery over time.
  *  - Metrics exclude a warm-up period; time series cover the whole run.
  */
 import type { AalComponent, AalDocument, AalScenario, AalWorkload } from '@artimus/aal-spec'
+import { CircuitBreaker } from './breaker'
 import { EventQueue, type TimedEvent } from './event-queue'
 import type { Fault } from './faults'
 import { buildGraph, topologicalOrder, type SimEdge } from './graph'
@@ -74,8 +80,28 @@ export interface StochasticSummary extends SimulationSummary {
   errorRate: number
   droppedRequests: number
   timedOutCalls: number
+  /** Extra tries made after a failed one. */
+  retriedCalls: number
+  /** Calls a circuit breaker rejected without making them. */
+  rejectedCalls: number
+  /** Successful requests that went without at least one optional dependency. */
+  degradedRequests: number
   /** End-to-end latency of successful requests. */
   latency: LatencyStats | null
+}
+
+/** What happened on one synchronous connection. */
+export interface ConnectionOutcome {
+  connectionId: string
+  /** Tries made, including retries. */
+  calls: number
+  failed: number
+  timedOut: number
+  retries: number
+  /** Rejected by the circuit breaker. */
+  rejected: number
+  /** When the breaker was open, over the whole run. Absent without a breaker. */
+  breakerOpen?: { fromSeconds: number; toSeconds: number }[]
 }
 
 export interface TimeBucket {
@@ -87,12 +113,15 @@ export interface TimeBucket {
   p50Ms: number | null
   p95Ms: number | null
   p99Ms: number | null
+  /** Retries started in this second-slice, per second. */
+  retriesPerSecond: number
 }
 
 export interface StochasticResult extends SimulationResult {
   mode: 'stochastic'
   summary: StochasticSummary
   components: StochasticComponentMetrics[]
+  outcomes: ConnectionOutcome[]
   simulatedSeconds: number
   warmupSeconds: number
   eventsProcessed: number
@@ -136,7 +165,8 @@ interface Station {
 
 interface Call {
   station: Station
-  parent: Call | null
+  /** The dependency of the caller this is a try for; null when nobody waits. */
+  dependency: Dependency | null
   /** Sync calls still outstanding. */
   pending: number
   start: number
@@ -144,12 +174,25 @@ interface Call {
   /** True once the parent has been told the outcome (completion or timeout). */
   reported: boolean
   root: boolean
+  /** An optional dependency failed here or further down. */
+  degraded: boolean
+  /** Decides whether an open breaker closes again. */
+  trial: boolean
+}
+
+/** One synchronous answer a call needs; may take several tries. */
+interface Dependency {
+  parent: Call
+  edge: SimEdge
+  target: Station
+  tries: number
 }
 
 type SimEvent =
   | (TimedEvent & { kind: 'arrival' })
   | (TimedEvent & { kind: 'serviceDone'; call: Call; serviceMs: number })
   | (TimedEvent & { kind: 'timeout'; call: Call })
+  | (TimedEvent & { kind: 'retry'; dependency: Dependency })
   | (TimedEvent & { kind: 'sample' })
 
 function workersFor(component: AalComponent): { workers: number | null; meanServiceMs: number } {
@@ -352,6 +395,19 @@ export function simulateStochastic(
   let completedRoots = 0
   let failedRoots = 0
   let timedOutCalls = 0
+  let retriedCalls = 0
+  let rejectedCalls = 0
+  let degradedRoots = 0
+  const bucketRetries = new Array<number>(bucketCount).fill(0)
+  const breakers = new Map<string, CircuitBreaker>()
+  const outcomes = new Map<string, ConnectionOutcome>()
+  for (const station of stations.values()) {
+    for (const edge of station.outgoing) {
+      if (edge.type !== 'synchronous') continue
+      outcomes.set(edge.id, { connectionId: edge.id, calls: 0, failed: 0, timedOut: 0, retries: 0, rejected: 0 })
+      if (edge.breaker) breakers.set(edge.id, new CircuitBreaker(edge.breaker))
+    }
+  }
 
   const measured = (t: number) => t >= warmupMs
 
@@ -386,6 +442,7 @@ export function simulateStochastic(
       if (measured(call.start)) {
         if (ok) {
           completedRoots++
+          if (call.degraded) degradedRoots++
           e2eLatencies.push(now - call.start)
         } else failedRoots++
       }
@@ -394,12 +451,55 @@ export function simulateStochastic(
   }
 
   const report = (call: Call, ok: boolean): void => {
-    if (call.reported || !call.parent) return
+    if (call.reported || !call.dependency) return
     call.reported = true
-    const parent = call.parent
+    const { parent, edge, tries } = call.dependency
+    breakers.get(edge.id)?.report(now, ok, call.trial)
+    const outcome = outcomes.get(edge.id)!
+    if (!ok && measured(now)) outcome.failed++
     if (parent.settled) return
-    if (!ok) settle(parent, false)
-    else if (--parent.pending === 0) settle(parent, true)
+    if (ok) {
+      parent.degraded ||= call.degraded
+      finishDependency(call.dependency, true)
+    } else if (tries <= edge.retries) {
+      const wait = edge.retryBackoffMs * 2 ** (tries - 1)
+      schedule({ kind: 'retry', time: now + wait * (0.5 + rng() / 2), dependency: call.dependency })
+    } else finishDependency(call.dependency, false)
+  }
+
+  const finishDependency = ({ parent, edge }: Dependency, ok: boolean): void => {
+    if (parent.settled) return
+    if (!ok && !edge.optional) {
+      settle(parent, false)
+      return
+    }
+    if (!ok) parent.degraded = true
+    if (--parent.pending === 0) settle(parent, true)
+  }
+
+  const tryDependency = (dependency: Dependency): void => {
+    if (dependency.parent.settled) return // the caller already failed for another reason
+    const { edge, target } = dependency
+    const outcome = outcomes.get(edge.id)!
+    const permission = breakers.get(edge.id)?.ask(now) ?? 'pass'
+    if (permission === 'reject') {
+      if (measured(now)) {
+        rejectedCalls++
+        outcome.rejected++
+      }
+      finishDependency(dependency, false)
+      return
+    }
+    dependency.tries++
+    if (dependency.tries > 1) {
+      bucketRetries[Math.min(bucketCount - 1, Math.floor(now / bucketMs))]!++
+      if (measured(now)) {
+        retriedCalls++
+        outcome.retries++
+      }
+    }
+    if (measured(now)) outcome.calls++
+    startCall(target, dependency, edge, permission === 'trial')
   }
 
   const beginService = (call: Call): void => {
@@ -414,10 +514,9 @@ export function simulateStochastic(
     schedule({ kind: 'serviceDone', time: now + serviceMs, call, serviceMs })
   }
 
-  const startCall = (station: Station, parent: Call | null, edge: SimEdge | null): void => {
-    const call: Call = { station, parent, pending: 0, start: now, settled: false, reported: false, root: parent === null && edge === null }
+  const startCall = (station: Station, dependency: Dependency | null, edge: SimEdge | null, trial = false): void => {
+    const call: Call = { station, dependency, pending: 0, start: now, settled: false, reported: false, root: edge === null, degraded: false, trial }
     if (measured(now)) station.arrivals++
-    if (parent && edge?.type === 'synchronous') parent.pending++
     if (edge && edge.type === 'synchronous' && edge.timeoutMs !== undefined) {
       schedule({ kind: 'timeout', time: now + edge.timeoutMs, call })
     }
@@ -448,17 +547,20 @@ export function simulateStochastic(
     if (next) beginService(next)
 
     if (call.settled) return // a sync dependency already failed it, or it timed out upstream
+    call.pending = 1 // stays open until every dependency has been started
     for (const edge of station.outgoing) {
       const target = stations.get(edge.to)
       if (!target) continue
       const n = sampleCalls(rng, edge.callsPerRequest)
       for (let i = 0; i < n; i++) {
-        if (edge.type === 'synchronous') startCall(target, call, edge)
-        else startCall(target, null, edge)
+        if (edge.type === 'synchronous') {
+          call.pending++
+          tryDependency({ parent: call, edge, target, tries: 0 })
+        } else startCall(target, null, edge)
         if (call.settled) return
       }
     }
-    if (call.pending === 0) settle(call, true)
+    if (--call.pending === 0) settle(call, true)
   }
 
   // Seed the event list.
@@ -490,9 +592,15 @@ export function simulateStochastic(
         break
       case 'timeout':
         if (!event.call.reported && !event.call.settled) {
-          if (measured(event.call.start)) timedOutCalls++
+          if (measured(event.call.start)) {
+            timedOutCalls++
+            outcomes.get(event.call.dependency!.edge.id)!.timedOut++
+          }
           report(event.call, false)
         }
+        break
+      case 'retry':
+        tryDependency(event.dependency)
         break
       case 'sample':
         for (const [id, station] of stations) queueSamples[id]!.push(station.queue.length)
@@ -556,6 +664,7 @@ export function simulateStochastic(
       p50Ms: sorted.length ? percentile(sorted, 50) : null,
       p95Ms: sorted.length ? percentile(sorted, 95) : null,
       p99Ms: sorted.length ? percentile(sorted, 99) : null,
+      retriesPerSecond: bucketRetries[b]! / bucketSeconds,
     })
   }
 
@@ -586,9 +695,16 @@ export function simulateStochastic(
       errorRate: offered > 0 ? failedRoots / offered : 0,
       droppedRequests,
       timedOutCalls,
+      retriedCalls,
+      rejectedCalls,
+      degradedRequests: degradedRoots,
       latency: e2e,
     },
     components,
+    outcomes: [...outcomes.values()].map((o) => {
+      const breaker = breakers.get(o.connectionId)
+      return breaker ? { ...o, breakerOpen: breaker.openings.map((w) => ({ fromSeconds: w.startMs / 1000, toSeconds: Math.min(w.endMs ?? simulatedMs, simulatedMs) / 1000 })) } : o
+    }),
     warnings,
     timeSeries: { bucketSeconds, buckets, queueDepth: queueSamples },
   }

@@ -8,8 +8,8 @@
  *    is up unless all are down: A_eff = 1 − (1 − A)^r.
  *  - A request needs every component it reaches over SYNCHRONOUS connections
  *    (fan-out calls all dependencies), so system availability is the product of
- *    A_eff over the components synchronously reachable from the entry. Async and
- *    replication connections decouple the caller and are excluded.
+ *    A_eff over the components synchronously reachable from the entry. Async,
+ *    replication, and optional connections decouple the caller and are excluded.
  *  - Clients (the user's device) and grouping/boundary components are not part of
  *    the serving path and are excluded.
  *  - SPOF: a component on that synchronous path with a single replica.
@@ -65,7 +65,7 @@ export function computeAvailability(doc: AalDocument, entryComponentId: string):
   while (stack.length) {
     const id = stack.pop()!
     for (const edge of graph.outgoing.get(id) ?? []) {
-      if (edge.type !== 'synchronous' || reachable.has(edge.to)) continue
+      if (edge.type !== 'synchronous' || edge.optional || reachable.has(edge.to)) continue
       reachable.add(edge.to)
       stack.push(edge.to)
     }

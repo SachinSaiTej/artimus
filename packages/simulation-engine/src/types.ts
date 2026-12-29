@@ -24,6 +24,8 @@ export interface ComponentMetrics {
   /** Response time Rc = S + Wq (ms); null when overloaded. */
   responseTimeMs: number | null
   status: ComponentStatus
+  /** Analytical mode: how much of the arrival rate is retries. Absent when there are none. */
+  retryRateRps?: number
 }
 
 export interface SimulationSummary {
@@ -52,9 +54,12 @@ export interface SimulationResult {
   summary: SimulationSummary
   components: ComponentMetrics[]
   warnings: SimulationWarning[]
+  /** Analytical mode: estimated tries per call on connections with retries. */
+  retries?: EdgeRetryEstimate[]
 }
 
 import type { Fault } from './faults'
+import type { EdgeRetryEstimate } from './retry-load'
 
 export interface SimulationOptions {
   /** Deterministic seed echoed into the result; reserved for a future stochastic mode. */

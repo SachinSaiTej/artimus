@@ -22,6 +22,8 @@ export interface ComponentConfig {
   availability?: number
   /** AAL 1.1 — max queued requests in stochastic mode; unset = unbounded. */
   queueCapacity?: number
+  /** AAL 1.2 — replaces the built-in price estimate for the whole component. */
+  monthlyCostUsd?: number
   [key: string]: unknown
 }
 
@@ -35,13 +37,30 @@ export interface AalComponent {
   metadata: Record<string, unknown>
 }
 
+/** AAL 1.2 — every field optional; `CIRCUIT_BREAKER_DEFAULTS` fills the gaps. */
+export interface CircuitBreakerConfig {
+  /** Share of failed calls that opens it, 0–1. */
+  failureThreshold?: number
+  windowSeconds?: number
+  minimumCalls?: number
+  openSeconds?: number
+  [key: string]: unknown
+}
+
 export interface ConnectionConfig {
   latencyMs?: number
   capacityRps?: number
   requestRatePerSec?: number
   payloadSizeBytes?: number
   timeoutMs?: number
+  /** Extra tries after a timeout, drop, or outage (synchronous connections). */
   retries?: number
+  /** AAL 1.2 — wait before the first retry (default 100); doubles for each further one. */
+  retryBackoffMs?: number
+  /** AAL 1.2 — the caller carries on without this dependency when it fails. */
+  optional?: boolean
+  /** AAL 1.2 — present = on; `{}` uses the defaults. */
+  circuitBreaker?: CircuitBreakerConfig
   [key: string]: unknown
 }
 
