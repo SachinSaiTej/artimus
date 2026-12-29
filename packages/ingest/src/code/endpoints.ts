@@ -44,7 +44,9 @@ export function javaMapping(annotations: readonly AnnotationFact[]): { methods: 
   return micronaut ? { methods: [micronaut.name.toUpperCase()], path: pathString(micronaut), line: micronaut.line } : undefined
 }
 
-const pathString = (a: AnnotationFact | undefined): string => a?.strings.find((s) => !/^[\w.+*-]+\/[\w.+*-]+(;.*)?$/.test(s) || s.startsWith('/')) ?? ''
+/** `produces = "text/html"` next to the path. `pets/visits` has the same shape, so only real families count. */
+const MEDIA_TYPE = /^(application|audio|font|image|message|model|multipart|text|video|\*)\//
+const pathString = (a: AnnotationFact | undefined): string => a?.strings.find((s) => !MEDIA_TYPE.test(s)) ?? ''
 
 const annotationsOf = (file: FileFacts, id: string): AnnotationFact[] => file.annotations.filter((a) => a.on === id)
 

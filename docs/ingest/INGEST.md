@@ -186,3 +186,21 @@ Compose files, Kubernetes overlays, and release bundles often repeat one system.
 A set of components that mostly repeats another is folded into it; compose files
 for tests are skipped. Otherwise equal names stay separate (two services may each
 have a `db`).
+
+### Accuracy on real repositories
+
+Measured 2026-12-29 against lists written by reading the source, at pinned commits:
+
+| Repository | APIs | Connections in code | Paths checked |
+|---|---|---|---|
+| fastapi/full-stack-fastapi-template | 23 of 23, 0 extra | 2 of 2, 0 extra | 3 of 3 |
+| spring-petclinic/spring-petclinic-microservices | 16 of 16, 0 extra | 10 of 10, 0 extra | 3 of 3 |
+
+Two well-structured projects do not prove every codebase works. The rules were
+also adjusted while looking at these and six other public repositories, so expect
+new repositories to do somewhat worse. To repeat the check:
+`npm run accept -w @artimus/ingest -- <folder with both clones>` (it prints the
+clone commands).
+
+One known gap in PetClinic: the chat API lets the AI model call back into other
+services at run time. Those connections are shown, but not as part of that API's path.
