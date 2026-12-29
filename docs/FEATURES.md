@@ -8,7 +8,19 @@ A snapshot of what the application does today. All features are **local-first**
 - Projects: create, rename, duplicate, archive / unarchive, show-archived toggle.
 - Architectures within a project: create (blank), open, rename, delete.
 - **Load sample** — one click seeds a realistic e-commerce checkout model.
-- **Import** an AAL `.json` file (validated); **export** from the editor.
+- **Auto-layout** (canvas, top right) — ELK layered layout, left to right along
+  connections, no overlaps; one undo step. ELK loads on first click.
+- **Templates** — "New from template" gallery with the six PRD systems (e-commerce
+  platform, URL shortener, social feed, ride-hailing, video streaming, order
+  management). Each ships with a peak-traffic scenario that runs unsaturated, so
+  Simulate works immediately. Copies live in `examples/templates/`.
+- **Import** an AAL `.json` file (validated). The editor's **Export** menu offers:
+  - **AAL JSON** — `<system-name>.aal.json`, the current document *including
+    unsaved edits* and live node positions. Re-imports losslessly.
+  - **PNG / SVG image** — the *whole* diagram (not just the visible viewport) with
+    whatever overlay is on screen: simulation heat, faults, compare tints, SPOF
+    tags. PNG is 2× (scaled down for very large diagrams); `html-to-image` is
+    loaded only when you export an image.
 - Cards show component/connection counts and last-updated time.
 - Empty/error states throughout.
 
@@ -45,6 +57,22 @@ A snapshot of what the application does today. All features are **local-first**
 - Zod schema, validation, parse/serialize, JSON Schema export. Full docs in
   `docs/aal/`; tutorial in `LEARNME.md`.
 
+## Ingestion (Phase 2, CLI)
+
+- `npm run ingest -- <dir> -o out.aal.json` turns a repository into an AAL
+  document (read-only; never runs repo code; never copies env values; no AI).
+- **Python and Java source:** services, APIs, databases, queues, outside systems,
+  the calls between them, and the path of every API across services.
+- docker-compose, Kubernetes manifests, and Terraform (AWS + common GCP/Azure). Typed by a data-driven
+  rule table, with provenance (`metadata.source`: file, line, confidence,
+  evidence) on every entity, shown in the Inspector. See `docs/ingest/INGEST.md`.
+- **API paths in the editor:** the **APIs** button lists every API found in the code.
+  Selecting one enlarges the components on its path, highlights their connections,
+  dims the rest, and lists each step with file and line, plus anything that could
+  not be followed. Esc or empty canvas resets. View only: never an edit.
+- `--merge previous.aal.json` re-ingests into a hand-edited document: your edits
+  win, new services are added, vanished ones are marked STALE (never deleted).
+
 ## Simulation (analytical engine)
 
 - **Deterministic** steady-state model — same inputs → same result.
@@ -58,6 +86,20 @@ A snapshot of what the application does today. All features are **local-first**
 - **Canvas overlay** colors nodes by utilization with a ρ badge.
 - **Load-sweep chart**: throughput vs arrival rate with the saturation point.
 - **Baseline comparison**: deltas against a prior run.
+
+## Simulation (stochastic engine, M9)
+
+- **Analytical | Stochastic** toggle in the Simulate panel. Stochastic is a seeded,
+  request-level discrete-event simulation run in a Web Worker on **Run**.
+- Shows **p50/p95/p99** latency, **error rate**, **dropped** requests (bounded
+  `queueCapacity`), **timed-out** calls (connection `timeoutMs`), and per-second
+  charts of latency, throughput, errors and queue depth.
+- **Timed failures**: give a failure a start time and duration to watch the
+  system degrade and recover; the window is shaded on every chart.
+- Duration and seed inputs; same seed ⇒ identical run; an "Inputs changed" note
+  when the shown run is out of date. Saving a scenario in stochastic mode stores
+  its seed and duration.
+- Model and how it differs from analytical: `docs/simulation/SIMULATION_MODEL.md`.
 - **Scenarios**: save the current workload + faults as a named scenario on the
   AAL document (exports/imports with it); apply or delete.
 - **Run history**: persist each run's config + summary; re-apply a past run's
@@ -79,7 +121,7 @@ A snapshot of what the application does today. All features are **local-first**
 
 - Monorepo (npm workspaces): `apps/web`, `packages/aal-spec`,
   `packages/simulation-engine`.
-- **116 tests** (73 web + 14 aal-spec + 29 engine), typecheck, and an
+- Unit tests in all three packages, Playwright e2e smoke tests, typecheck, and an
   architecture-boundary check — all via `npm run verify`.
 - Static SPA build; Vercel deploy config (`vercel.json`).
 - `SECURITY.md` + `docs/performance/PERFORMANCE_BASELINE.md`.
@@ -87,6 +129,5 @@ A snapshot of what the application does today. All features are **local-first**
 ## Not in Phase 1 (deferred, by design)
 
 - Cloud backend (FastAPI + Postgres) — seam reserved (`ArtimusRepository`).
-- Stochastic / time-stepped simulation and temporal auto-recovery.
 - Any AI/LLM features (Phase 3).
 - Catalogue capacity/latency accuracy pass from vendor docs.

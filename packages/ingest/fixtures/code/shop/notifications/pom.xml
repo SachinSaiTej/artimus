@@ -1,0 +1,7 @@
+<project>
+  <artifactId>notifications</artifactId>
+  <dependencies>
+    <dependency><groupId>g</groupId><artifactId>spring-kafka</artifactId></dependency>
+    <dependency><groupId>g</groupId><artifactId>spring-boot-starter-mail</artifactId></dependency>
+  </dependencies>
+</project>

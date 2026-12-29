@@ -19,10 +19,13 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
   const simColor = sim ? (sim.utilization === null ? '#64748b' : STATUS_COLOR[sim.status]) : null
   const outage = data.fault === 'outage'
   const impacted = data.fault === 'impacted'
-  const ring = data.invalid ? '#f87171' : (simColor ?? accent)
+  const diffColor = data.diff === 'added' ? '#34d399' : data.diff === 'changed' ? '#fbbf24' : null
+  const onPath = data.path === 'on'
+  const ring = diffColor ?? (data.invalid ? '#f87171' : (simColor ?? accent))
 
   return (
     <div
+      data-path={data.path}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -36,16 +39,21 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
         borderLeft: `3px solid ${simColor ?? accent}`,
         background: 'var(--color-surface)',
         color: 'var(--color-foreground)',
-        opacity: outage ? 0.55 : 1,
+        opacity: data.path === 'off' ? 0.18 : outage ? 0.55 : 1,
+        transform: onPath ? 'scale(1.1)' : undefined,
         fontFamily: 'var(--font-sans)',
-        boxShadow: selected
+        boxShadow: onPath
+          ? '0 0 0 2px var(--color-accent), 0 10px 24px rgba(0,0,0,.5)'
+          : selected
           ? `0 0 0 2px ${ring}, 0 6px 16px rgba(0,0,0,.45)`
+          : diffColor
+            ? `0 0 0 2px ${diffColor}, 0 1px 2px rgba(0,0,0,.4)`
           : data.invalid
             ? '0 0 0 1px #f87171, 0 1px 2px rgba(0,0,0,.4)'
             : simColor
               ? `0 0 0 1px ${simColor}, 0 1px 2px rgba(0,0,0,.4)`
               : '0 1px 2px rgba(0,0,0,.4)',
-        transition: 'box-shadow .12s ease',
+        transition: 'box-shadow .12s ease, opacity .18s ease, transform .18s ease',
       }}
     >
       <Handle type="target" position={Position.Left} style={handleStyle} />
@@ -67,6 +75,30 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
         <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.3 }}>{data.name}</span>
         <span style={{ fontSize: 10.5, color: 'var(--color-subtle)', letterSpacing: 0.2 }}>
           {categoryLabel}
+          {data.spof && (
+            <span
+              title="Single point of failure: every request depends on it and it has one replica"
+              style={{ marginLeft: 6, fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#fb923c' }}
+            >
+              SPOF
+            </span>
+          )}
+          {data.unused && (
+            <span
+              title="The code can call this, but no API or job was found that does."
+              style={{ marginLeft: 6, fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--color-muted)' }}
+            >
+              UNUSED?
+            </span>
+          )}
+          {data.stale && (
+            <span
+              title="Not found in the source on the last ingest. Delete it if it is gone."
+              style={{ marginLeft: 6, fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#fbbf24' }}
+            >
+              STALE
+            </span>
+          )}
         </span>
       </span>
       {outage ? (

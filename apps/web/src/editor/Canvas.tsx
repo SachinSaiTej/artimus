@@ -4,7 +4,7 @@
  * model mutations. Node move/create/connect/delete are handled here as view
  * events and reflected into the AAL doc by the parent's callbacks.
  */
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   ReactFlow,
   Background,
@@ -20,7 +20,7 @@ import {
   type OnSelectionChangeParams,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Trash2, Copy } from 'lucide-react'
+import { Trash2, Copy, Network } from 'lucide-react'
 import { ComponentNode } from './ComponentNode'
 import { EDITOR_DND_MIME } from './presentation'
 import type { ComponentNode as ComponentNodeType } from './aal-mapping'
@@ -53,26 +53,46 @@ export function Canvas({
   onNodesChange,
   onEdgesChange,
   onConnect,
-  onNodesDelete,
-  onEdgesDelete,
+  onBeforeDelete,
   onSelectionChange: onSelectionChangeProp,
   onNodeDragStart,
   onAddComponent,
   onDuplicateNodes,
+  onAutoLayout,
+  onPaneClick,
+  focusIds,
 }: {
   nodes: ComponentNodeType[]
   edges: Edge[]
   onNodesChange: OnNodesChange<ComponentNodeType>
   onEdgesChange: OnEdgesChange
   onConnect: OnConnect
-  onNodesDelete: (deleted: ComponentNodeType[]) => void
-  onEdgesDelete: (deleted: Edge[]) => void
+  /** Applies the deletion as a validated command; resolves false to veto it. */
+  onBeforeDelete: (params: { nodes: ComponentNodeType[]; edges: Edge[] }) => Promise<boolean>
   onSelectionChange: (selection: { nodes: string[]; edges: string[] }) => void
   onNodeDragStart: () => void
   onAddComponent: (type: string, position: { x: number; y: number }) => void
   onDuplicateNodes: (ids: string[]) => void
+  /** Re-arrange every component; resolves true when positions changed. */
+  onAutoLayout?: () => Promise<boolean>
+  onPaneClick?: () => void
+  /** Bring these components into view whenever the set changes. */
+  focusIds?: ReadonlySet<string>
 }) {
-  const { screenToFlowPosition, deleteElements } = useReactFlow()
+  const { screenToFlowPosition, deleteElements, fitView } = useReactFlow()
+  useEffect(() => {
+    if (focusIds?.size) void fitView({ nodes: [...focusIds].map((id) => ({ id })), padding: 0.2, maxZoom: 1, duration: 300 })
+  }, [focusIds, fitView])
+  const [layingOut, setLayingOut] = useState(false)
+  const autoLayout = useCallback(async () => {
+    if (!onAutoLayout) return
+    setLayingOut(true)
+    try {
+      if (await onAutoLayout()) requestAnimationFrame(() => void fitView({ padding: 0.3, maxZoom: 1, duration: 300 }))
+    } finally {
+      setLayingOut(false)
+    }
+  }, [onAutoLayout, fitView])
   const [selection, setSelection] = useState<{ nodes: string[]; edges: string[] }>({
     nodes: [],
     edges: [],
@@ -131,14 +151,15 @@ export function Canvas({
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
-        onNodesDelete={onNodesDelete}
-        onEdgesDelete={onEdgesDelete}
+        onBeforeDelete={onBeforeDelete}
         onSelectionChange={onSelectionChange}
         onNodeDragStart={onNodeDragStart}
+        onPaneClick={onPaneClick}
         nodeTypes={nodeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
         colorMode="dark"
         deleteKeyCode={['Backspace', 'Delete']}
+        minZoom={0.15}
         fitView
         fitViewOptions={{ padding: 0.3, maxZoom: 1 }}
         proOptions={{ hideAttribution: true }}
@@ -147,6 +168,27 @@ export function Canvas({
         <Controls showInteractive={false} />
         <MiniMap pannable zoomable style={{ background: 'var(--color-surface)' }} />
       </ReactFlow>
+
+      {onAutoLayout && nodes.length > 1 && (
+        <button
+          type="button"
+          onClick={() => void autoLayout()}
+          disabled={layingOut}
+          title="Arrange components left to right along their connections (undoable)"
+          style={{
+            ...toolbarButtonStyle,
+            position: 'absolute',
+            top: 14,
+            right: 14,
+            zIndex: 5,
+            color: 'var(--color-foreground)',
+            opacity: layingOut ? 0.6 : 1,
+          }}
+        >
+          <Network size={15} />
+          {layingOut ? 'Arranging…' : 'Auto-layout'}
+        </button>
+      )}
 
       {selectedCount > 0 && (
         <div

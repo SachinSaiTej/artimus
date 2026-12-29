@@ -11,26 +11,25 @@
     "test:watch": "vitest",
     "lint": "oxlint",
     "check:boundaries": "node scripts/check-boundaries.mjs",
-    "verify": "npm run check:boundaries && npm run typecheck && npm run test",
-    "preview": "vite preview"
+    "verify": "npm run check:boundaries && npm run typecheck && npm run typecheck:e2e && npm run test",
+    "preview": "vite preview",
+    "typecheck:e2e": "tsc -p e2e",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@artimus/aal-spec": "*",
-    "@tldraw/tlschema": "^5.2.5",
+    "@artimus/layout": "*",
+    "@artimus/simulation-engine": "*",
     "@xyflow/react": "^12.12.1",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
+    "html-to-image": "1.11.11",
     "idb": "^8.0.0",
     "lucide-react": "^1.28.0",
     "react": "^19.2.7",
-    "react-dom": "^19.2.7",
-    "tailwind-merge": "^3.6.0",
-    "tldraw": "^5.2.5",
-    "zod": "^4.4.3",
-    "zustand": "^5.0.14",
-    "@artimus/simulation-engine": "*"
+    "react-dom": "^19.2.7"
   },
   "devDependencies": {
+    "@artimus/ingest": "*",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^24.13.2",
     "@types/react": "^19.2.17",

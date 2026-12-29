@@ -1,5 +1,7 @@
 # Artimus
 
+[![CI](https://github.com/SachinSaiTej/artimus/actions/workflows/ci.yml/badge.svg?branch=phase-2)](https://github.com/SachinSaiTej/artimus/actions/workflows/ci.yml)
+
 > **A flight simulator for system design — Design it. Load it. Break it. Explain it.**
 
 **System Design & Architecture Engineering Platform.** Visually model software
@@ -59,6 +61,9 @@ Building further? Start at [PHASE_HANDOFF.md](PHASE_HANDOFF.md) (the on-ramp to
 Phase 2 codebase intelligence and Phase 3 AI assistance).
 
 ## Develop
+
+Requires **Node ≥ 22.12** (`nvm use` reads `.nvmrc`). Older Node 22 silently
+skips Vite/rolldown native bindings and the build fails.
 
 ```bash
 npm install

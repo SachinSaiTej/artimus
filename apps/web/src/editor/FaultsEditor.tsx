@@ -12,6 +12,7 @@ export function FaultsEditor({
   onAdd,
   onRemove,
   onClear,
+  timed = false,
 }: {
   faults: Fault[]
   components: { id: string; name: string }[]
@@ -20,10 +21,14 @@ export function FaultsEditor({
   onAdd: (fault: Fault) => void
   onRemove: (index: number) => void
   onClear: () => void
+  /** Stochastic mode: offer a start time and duration so recovery shows over time. */
+  timed?: boolean
 }) {
   const [kind, setKind] = useState<FaultKind>('component_outage')
   const [target, setTarget] = useState('')
   const [magnitude, setMagnitude] = useState('')
+  const [startAt, setStartAt] = useState('')
+  const [lasts, setLasts] = useState('')
 
   const targetsAreConnections = kind === 'connection_outage'
   const targetOptions = targetsAreConnections
@@ -39,6 +44,12 @@ export function FaultsEditor({
       fault = { kind, targetId: t, remainingFraction: Math.min(1, Math.max(0, num)) }
     } else if (kind === 'latency_increase' && Number.isFinite(num) && magnitude !== '') {
       fault = { kind, targetId: t, factor: 1, addMs: Math.max(0, num) }
+    }
+    if (timed) {
+      const start = Number(startAt)
+      const duration = Number(lasts)
+      if (startAt !== '' && Number.isFinite(start) && start >= 0) fault = { ...fault, startSeconds: start }
+      if (lasts !== '' && Number.isFinite(duration) && duration > 0) fault = { ...fault, durationSeconds: duration }
     }
     onAdd(fault)
     setMagnitude('')
@@ -135,6 +146,28 @@ export function FaultsEditor({
             onChange={(e) => setMagnitude(e.target.value)}
             style={inputStyle}
           />
+        )}
+        {timed && (
+          <div style={{ display: 'flex', gap: 6 }}>
+            <input
+              type="number"
+              min={0}
+              aria-label="Starts at (seconds)"
+              placeholder="starts at (s, default 0)"
+              value={startAt}
+              onChange={(e) => setStartAt(e.target.value)}
+              style={inputStyle}
+            />
+            <input
+              type="number"
+              min={0}
+              aria-label="Lasts (seconds)"
+              placeholder="lasts (s, default: all)"
+              value={lasts}
+              onChange={(e) => setLasts(e.target.value)}
+              style={inputStyle}
+            />
+          </div>
         )}
         <button type="button" onClick={add} style={addBtn}>
           <Plus size={14} /> Add failure

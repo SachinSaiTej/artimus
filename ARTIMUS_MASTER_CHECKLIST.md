@@ -31,9 +31,9 @@
 | **M5** — Simulation dashboard (§19) | ✅ Done | In-editor Simulate mode: workload controls, canvas utilization overlay, metrics, load-sweep chart, drill-down, baseline compare. 57 web tests. | merged to `main` |
 | **M6** — Failure & recovery (§20) | ✅ Done | Fault injection as AAL document transforms (component/connection outage, capacity degradation, latency increase), run on degraded doc, baseline-vs-healthy compare, canvas DOWN/impacted overlay. 7 engine + 8 web fault tests. | merged to `main` |
 | **M7** — Hardening & public demo (§21) | ✅ Done | "Load sample" demo data, empty/error states, perf baseline doc, SECURITY.md, README rewrite, Vercel deploy config (`npm run build` verified). 67 web + 29 engine tests. | merged to `main` |
-| **M8** — Foundations (§35) | ⬜ Not started | Legacy cleanup, CI, Playwright smoke, `applyCommand`, `diffDocuments`, explanation interface, code-split | — |
-| **M9** — Learner I (§36) | ⬜ Not started | Templates, PNG/SVG export, stochastic mode, availability + SPOF | — |
-| **M10** — Phase 2: Ingestion (§37) | ⬜ Not started | Auto-layout, `packages/ingest` CLI: compose → k8s → Terraform, provenance + merge | — |
+| **M8** — Foundations (§35) | ✅ Complete — owner verified 2026-12-29 | Legacy cleanup, CI, Playwright smoke, `applyCommand`, `diffDocuments`, explanation interface, code-split | `phase-2` |
+| **M9** — Learner I (§36) | ✅ Complete — owner verified 2026-12-29 | Templates, PNG/SVG export, stochastic mode, availability + SPOF | — |
+| **M10** — Phase 2: Codebase intelligence (§37) | ✅ Complete — owner verified 2026-12-29 | Python + Java source and compose / k8s / Terraform → components, connections, API paths; APIs view in the editor; re-ingest merge. No AI. Owner test list: `docs/TESTING_GUIDE.md`. |
 | **M11** — Learner II (§38) | ⬜ Not started | Retries/timeouts/breakers, cost model, challenge mode, share links | — |
 | **M12** — Phase 3: AI (§39) | ⬜ Not started | FastAPI + Claude, client-run tools, BYOK, evals + tracing | — |
 
@@ -97,7 +97,7 @@ behave under traffic, capacity constraints, and failures.
 -   [ ] **Phase 1 --- Visual Architecture Engineering:** Create and edit
     architectures, validate them, simulate traffic and failures, and
     inspect system behaviour.
--   [ ] **Phase 2 --- Codebase Intelligence:** Ingest an existing
+-   [x] **Phase 2 --- Codebase Intelligence:** Ingest an existing
     codebase and map components, dependencies, and end-to-end flows.
 -   [ ] **Phase 3 --- AI-assisted Architecture Engineering:** Generate,
     explain, modify, compare, and improve architectures using AI.
@@ -335,7 +335,7 @@ routing, concurrency, retries, timeouts, and metric assumptions.
 
 ### 3.9 Import and export
 
--   [ ] Export canonical AAL JSON.
+-   [x] Export canonical AAL JSON.
 -   [ ] Import AAL JSON.
 -   [ ] Validate before import.
 -   [ ] Show useful parse errors.
@@ -735,7 +735,7 @@ When using this Markdown file outside the attached bundle, keep the
 -   [ ] **FR-03 Connect components:** Directed relationship renders and
     validates.
 -   [ ] **FR-04 Save/reload:** Round-trip preserves the semantic model.
--   [ ] **FR-05 Import/export:** Exported JSON validates and re-imports
+-   [x] **FR-05 Import/export:** Exported JSON validates and re-imports
     equivalently.
 -   [ ] **FR-06 Validate architecture:** Issues include severity, stable
     code, message, and affected entity IDs.
@@ -1123,7 +1123,36 @@ was blocked (Artimus requires deletion — lift it); vendor-ish node types
 | Diff semantics | **Decided** | `diffDocuments(a, b, { includeLayout? })` → `{ added, removed, changed: [{ id, kind, fieldPaths: [{ path, before, after }] }] }`; match by ID; position-only changes ignored by default. |
 | Per-milestone design | **Decided** | Detailed internals (stochastic semantics, cost data source, challenge grading, Phase 3 workflow order + evals) settled by a short grilling at each milestone start, recorded here. |
 
+#### Decision addendum — 2026-12-25 (grilling, round 6 — rest of Phase 2)
+
+| Decision | Status | Notes |
+|---|---|---|
+| Execution | **Decided** | Remaining M8 slices, M9, M10 built back-to-back on `phase-2` (branch per slice, CI green before next); one consolidated test list at the end; owner ticks and merges `phase-2` → `main`. |
+| Diff UI | **Decided** | Snapshots panel "Compare to current": added/removed/changed list (field before → after); canvas tints added (green) / changed (amber) while open. |
+| Stochastic semantics | **Decided** | Request-level DES, Poisson arrivals, seeded. Component = c parallel workers, c = max(1, round(capacityRps × processingLatencyMs / 1000)); exponential service, mean = processingLatencyMs. Sync fan-out parallel wait-all (mirrors analytical); async fire-and-forget. 60 s sim, 10 % warm-up, 1 s buckets; Web Worker; event cap + warning. Analytical unchanged (M/M/1, conservative); divergence documented. |
+| AAL 1.1 | **Decided** | Optional: component `replicas` (int ≥ 1, availability only; `capacityRps` stays total), `availability` (0–1, per-type default), `queueCapacity` (default unbounded; drops when full); connection `timeoutMs` → timeouts count as errors (stochastic); fault `startSeconds`/`durationSeconds` (temporal recovery). |
+| Availability & SPOF | **Decided** | A_eff = 1 − (1 − A)^replicas (independent, perfect failover); system = product over components sync-reachable from entry; SPOF = sync-reachable with replicas = 1. Defaults (assumptions): client/DNS/CDN/object storage 0.9999 · LB/gateway/queue/stream 0.9995 · service/worker/DBs/cache 0.999. |
+| Templates | **Decided** | Six PRD systems bundled + in `examples/`, dashboard "New from template", each with a scenario; CI checks validate + simulate. |
+| Image export | **Decided** | `html-to-image`; Export menu: AAL JSON / PNG / SVG; full diagram incl. current overlay. |
+| Auto-layout | **Decided** | `elkjs` layered L→R in new `@artimus/layout`; lazy-loaded in the editor; Auto-layout = one undo step (batch of `moveComponent`). |
+| Ingest CLI | **Decided** | `packages/ingest`, unpublished; `npm run ingest -- <dir> -o out.aal.json [--merge prev.aal.json]`. compose (`yaml`), k8s raw manifests (workloads/Service/Ingress/HPA), Terraform via own HCL block scanner (AWS + common GCP/Azure); infra-only resources ignored; Helm/Kustomize out of scope. |
+| Re-ingest merge | **Decided** | Match by provenance key; manual edits win; new entities added; vanished → `metadata.ingest.stale = true` + `INGEST_STALE` warning. Never delete. |
+| Fixtures | **Decided** | 3 awesome-compose stacks + microservices-demo k8s + one small Terraform example; trimmed; source/commit/license README. |
+| Phase 2 done | **Decided** | Manifest ingestion + written source-language recommendation (owner decides; no source parser in Phase 2). |
+
 ------------------------------------------------------------------------
+
+#### Decision addendum — 2026-12-29 (round 7 — Phase 2 scope correction)
+
+| Decision | Status | Detail |
+|---|---|---|
+| Phase 2 "done" | **Decided (supersedes round 6)** | Manifest ingestion alone is not Phase 2. Source code → components, dependencies, end-to-end flows is required. |
+| Languages | **Decided** | **Python and Java first.** Other languages later; files in them are reported as not read, never silently dropped. |
+| Code graph | **Decided** | Artimus owns a small versioned code graph (Phase 4's HLD→LLD zoom reads the same graph). The system diagram is a summary of it. |
+| SpannerCG | **Deferred to Phase 4** | To be explored there (Phase 4 scope §4.2), not in Phase 2. |
+| API path view | **Decided** | Click an API → its path is enlarged and highlighted, the rest dims. Part of Phase 2. |
+| Multi-repo projects | **Later** | One repository with several services is shown end to end in Phase 2. Grouping several repositories into one project is backlog (§34.8). |
+| Boundary with Phase 4 | **Decided** | Phase 2: graph, system design, flows. Phase 4: semantic zoom, class/method views, sequence diagrams, impact analysis. |
 
 # PART I --- LEARNING & SCOPE CONTROL
 
@@ -1311,7 +1340,7 @@ Phase 1 is complete only when a user can:
 -   [ ] Connect components.
 -   [ ] Validate the architecture.
 -   [ ] Save and reload it.
--   [ ] Export and import AAL JSON.
+-   [x] Export and import AAL JSON.
 -   [ ] Configure a workload scenario.
 -   [ ] Run a deterministic simulation.
 -   [ ] Inspect global metrics.
@@ -1359,6 +1388,33 @@ Use this section to record meaningful progress over time.
 | 2026-12-20 | M7 Hardening & public demo | Dashboard "Load sample" (bundled e-commerce AAL, validated through the import boundary) + richer empty state; `vercel.json` static-SPA deploy (build verified); `SECURITY.md`; `docs/performance/PERFORMANCE_BASELINE.md`; README rewrite; root `build`/`verify` scripts; `docs/TESTING_GUIDE.md`, `docs/FEATURES.md`, `AI_HANDOFF.md`. | **67 web + 14 aal-spec + 29 engine = 110** tests pass; typecheck + boundary clean; `npm run build` succeeds. | Phase 1 complete. Push + connect Vercel when the user is ready; Phase 2 candidates in `AI_HANDOFF.md` §8. |
 | 2026-12-23 | PRD gap closure | Closed the remaining product gaps found in a PRD audit (3 branches merged to `main`): (1) searchable palette + component duplication (⌘D) [§3.2]; (2) snapshot/version-history UI wiring the existing seam [§3.1, FR-11]; (3) simulation scenarios (on the AAL doc) + persisted run history (new `SimulationRun` entity, IndexedDB schema v2) [§3.1]. Added `docs/VISION_AND_ROADMAP.md` (Phase 1→2→3 + §13 AI-readiness interface map). Remaining §3 gaps (percentile/drop-rate/time-series/queue-depth) are the deliberate analytical-vs-discrete-event deferral → future stochastic mode. | **73 web + 14 aal-spec + 29 engine = 116** tests pass; typecheck + boundary clean; `npm run build` succeeds. | Phase 1 scope substantially complete. Next: extract the §13 command interface, then Phase 2 (codebase intelligence). |
 | 2026-12-23 | Positioning & future scope | Grilling round 1: motto, primary persona (learners/interview), project goal (portfolio + learning) recorded in PART H; personal Part I sections moved to gitignored `PERSONAL_NOTES.md`; original brief gitignored; future-scope backlog added as PART L §34. | Docs only. | Grilling round 2 → `chore/remove-legacy` → command interface. |
+| 2026-12-23 | M8 slice 1 — remove legacy | Deleted unreachable pre-AAL tree (39 src files: spike, tldraw adapter, old canvas/store/parser/models/types/renderer, persistence demo), `spike.html`, `persistence.html`, stale `apps/web/{HANDOFF.md,package-lock.json}`; uninstalled tldraw, @tldraw/tlschema, zustand, cva, clsx, tailwind-merge, direct zod. Boundary check repurposed: storage (`idb`) confined to `src/persistence/`. Docs point at PART M + `phase-2` branching. | `npm run verify`: 73 web + 14 aal-spec + 29 engine = 116 pass; build OK (bundle unchanged — dead code was already tree-shaken; slice 7 addresses size). | M8 slice 2 — CI (GitHub Actions). |
+| 2026-12-23 | M8 slice 2 — CI | `.github/workflows/ci.yml`: on push to `main`/`phase-2`, PRs, manual — Node 22, `npm ci`, `npm run verify`, `npm run build`, upload `dist`. Found + fixed a pre-existing broken lockfile (missing `idb`; no rolldown/Tailwind native bindings — npm/cli#4828) by regenerating it (minor in-range bumps: esbuild 0.28, rollup 4.71, postcss 8.5.35). Added `.nvmrc`; documented Node ≥ 22.12. | Clean `npm ci` + verify (116 pass) + build on Node 22.24 locally; first GitHub run on `phase-2` push. | M8 slice 3 — Playwright smoke. |
+| 2026-12-23 | M8 slice 3 — E2E smoke | Playwright (`apps/web/e2e/`), 5 flows vs the production build: load sample; palette DnD + connect + save + reload; simulate metrics; component outage → DOWN; import boundary (invalid rejected, valid opens). Typechecked via `typecheck:e2e` (part of `verify`); CI installs Chromium and runs after build, uploads report on failure. Found: **no export control in the UI** (`exportArchitectureJson` unwired; PRD §3.9; FEATURES.md corrected) — export flow uncovered until wired. | 5/5 pass; 30/30 with `--repeat-each=6`; mutation check (broke DOWN label) → test fails as expected. | Wire export UI (proposed) → M8 slice 4 `applyCommand`. |
+| 2026-12-23 | Export AAL JSON (PRD §3.9 gap) | Editor top-bar **Export** button: downloads the current doc incl. unsaved edits + live positions as `<slug>.aal.json` via `exportArchitectureJson`; pure `exportFileName` (slug from system name → id → `architecture`); `downloadTextFile` browser helper. FEATURES/TESTING_GUIDE updated. | 4 new unit tests (77 web); new e2e export → re-import round-trip (6/6; 30/30 with `--repeat-each=5`); visual check of top bar at 1280px. | M8 slice 4 — `applyCommand`. |
+| 2026-12-23 | M8 slice 4 — command interface | `@artimus/aal-spec`: `applyCommand` (13 ops incl. all-or-nothing `batch`), `checkAalDocument` (Zod structural + semantic, entity-scoped messages), builders (`createComponent`, `duplicateComponent`, `uniqueName`) moved from the web app. Policy: reject unknown entities and *introduced* errors; pre-existing errors never block; warnings pass. Editor: single `dispatch`; no inline doc edits remain; deletion via `onBeforeDelete` batch (veto on reject); rejection banner; live validation now also shows structural errors. **Bug fixed:** unchanged inspector re-commit on blur created an undo step (first Undo did nothing) — no-op commands now skipped. `SCENARIO_BAD_ENTRY` message names the scenario. Docs: `docs/aal/COMMANDS.md`. | aal-spec 14→49 tests (35 command/builder; 3 mutation checks caught); web 73; e2e 8/8 (new: refused delete, inspector undo), 32/32 with `--repeat-each=4`; no-op fix mutation-checked. | M8 slice 5 — `diffDocuments`. |
+| 2026-12-25 | M8 slice 5 — AAL diff | `diffDocuments` + `componentChangeSets` in `@artimus/aal-spec` (id-matched, leaf field paths, layout ignored by default). Snapshots panel **Compare** → `DiffView` (added/removed/changed before → after) + canvas rings (added green, changed amber; take precedence over the selection ring). Docs: `docs/aal/DIFF.md`. | 8 diff tests (aal-spec 57); e2e 9/9 (new: snapshot compare); tint assertion mutation-checked (first version passed by coincidence — data accent is also amber — fixed). | Slice 6 — explanations. |
+| 2026-12-25 | M8 slice 6 — explanations | Engine: `METRIC_DEFINITIONS`, `MODEL_ASSUMPTIONS`, `explainComponent(doc, result, id, { faults })` → inflows with shares, substituted formulas, plain-language reasons (overload + fix, queueing multiplier, bottleneck rank, fan-in, uncapped, unreachable). Result contract unchanged (derived post-run). UI: drill-down **Why / Load comes from / Calculation**, hover definitions on metric labels, collapsible model assumptions. | 6 engine tests (35); e2e 10/10 (new: explanation); visual check of drill-down. | Slice 7 — code-split. |
+| 2026-12-25 | M8 slice 7 — code-split (M8 complete) | `EditorApp` lazy-loaded via `React.lazy` + `Suspense` ("Loading editor…"). Initial JS 348 kB (105 kB gzip) + editor chunk 261 kB (81 kB gzip), was one 593 kB chunk; Vite >500 kB warning gone. Perf baseline doc updated. | verify + e2e 10/10 against the split production build. | **M9** — templates. |
+| 2026-12-25 | M9 slice 1 — AAL 1.1 + availability/SPOF | AAL **1.1** (additive): component `replicas`, `availability`, `queueCapacity`; fault `startSeconds`/`durationSeconds`; catalogue per-type assumed availability + `baseAvailabilityOf`; JSON Schema regenerated; spec changelog. Engine `computeAvailability` (Π of 1 − (1 − A)^r over the sync serving path; SPOF = single replica on it; nines, downtime/yr, weakest link). UI: Inspector Replicas / Availability / Queue capacity; Simulate **Availability** card with clickable SPOF chips; SPOF tag on nodes. | aal-spec 68 (+11 AAL 1.1), engine 40 (+5 availability); e2e 12/12 (new: SPOF → replicas removes it; replicas 0 refused); visual check. | Slice 2 — templates. |
+| 2026-12-25 | M9 slice 2 — templates | Six PRD systems as AAL 1.1 documents (`src/assets/templates/`, identical copies in `examples/templates/`), each with a peak scenario, realistic replicas, and `metadata.template` (title, tags, "what to learn"). Left→right layered layout. Dashboard **Templates** button + empty-state "Browse templates" open a gallery; picking one goes through the import validation boundary. Sample loading shares the same path. | web 99 (+26: each template validates with zero issues, simulates unsaturated at its scenario rate, has availability > 99%; examples copies byte-identical); e2e 13/13 (new: gallery → URL Shortener → simulate); mutation check (capacity cut → both guards fail); visual check of gallery + all six canvases. | Slice 3 — PNG/SVG export. |
+| 2026-12-25 | M9 slice 3 — PNG/SVG export | Export button is now a menu: AAL JSON / PNG image / SVG image. Images frame every node (not the viewport) with padding, keep the on-screen overlay, PNG at 2× capped under the 16k canvas limit. `html-to-image` pinned to 1.11.11 (React Flow's recommended version) and lazy-loaded (11.7 kB separate chunk). Failures show a dismissible "Image export failed" banner. | web 104 (+5: frame math, pixel-ratio cap, file extensions); e2e 14/14 (new: PNG signature + size, SVG contains off-screen components, no error banner; JSON export via the menu); visual check of the exported PNG and the menu. | Slice 4 — stochastic mode. |
+| 2026-12-25 | M9 slice 4 — stochastic mode (M9 complete) | Engine `simulateStochastic`: seeded DES, Poisson arrivals, capacity-preserving M/M/c stations, sampled fan-out, parallel sync / fire-and-forget async, bounded queues with drops, connection timeouts, time-windowed faults, p50/p95/p99, per-second series + queue depth, event budget with warnings. Result extends `SimulationResult`. UI: Analytical/Stochastic toggle, duration + seed, Web Worker run (cancellable, never stale), latency/throughput/error/queue charts with warm-up + fault-window shading, stochastic drill-down, timed-failure inputs, scenarios store seed/duration. `sideEffects: false` on both packages: worker 106 → 8.6 kB, main bundle −4 kB. | engine 57 (+17: agreement with analytical on M/M/1, determinism, capacity rounding, drops, timeouts, async off-path, sampled fan-out, outage window + recovery, degradation, unbounded growth, budget); web 105; e2e 16/16 (new: stochastic reproducibility; timed outage); 4 mutation checks caught; visual check. | **M10** — auto-layout. |
+| 2026-12-25 | M10 slice 1 — auto-layout | New `@artimus/layout` package: `computeLayout` / `layoutDocument` with ELK layered (left→right, spline edges, zero padding, model-order aware), node sizes + origin options, deterministic, ignores dangling edges and self-loops. Editor **Auto-layout** button (canvas top-right) uses measured node sizes, applies ONE `batch` of `moveComponent` (single undo step), then fits the view. ELK lazy-loaded (1.45 MB / 445 kB gzip, on first click); chunk warning limit documented. `THIRD_PARTY_NOTICES.md` records elkjs (EPL-2.0 OR GPL-3.0). Layout tests added to `npm run verify`. | layout 6 (layering, no overlaps incl. disconnected, cycles/self-loops/dangling, sizes + origin, empty, template untouched + no overlaps); e2e 17/17 (new: auto-layout no overlaps + one-step undo). | Slice 2 — ingest CLI + compose. |
+| 2026-12-25 | M10 slice 2 — ingest CLI + compose | New `packages/ingest` (`npm run ingest -- <dir> -o out.aal.json`): defensive read-only walk (no symlinks, skips deps/VCS/build dirs, 1 MB / 5k-file caps); data-driven image → name → generic rule table with confidence + evidence; compose detector (`yaml` with line numbers): services, replicas, published ports, list/map `depends_on`, env-value hostnames via service name / container_name / hostname / aliases (bare words only for host-like variable names — fixed a real `MYSQL_DATABASE=wordpress` false link), async to queues/streams; assembler applies one `applyCommand` batch + `checkAalDocument`, adds synthetic Users client + 100 rps baseline scenario, ELK layout; `metadata.source` + `metadata.ingest.key` provenance; env values never stored. 3 awesome-compose fixtures (CC0-1.0, pinned `2fee7d3`) + README. `docs/ingest/INGEST.md`. | ingest 24 (rules, hosts, detector edge cases, fixture acceptance: expected mapping + validates + simulates + provenance + no env values, determinism, walker safety, CLI end-to-end + usage error); mutation check (host guard → 3 failures); full verify + e2e 17/17. | Slice 3 — Kubernetes detector. |
+| 2026-12-25 | M10 slice 3 — Kubernetes detector | Plain-YAML manifests (multi-doc + `List`): workloads → components (main container image / name rules; CronJob → scheduler, Job → worker), Services resolve DNS names (short, `.ns`, `.svc`, FQDN) to workloads by full label-selector match, LoadBalancer/NodePort + Ingress backends mark public, Ingress → load balancer, HPA minReplicas → replicas, env-value connections (async to queues/streams), unresolved hosts reported, Helm templates / Kustomize overlays reported and skipped. Load-generator name rule → `client`; a detected client becomes the scenario entry (no synthetic Users). Online Boutique fixture (Apache-2.0, pinned `097f332`) ingests to its published 12-service / 16-edge graph. | ingest 31 (+7: DNS resolution + typing + HPA + no secrets, Ingress, CronJob/Job/List + line numbers, non-k8s YAML ignored, Helm/Kustomize notes, multi-key selector; boutique acceptance); selector mutation caught after strengthening the test. | Slice 4 — Terraform detector. |
+| 2026-12-26 | M10 slice 4 — Terraform detector | Small read-only HCL scanner (blocks incl. one-line `{}`, nested attribute paths, literals, references; skips strings, `#`/`//`/`/* */` comments, heredocs; never evaluates). Data-driven `RESOURCE_RULES` (AWS + common GCP/Azure, replicas attributes, public flag), `NON_RUNTIME_ATTRIBUTES` so config references (role, subnets, s3 code bucket, …) are not calls, `LINK_RULES` + alias resolution for glue (ALB listener → target group ← attachment → ASG, API GW integrations, event-source mappings, SNS subscriptions). Modules reported, infra-only resources counted, `internal` LBs not public, duplicate names suffixed with short type. HashiCorp `learn-terraform-aws-asg` fixture (MPL-2.0, pinned `e619fbb`) → Users → ALB → ASG. | ingest 39 (+8: HCL blocks/paths/literals/comments/heredocs, mapping + module/ignored notes, runtime vs config references, glue resolution, internal LB, catalogue types; ASG acceptance); 2 mutation checks caught. | Slice 5 — provenance merge on re-ingest. |
+| 2026-12-26 | M10 slice 5 — re-ingest merge + provenance UI | `mergeIngest` / `--merge prev.aal.json`: match by provenance key (connections by endpoint keys), manual edits win (name, type, position, config, scenarios, hand-drawn components/connections), provenance refreshed, type conflicts recorded (`detectedType`), new detections placed right of the diagram, vanished → `metadata.ingest.stale` (never deleted), reappearing → revived, idempotent; one validated batch; summary via `diffDocuments`. New `INGEST_STALE` validation warning (aal-spec). Editor: Inspector **Ingested from** card (file:line, detector · confidence, evidence, assumed defaults, stale / type-conflict notes) on components and connections; **STALE** node tag. | aal-spec 69 (+1); ingest 42 (+3: full edit-cycle merge, type conflict, revive + idempotent); web 108 (+3 provenance); e2e 18/18 (new: real ingest → merge → import shows STALE + warning + provenance); 2 mutation checks caught. | Slice 6 — source-language recommendation + Phase 2 wrap-up. |
+| 2026-12-26 | M10 slice 6 — source-language recommendation | Measured manifest gaps over all fixtures: 15 of 22 components (68%) fall back to generic `service`, 0 of 26 connections know their protocol, 4 edges exist only via `depends_on`; languages behind generic services: Go 4, Python 3, Node 3, Java/C#/PHP 1. `docs/ingest/SOURCE_LANGUAGE_RECOMMENDATION.md`: tree-sitter (WASM, parse-only), rules as data, source findings upgrade existing components; proto/OpenAPI first, then Python, then Go. Handoff docs point at the owner verification + `phase-2` → `main` merge. | Docs only; full verify + build + e2e re-run. | Owner: verify Phase 2, pick source language, merge `phase-2` → `main`. Then M11. |
+| 2026-12-29 | Phase 2 scope correction | Owner spotted that source-code ingestion and end-to-end flows were missing. M10 reopened with slices 7–10; Phase 4 scope document merged from `main`; round-7 decisions recorded. | Docs only. | Slice 7 — code graph. |
+| 2026-12-29 | Phase 2 plan agreed | Owner narrowed source reading to Python + Java, moved SpannerCG to Phase 4, added the click-an-API path view (slice 11), and asked for multi-repo projects to be tracked for later. Unscheduled features listed in §34.8. | Docs only. | Slice 7 — Python + Java reader. |
+| 2026-12-29 | M10 slice 7 — Python + Java reader | `readCodebase(dir)` in `@artimus/ingest`: tree-sitter (WASM, parse-only, no AI) → imports, classes/functions, calls, annotations, typed/injected names, setting names, URLs, each with its line. Setting values and URL credentials are never kept. Coverage report: files read, languages not read yet, test/generated files left out, partly understood files, failures. File limit is now reported instead of silently cutting off. Not connected to `artimus ingest` output yet (slice 8). | ingest 56 (+14); on real repos (FastAPI RealWorld, Spring PetClinic Microservices, Online Boutique, Voting App) counts match a plain-text search for functions, classes, routes, imports, mappings; largest took about 0.2 s. | Slice 8 — services, APIs, data stores, queues, external calls. |
+| 2026-12-29 | M10 slices 8–10 — components, connections, API paths | `artimus ingest` now reads Python and Java: services, APIs, databases, queues, gateways, outside systems, calls between services (with file and line), and the path of every API in `metadata.flows`. Built and merged together on `feat/code-components` because all three share one resolver. Duplicate descriptions of one system are combined; ingesting a repo with nothing readable now fails with the reason. Re-ingest refreshes API paths. | ingest 73 (+17), aal-spec 72 (+3); five deliberate breakages each caught; checked by hand on eight public repos. | Slice 11 — API path view. |
+| 2026-12-29 | M10 slice 11 — API path view | **APIs** panel in the editor (searchable, grouped by entry service). Selecting an API enlarges the components on its path, highlights their connections, dims everything else, brings the path into view, and lists steps with file:line and what could not be followed. Esc or empty canvas resets. Derived view only; the document is untouched. Canvas zooms out further for large diagrams. | web 112 (+4), e2e 19 (+1); screenshots reviewed on the shop fixture and PiggyMetrics. | Slice 12 — acceptance on real repositories. |
+| 2026-12-29 | M10 slice 12 — real-repository acceptance (M10 built) | `npm run accept -w @artimus/ingest` compares the output with lists written by reading two pinned public repositories. FastAPI full-stack template: 23/23 APIs, 2/2 connections. Spring PetClinic Microservices: 16/16 APIs, 10/10 connections. The six checked paths are correct; both validate and simulate. The first run found one wrong API path (`pets/visits` mistaken for a media type), now fixed and tested. Owner test list added to the testing guide. | ingest 74 (+1); acceptance not in CI (needs the repositories). | Owner tests, ticks the boxes, merges `phase-2` → `main`. |
+| 2026-12-29 | M10 — fixes from the owner's first own repository | Addresses in `User-Agent` text are no longer drawn as systems; Perplexity and Ollama recognised; packages without a rule are listed by the CLI; connections no API or job leads to are marked `unused?` (CLI, canvas, Inspector). Seven public repositories unchanged apart from the new report lines. | Unit, e2e, and acceptance checks pass. | Owner tests. |
+| 2026-12-29 | M10 / Phase 2 verified | Owner tested the branch, including one of their own repositories, and confirmed it works. §37 ticked. M8 slices 4–7 and M9 still await owner confirmation. | Owner test. | Owner merges `phase-2` → `main`. |
+| 2026-12-29 | M8 and M9 verified | Owner tested the remaining M8 slices (4–7) and all of M9 and confirmed they work. §35 and §36 ticked. | Owner test. | Owner merges `phase-2` → `main`. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
@@ -1397,7 +1453,7 @@ Use this section to record meaningful progress over time.
 
 ### 34.1 Foundations (pre-Phase 2 / 3 seams)
 
--   [ ] P1 — Remove legacy pre-AAL code (spike, tldraw, zustand, old canvas/store/parser).
+-   [x] P1 — Remove legacy pre-AAL code (spike, tldraw, zustand, old canvas/store/parser).
 -   [ ] P1 — **Command interface:** `applyCommand(doc, op) → { doc, issues }`; re-point the editor at it.
 -   [ ] P1 — **AAL diff:** `diffDocuments(a, b)` → structured change set; visual compare of versions.
 -   [ ] P1 — **Explanation interface:** metric definitions, assumptions, and per-component evidence as queryable data.
@@ -1456,6 +1512,39 @@ Use this section to record meaningful progress over time.
 -   [ ] P2 [L] — AI interviewer that grades a challenge-mode design.
 -   [ ] P2 — **Eval suites** + tracing/observability for every AI workflow (cohort §25).
 
+### 34.8 Not scheduled in any phase (tracked 2026-12-29)
+
+> The complete list of features that no milestone or phase covers yet. Move an
+> item into a milestone when it is scheduled.
+
+**Codebase**
+-   [ ] **Multi-repo projects:** group several repositories (one per service) into one project and trace paths across them.
+-   [ ] Source languages beyond Python and Java.
+-   [ ] Helm and Kustomize sources.
+-   [ ] OpenTelemetry trace import (real latency and traffic).
+
+**Simulation**
+-   [ ] Traffic shapes: spikes, daily curves, read/write mix, cache hit ratio.
+-   [ ] Autoscaling policies.
+-   [ ] Multi-region latency and replication lag.
+-   [ ] Catalogue capacity/latency accuracy pass.
+
+**Learning**
+-   [ ] Back-of-envelope calculator linked to the model.
+-   [ ] Guided walkthroughs of components and patterns.
+-   [ ] AI interviewer that grades a design (needs Phase 3).
+
+**Editor**
+-   [ ] Groups / boundaries on the canvas (region, zone, VPC).
+-   [ ] Side-by-side AAL text view.
+-   [ ] ⌘K command palette.
+-   [ ] Architecture decision records on components.
+
+**Sharing and storage**
+-   [ ] Mermaid / C4 / Structurizr import and export.
+-   [ ] YAML import/export.
+-   [ ] Accounts and cloud sync (Postgres behind `ArtimusRepository`).
+
 ------------------------------------------------------------------------
 
 # PART M --- POST-PHASE-1 ROADMAP (M8–M12)
@@ -1466,37 +1555,46 @@ Use this section to record meaningful progress over time.
 
 ## 35. Milestone 8 --- Foundations
 
--   [ ] Slice 1 `chore/remove-legacy`: delete unreachable pre-AAL tree (`App.tsx`, `canvas/`, `components/`, `store/`, `parser/`, `models/`, `types/`, `renderer/`, `canvas-adapter/`, `spike/`, `persistence-demo/`, `spike.html`, `persistence.html`) and `tldraw`/`zustand` deps.
--   [ ] Slice 2 `ci/github-actions`: verify + build on push/PR.
--   [ ] Slice 3 `test/e2e-smoke`: Playwright — load sample, add + connect, simulate, inject fault, export/import.
--   [ ] Slice 4 `feat/aal-commands`: `applyCommand` + `batch` in `@artimus/aal-spec`; `EditorApp` re-pointed; no inline `docRef` mutations remain.
--   [ ] Slice 5 `feat/aal-diff`: `diffDocuments` + version-compare UI in the snapshots panel.
--   [ ] Slice 6 `feat/sim-explanations`: per-component evidence + metric-definitions registry; UI tooltips.
--   [ ] Slice 7 `perf/code-split`: lazy-load the editor; main chunk below the 500 kB warning.
+-   [x] Slice 1 `chore/remove-legacy`: delete unreachable pre-AAL tree (`App.tsx`, `canvas/`, `components/`, `store/`, `parser/`, `models/`, `types/`, `renderer/`, `canvas-adapter/`, `spike/`, `persistence-demo/`, `spike.html`, `persistence.html`) and `tldraw`/`zustand` deps.
+-   [x] Slice 2 `ci/github-actions`: verify + build on push/PR.
+-   [x] Slice 3 `test/e2e-smoke`: Playwright — load sample, add + connect, simulate, inject fault, export/import.
+-   [x] Slice 4 `feat/aal-commands`: `applyCommand` + `batch` in `@artimus/aal-spec`; `EditorApp` re-pointed; no inline `docRef` mutations remain.
+-   [x] Slice 5 `feat/aal-diff`: `diffDocuments` + version-compare UI in the snapshots panel.
+-   [x] Slice 6 `feat/sim-explanations`: per-component evidence + metric-definitions registry; UI tooltips.
+-   [x] Slice 7 `perf/code-split`: lazy-load the editor; main chunk below the 500 kB warning.
 
 **Acceptance:** all editor mutations flow through `applyCommand`; invalid commands leave the doc unchanged; diff + evidence are covered by unit tests; CI green on `main`; build has no chunk-size warning.
 
 ## 36. Milestone 9 --- Learner I
 
--   [ ] Template library (six PRD systems), loadable from the dashboard.
--   [ ] Export canvas to PNG/SVG (optional simulation overlay).
--   [ ] Stochastic / time-stepped simulation mode (seeded) alongside analytical: percentiles, drop rate, queue depth, time-series charts, temporal fault recovery. AAL 1.1 for new optional fields.
--   [ ] Availability math (composite SLO / nines) + SPOF detection.
+-   [x] Template library (six PRD systems), loadable from the dashboard.
+-   [x] Export canvas to PNG/SVG (optional simulation overlay).
+-   [x] Stochastic / time-stepped simulation mode (seeded) alongside analytical: percentiles, drop rate, queue depth, time-series charts, temporal fault recovery. AAL 1.1 for new optional fields.
+-   [x] Availability math (composite SLO / nines) + SPOF detection.
 
 **Acceptance:** same seed → identical stochastic results; analytical ≈ stochastic on uncongested graphs (tolerance test); every template validates and simulates.
 
 ## 37. Milestone 10 --- Phase 2: Codebase intelligence (ingestion)
 
--   [ ] `layoutDocument(doc)` (ELK) + editor "Auto-layout" button.
--   [ ] `packages/ingest` CLI: `artimus ingest <dir> -o <file>` through `applyCommand` + validation; never executes repo code.
--   [ ] docker-compose detector + data-driven image→catalogue rule table; connections from `depends_on` + env URLs.
--   [ ] Kubernetes manifests detector.
--   [ ] Terraform detector.
--   [ ] Provenance `metadata.source` on every ingested entity; re-ingest merge via `diffDocuments`.
--   [ ] Pinned, trimmed fixtures with source/license README.
--   [ ] Decide source-code ingestion language (from fixture gaps).
+-   [x] `layoutDocument(doc)` (ELK) + editor "Auto-layout" button.
+-   [x] `packages/ingest` CLI: `artimus ingest <dir> -o <file>` through `applyCommand` + validation; never executes repo code.
+-   [x] docker-compose detector + data-driven image→catalogue rule table; connections from `depends_on` + env URLs.
+-   [x] Kubernetes manifests detector.
+-   [x] Terraform detector.
+-   [x] Provenance `metadata.source` on every ingested entity; re-ingest merge via `diffDocuments`.
+-   [x] Pinned, trimmed fixtures with source/license README.
+-   [x] ~~Decide source-code ingestion language~~ — owner decision 2026-12-29: **Python and Java first**; other languages later (see PART H round 7).
 
-**Acceptance:** each fixture renders, validates with no errors, and simulates; re-ingest preserves manual edits.
+**Scope correction (2026-12-29).** Slices 1–6 covered infrastructure manifests only and were wrongly reported as "Phase 2 complete". The goal (PART A §1) is to ingest a *codebase* and map components, dependencies, and end-to-end flows. Remaining slices:
+
+-   [x] Slice 7 `feat/code-graph`: source reader for **Python and Java** (parse-only, no AI) → files, symbols, imports, calls, annotations; every fact with file + line.
+-   [x] Slice 8 `feat/code-components`: services, APIs, databases, caches, queues, and external calls found in the code, with or without manifests.
+-   [x] Slice 9 `feat/code-connections`: connections from real calls in the code, combined with manifest detections (types, protocol, sync/async).
+-   [x] Slice 10 `feat/code-flows`: trace each API from start to finish across the services in the repository.
+-   [x] Slice 11 `feat/api-path-view`: API list in the editor. Selecting an API enlarges the components on its path slightly, highlights their connections, and dims everything else; clicking empty canvas or Esc resets.
+-   [x] Slice 12 `test/real-repos`: acceptance on a real FastAPI app and Spring PetClinic Microservices; accuracy recorded; owner test list.
+
+**Acceptance:** each fixture renders, validates with no errors, and simulates; re-ingest preserves manual edits; **real Python and Java repositories, ingested from source, yield their services, dependencies, and end-to-end API paths.**
 
 ## 38. Milestone 11 --- Learner II
 

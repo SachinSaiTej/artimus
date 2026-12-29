@@ -7,7 +7,7 @@
  * designs (spec §3.5).
  */
 import type { AalDocument } from './types'
-import { isSupportedAalVersion } from './version'
+import { SUPPORTED_AAL_VERSIONS, isSupportedAalVersion } from './version'
 import { isKnownComponentType } from './catalogue'
 
 export type IssueSeverity = 'error' | 'warning'
@@ -28,7 +28,7 @@ export function validateAalDocument(doc: AalDocument): ValidationIssue[] {
     issues.push({
       severity: 'error',
       code: 'AAL_UNSUPPORTED_VERSION',
-      message: `Unsupported aalVersion "${doc.aalVersion}". Supported: 1.0.`,
+      message: `Unsupported aalVersion "${doc.aalVersion}". Supported: ${SUPPORTED_AAL_VERSIONS.join(', ')}.`,
       entityIds: [],
     })
   }
@@ -130,13 +130,39 @@ export function validateAalDocument(doc: AalDocument): ValidationIssue[] {
     }
   }
 
+  // Re-ingest marked these as no longer found in the source (never auto-deleted).
+  const isStale = (metadata: Record<string, unknown>) => {
+    const ingest = metadata.ingest
+    return typeof ingest === 'object' && ingest !== null && (ingest as { stale?: unknown }).stale === true
+  }
+  for (const c of doc.components) {
+    if (isStale(c.metadata)) {
+      issues.push({
+        severity: 'warning',
+        code: 'INGEST_STALE',
+        message: `Component "${c.name}" (${c.id}) was not found in the source on the last ingest; delete it if it is gone.`,
+        entityIds: [c.id],
+      })
+    }
+  }
+  for (const k of doc.connections) {
+    if (isStale(k.metadata)) {
+      issues.push({
+        severity: 'warning',
+        code: 'INGEST_STALE',
+        message: `Connection ${k.from} → ${k.to} (${k.id}) was not found in the source on the last ingest; delete it if it is gone.`,
+        entityIds: [k.id],
+      })
+    }
+  }
+
   // Scenario workload entry must be a real component.
   for (const s of doc.scenarios) {
     if (s.workload && !componentIds.has(s.workload.entryComponentId)) {
       issues.push({
         severity: 'error',
         code: 'SCENARIO_BAD_ENTRY',
-        message: `Scenario "${s.id}" entry component "${s.workload.entryComponentId}" does not exist.`,
+        message: `Scenario "${s.name}" (${s.id}) enters traffic at component "${s.workload.entryComponentId}", which does not exist.`,
         entityIds: [s.id, s.workload.entryComponentId],
       })
     }

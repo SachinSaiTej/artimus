@@ -73,3 +73,80 @@ one is clamped to what its bottleneck admits.
 Pure function of (document, workload, options). Same inputs ⇒ identical
 `SimulationResult`. The `seed` is stored and reserved for the future stochastic
 mode; it does not affect analytical output.
+
+## Explanations (M8)
+
+`@artimus/simulation-engine` exports the §13 explanation interface:
+
+- `METRIC_DEFINITIONS` — label, symbol, unit, formula, description for every metric
+  (shown as hover definitions on metric labels in the Simulate panel).
+- `MODEL_ASSUMPTIONS` — the assumptions above as data (the panel's "Model assumptions").
+- `explainComponent(doc, result, componentId, { faults })` → `ComponentEvidence`:
+  inflows (which callers contribute how much load, with shares), the model formulas
+  with this component's numbers substituted, and plain-language reasons (fan-in,
+  overload + the fix, hot-running queueing multiplier, bottleneck rank, uncapped,
+  unreachable). Derived after the run, so stored results are unchanged; pass the
+  same `faults` the run used.
+
+Select a component in Simulate mode to see its **Why / Load comes from / Calculation**.
+
+## Availability & single points of failure (M9, AAL 1.1)
+
+`computeAvailability(doc, entryId)` — a static design check, independent of load:
+
+- Per-replica availability A = `config.availability`, else the catalogue default (flagged *assumed*).
+- Effective availability with r = `config.replicas` independent replicas and perfect failover:
+  **A_eff = 1 − (1 − A)^r**.
+- A request needs every component reached over **synchronous** connections from the entry
+  (fan-out calls all of them), so **system availability = Π A_eff** over that set.
+  Async/replication connections decouple the caller and are excluded; so are clients
+  (the user's device) and group/boundary components.
+- **SPOF** = a component in that set with one replica. Report includes nines
+  (−log10(1 − A)), downtime/year, and the weakest link.
+- Limits: assumes independent failures (no correlated AZ/region outages), instant
+  failover, and no partial degradation. Shown in the Simulate panel's **Availability** card;
+  SPOFs are tagged on the canvas.
+
+
+## Stochastic mode (M9, discrete-event)
+
+Opt-in from the Simulate panel (**Analytical | Stochastic**). It runs in a Web
+Worker (`apps/web/src/editor/stochastic.worker.ts`, ~9 kB) and only when you
+press **Run**, because a run takes up to ~2 s. Engine entry point:
+`simulateStochastic(doc, workload, options)` in `packages/simulation-engine`.
+
+| Aspect | Rule |
+|---|---|
+| Arrivals | Poisson at the entry, rate = workload arrival rate |
+| Station | Capped component = M/M/c: `c = max(1, round(capacityRps × S/1000))` workers, exponential service with mean `c / capacityRps`, so total capacity is exactly `capacityRps` (mean ≈ S). Uncapped = pure delay with mean S |
+| Queue | FIFO. `queueCapacity` bounds the waiting line; arrivals beyond it are **dropped** (request fails). Unset = unbounded |
+| Fan-out | After its own service a request calls each dependency. `callsPerRequest` is sampled: 2.3 ⇒ 2 calls plus a 3rd with probability 0.3; 0.05 ⇒ a call 5% of the time |
+| Sync vs async | Synchronous calls run in parallel and the caller waits for all of them. Asynchronous calls are fire-and-forget: they load the target but never add latency or errors upstream |
+| Workers | Freed after their own service (non-blocking servers); they do not wait on downstream calls |
+| Failures | A dropped, down, or timed-out synchronous call fails its caller immediately, all the way to the end user |
+| Timeouts | Connection `timeoutMs`: the caller gives up and fails; the downstream work still runs (and still loads the target) |
+| Faults | Same four kinds as analytical. Optional `startSeconds` / `durationSeconds` window; without one a fault lasts the whole run. Capacity degradation scales service time by `1 / remainingFraction`; latency increase applies `× factor + addMs` |
+| Run | Default 60 s simulated, first 10% excluded from metrics (warm-up), 1 s time-series buckets. Seeded (mulberry32); same seed ⇒ identical result |
+| Budget | Up to 3 M events. If a run would exceed it, the duration is shortened (never below 5 s) with a `STOCHASTIC_SHORTENED` warning; a hard stop adds `STOCHASTIC_EVENT_CAP` |
+
+**Outputs**: throughput, error rate, dropped requests, timed-out calls,
+end-to-end latency mean/p50/p95/p99/max (successful requests, nearest-rank
+percentiles), per-component workers / utilization (busy time ÷ (c × window)) /
+latency percentiles / mean and max queue depth / drops / failures, and
+per-second series of throughput, error rate, p50/p95/p99 and queue depth. The
+result type extends the analytical `SimulationResult`, so the canvas heat
+overlay works unchanged.
+
+### How it differs from the analytical engine (expected)
+
+- **Utilization and throughput agree** (tested: within 0.03 ρ and about 2 rps).
+- **Mean latency agrees on single-worker (M/M/1) chains** (tested: within 7%).
+- **Latency is usually lower than analytical** on real templates, for two reasons:
+  - the analytical model treats every component as one server with service time S;
+    M/M/c with many workers queues far less at the same ρ;
+  - analytical end-to-end latency puts every synchronous edge on the path, while
+    the stochastic run only calls a dependency as often as `callsPerRequest` says.
+- **Overload behaves differently:**
+  - analytical reports ∞ latency at ρ ≥ 1;
+  - stochastic shows a queue growing for the length of the run (unbounded), or
+    drops plus errors (bounded).

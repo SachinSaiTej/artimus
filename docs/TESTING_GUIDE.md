@@ -70,6 +70,9 @@ IPv4; `localhost` may resolve to IPv6 and refuse the connection).
 1. From the dashboard, **Import JSON** → pick
    `examples/ecommerce-checkout.aal.json` → opens as a new architecture.
 2. Import a **malformed** JSON file → expect a surfaced error, no partial import.
+3. In the editor, make an unsaved change → **Export** (top bar) → a
+   `<system-name>.aal.json` downloads containing that change. Back on the
+   dashboard, **Import JSON** that file → it opens identically.
 
 ## 6. Simulate
 
@@ -115,5 +118,71 @@ IPv4; `localhost` may resolve to IPv6 and refuse the connection).
 
 - The full loop **create → load sample → edit → validate → save → reload →
   simulate → inject fault → compare** works without console errors.
-- `npm run verify` is green (typecheck + 116 tests).
+- `npm run verify` is green (typecheck + unit tests in all three packages).
 - `npm run build` succeeds and `npm run preview` serves a working app.
+
+## E2E smoke tests (Playwright)
+
+The flows below run against the **production build** (`vite preview` on
+`127.0.0.1:4173`), each in a fresh browser context (empty IndexedDB):
+
+1. Load sample → editor shows all 9 components / 9 connections.
+2. Palette drag-and-drop → connect → Save → reload → change persisted.
+3. Simulate → Run → metrics render.
+4. Component outage on Orders DB → node shows **DOWN**.
+5. Import: malformed JSON rejected with "Import failed"; valid AAL opens.
+6. Export: unsaved edit → Export downloads it → re-import opens it intact.
+7. Command layer: deleting a scenario's entry component is refused with a
+   banner; nothing changes; a valid delete still works.
+8. Inspector rename + capacity edit undo one step at a time.
+9. Snapshot → rename → Compare lists the change and rings the node amber.
+10. Simulate → select Orders DB → Why / Load comes from / Calculation; metric definitions on hover.
+11. Availability card lists SPOFs; setting Replicas = 3 on Orders Service removes its SPOF and raises availability.
+12. Replicas = 0 is refused with a banner.
+13. Templates gallery → URL Shortener opens with 9 components and simulates.
+14. Simulate → Export PNG and SVG: valid files containing every component, no error banner.
+15. Stochastic mode (URL Shortener): results, percentiles, charts; same seed reproduces; new seed changes it.
+16. Stochastic timed outage (Redirect Service @8s for 4s): error chart, ~15–30% error rate, not 100%.
+17. Auto-layout rearranges the sample with no overlapping nodes; one Undo restores it.
+18. Ingest → change source → merge → import: STALE tag, INGEST_STALE warning, provenance card (file:line, detector · confidence, evidence).
+19. APIs → select one: path components enlarged, others dimmed, steps with file:line; Esc and empty canvas reset; nothing marked unsaved.
+
+```bash
+npx playwright install chromium   # once (from apps/web)
+npm run build && npm run e2e      # from repo root
+```
+
+Specs: `apps/web/e2e/`. HTML5 drag-and-drop is driven by dispatching real
+`dragstart/dragover/drop` events (`dragPaletteItemToCanvas`) — Playwright's
+`dragTo` hangs on native DnD. CI runs the suite after the build and uploads
+the report + traces on failure.
+
+## Owner test list: Phase 2 branch (`phase-2`)
+
+Setup: `git checkout phase-2 && git pull && npm install && npm run dev`.
+
+**Code to architecture (M10)**
+
+1. `npm run ingest -- packages/ingest/fixtures/code/shop -o shop.aal.json`, then
+   **Import JSON** on the dashboard. Expect 8 components and `Valid`.
+2. Click **APIs** in the top bar, then `POST /api/orders`. The path goes through
+   orders, payments, both databases, kafka, notifications, and the mail server.
+3. Select `GET /api/orders/{order_id}`. Three components stand out, five dim. Esc
+   resets; so does clicking empty canvas.
+4. Ingest a Python or Java project **you know well** and compare: missing
+   services, wrong connections, wrong API paths. This is the test that matters most.
+5. Rename and move a component, export JSON, then ingest again with
+   `--merge <that file>`. Your changes stay.
+
+**Editor and simulation (M8, M9)**
+
+6. In Simulate, save a scenario, then try to delete the component it starts from:
+   a red banner refuses it.
+7. Rename a component, change its capacity, Undo twice: one step at a time.
+8. Snapshots → Capture, edit something, **Compare**: the change is listed and ringed.
+9. Open a template, **Auto-layout**, Undo.
+10. Simulate → Run, select a component: **Why**, load sources, calculation. Check
+    the Availability card and SPOF tags.
+11. Switch to stochastic mode, Run twice with the same seed: identical results.
+    Add a timed outage: errors appear only around it.
+12. Export PNG and SVG.

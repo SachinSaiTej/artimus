@@ -5,7 +5,9 @@
  * component is presentational and calls back to the editor for the actual work.
  */
 import { useState } from 'react'
-import { History, Camera, RotateCcw, X } from 'lucide-react'
+import { History, Camera, RotateCcw, X, GitCompare } from 'lucide-react'
+import type { AalDiff } from '@artimus/aal-spec'
+import { DiffView } from './DiffView'
 import type { ArchitectureVersion } from '../persistence/repository'
 
 export function VersionsPanel({
@@ -14,12 +16,18 @@ export function VersionsPanel({
   onCapture,
   onRestore,
   onClose,
+  compare,
+  onCompare,
 }: {
   versions: ArchitectureVersion[]
   busy: boolean
   onCapture: (label: string) => void
   onRestore: (versionId: string) => void
   onClose: () => void
+  /** Active comparison (snapshot → current), or null. */
+  compare: { versionId: string; label: string; diff: AalDiff } | null
+  /** Toggle comparison with a snapshot; null closes it. */
+  onCompare: (versionId: string | null) => void
 }) {
   const [label, setLabel] = useState('')
 
@@ -88,6 +96,19 @@ export function VersionsPanel({
         </div>
       </div>
 
+      {compare && (
+        <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--color-line)', maxHeight: '45%', overflowY: 'auto' }}>
+          <div style={{ display: 'flex', alignItems: 'center', marginBottom: 6 }}>
+            <span style={{ fontSize: 12.5, fontWeight: 700 }}>Compare</span>
+            <div style={{ flex: 1 }} />
+            <button type="button" onClick={() => onCompare(null)} title="Close comparison" style={iconBtn}>
+              <X size={14} />
+            </button>
+          </div>
+          <DiffView diff={compare.diff} label={compare.label} />
+        </div>
+      )}
+
       <div style={{ flex: 1, overflowY: 'auto', padding: '8px 10px' }}>
         {versions.length === 0 && (
           <div style={{ padding: '16px 6px', fontSize: 12.5, color: 'var(--color-subtle)' }}>
@@ -124,6 +145,17 @@ export function VersionsPanel({
                 {v.aal.components.length} components · {formatDate(v.createdAt)}
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => onCompare(compare?.versionId === v.id ? null : v.id)}
+              title="Compare this snapshot with the current architecture"
+              style={{
+                ...secondaryBtn,
+                ...(compare?.versionId === v.id && { background: 'var(--color-accent-muted)', color: 'var(--color-accent)' }),
+              }}
+            >
+              <GitCompare size={13} /> Compare
+            </button>
             <button
               type="button"
               onClick={() => onRestore(v.id)}

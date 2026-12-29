@@ -6,13 +6,13 @@
  * persistence and catalogue layers).
  */
 import {
-  getComponentTypeDef,
   type AalComponent,
   type AalConnection,
   type AalDocument,
   type ConnectionType,
 } from '@artimus/aal-spec'
 import { MarkerType, type Edge, type Node } from '@xyflow/react'
+import { readIngest } from './provenance'
 
 export interface ComponentNodeData extends Record<string, unknown> {
   name: string
@@ -23,6 +23,16 @@ export interface ComponentNodeData extends Record<string, unknown> {
   sim?: { utilization: number | null; status: 'ok' | 'warning' | 'overloaded' }
   /** View-only: set in Simulate mode when a failure affects this component. */
   fault?: 'outage' | 'impacted'
+  /** View-only: Simulate mode — single point of failure on the serving path. */
+  spof?: boolean
+  /** View-only: set while comparing against a snapshot. */
+  diff?: 'added' | 'changed'
+  /** View-only: an API path is selected; is this component on it? */
+  path?: 'on' | 'off'
+  /** Re-ingest no longer found this component in the source. */
+  stale?: boolean
+  /** Every connection to it is a call in the code that no API or job was found to use. */
+  unused?: boolean
 }
 export type ComponentNode = Node<ComponentNodeData, 'component'>
 
@@ -31,7 +41,12 @@ export function componentToNode(component: AalComponent): ComponentNode {
     id: component.id,
     type: 'component',
     position: component.position,
-    data: { name: component.name, type: component.type, invalid: false },
+    data: {
+      name: component.name,
+      type: component.type,
+      invalid: false,
+      ...(readIngest(component.metadata)?.stale ? { stale: true } : {}),
+    },
   }
 }
 
@@ -49,17 +64,26 @@ export function edgeVisualForType(type: ConnectionType): Partial<Edge> {
 }
 
 export function connectionToEdge(connection: AalConnection): Edge {
+  const visual = edgeVisualForType(connection.type)
   return {
     id: connection.id,
     source: connection.from,
     target: connection.to,
-    ...edgeVisualForType(connection.type),
+    ...visual,
+    ...(readIngest(connection.metadata)?.unreached
+      ? { style: { ...visual.style, opacity: 0.45 } }
+      : {}),
   }
 }
 
 export function documentToGraph(doc: AalDocument): { nodes: ComponentNode[]; edges: Edge[] } {
+  const unusedIds = new Set(doc.connections.filter((k) => readIngest(k.metadata)?.unreached).map((k) => k.to))
+  for (const k of doc.connections) if (!readIngest(k.metadata)?.unreached) unusedIds.delete(k.to)
   return {
-    nodes: doc.components.map(componentToNode),
+    nodes: doc.components.map((c) => {
+      const node = componentToNode(c)
+      return unusedIds.has(c.id) ? { ...node, data: { ...node.data, unused: true } } : node
+    }),
     edges: doc.connections.map(connectionToEdge),
   }
 }
@@ -79,48 +103,4 @@ export function applyNodePositions(doc: AalDocument, nodes: ComponentNode[]): Aa
       return position ? { ...component, position } : component
     }),
   }
-}
-
-/** Build a new AAL component from a catalogue type dropped at a canvas position. */
-export function makeComponent(
-  type: string,
-  position: { x: number; y: number },
-  id: string,
-  existingNames: Iterable<string>,
-): AalComponent {
-  const def = getComponentTypeDef(type)
-  const label = def?.label ?? type
-  return {
-    id,
-    type,
-    name: uniqueName(label, existingNames),
-    position,
-    config: { ...(def?.defaultConfig ?? {}) },
-    metadata: {},
-  }
-}
-
-/** Copy a component under a new id, with a unique name and a small position offset. */
-export function duplicateComponent(
-  source: AalComponent,
-  id: string,
-  existingNames: Iterable<string>,
-): AalComponent {
-  return {
-    ...source,
-    id,
-    name: uniqueName(source.name, existingNames),
-    position: { x: source.position.x + 36, y: source.position.y + 36 },
-    config: { ...source.config },
-    metadata: { ...source.metadata },
-  }
-}
-
-/** "Service", "Service 2", "Service 3", … so dropped nodes never collide on name. */
-function uniqueName(base: string, existing: Iterable<string>): string {
-  const taken = new Set(existing)
-  if (!taken.has(base)) return base
-  let n = 2
-  while (taken.has(`${base} ${n}`)) n += 1
-  return `${base} ${n}`
 }

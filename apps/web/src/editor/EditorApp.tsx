@@ -15,15 +15,24 @@ import {
   type Edge,
 } from '@xyflow/react'
 import {
-  validateAalDocument,
-  type AalComponent,
+  applyCommand,
+  checkAalDocument,
+  componentChangeSets,
+  createComponent,
+  diffDocuments,
+  readFlows,
+  type AalCommand,
   type AalConnection,
   type AalDocument,
   type AalScenario,
-  type ConnectionType,
   type ValidationIssue,
 } from '@artimus/aal-spec'
 import { newId } from '../persistence/ids'
+import { exportArchitectureJson, exportFileName } from '../persistence/io'
+import { downloadDataUrl, downloadTextFile } from './download'
+import { renderDiagramImage } from './image-export'
+import type { ExportFormat } from './ExportMenu'
+import { RejectionBanner } from './RejectionBanner'
 import type {
   Architecture,
   ArchitectureVersion,
@@ -42,9 +51,7 @@ import {
 import {
   applyNodePositions,
   documentToGraph,
-  duplicateComponent,
   edgeVisualForType,
-  makeComponent,
   type ComponentNode,
 } from './aal-mapping'
 import {
@@ -56,27 +63,25 @@ import {
   undo as histUndo,
   type History,
 } from './history'
-import { simulateWorkload, type Fault, type SimulationResult } from '@artimus/simulation-engine'
-import { SimulatePanel } from './SimulatePanel'
+import {
+  computeAvailability,
+  explainComponent,
+  simulateWorkload,
+  type Fault,
+  type SimulationResult,
+  type StochasticResult,
+} from '@artimus/simulation-engine'
+import { SimulatePanel, type SimEngine, type StochasticPanelState } from './SimulatePanel'
+import { runStochastic, type StochasticRun } from './stochastic-runner'
 import { VersionsPanel } from './VersionsPanel'
+import { ApisPanel } from './ApisPanel'
+import { flowPath, highlightEdges, highlightNodes } from './flow-path'
 import { DEFAULT_ARRIVAL_RATE_RPS, pickDefaultEntry } from './sim-view'
 import { computeImpactedComponents } from './fault-view'
 import { computeLoadSweep, type LoadSweep } from './sweep'
 
 type SelIds = { nodes: string[]; edges: string[] }
 type EditorMode = 'edit' | 'simulate'
-
-function mergeConfig(
-  base: Record<string, unknown>,
-  patch: Record<string, number | undefined>,
-): Record<string, unknown> {
-  const next = { ...base }
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === undefined) delete next[key]
-    else next[key] = value
-  }
-  return next
-}
 
 export function EditorApp({
   repo,
@@ -109,6 +114,8 @@ export function EditorApp({
   // Bumped on every mutation of docRef so validation + derived views recompute.
   const [docVersion, setDocVersion] = useState(0)
   const bumpDoc = useCallback(() => setDocVersion((v) => v + 1), [])
+  // Issues from the last rejected command (shown as a dismissable banner).
+  const [rejection, setRejection] = useState<ValidationIssue[] | null>(null)
 
   // Simulation (Simulate mode).
   const [mode, setMode] = useState<EditorMode>('edit')
@@ -119,11 +126,24 @@ export function EditorApp({
   const [simSweep, setSimSweep] = useState<LoadSweep | null>(null)
   const [simFaults, setSimFaults] = useState<Fault[]>([])
   const [simHealthy, setSimHealthy] = useState<SimulationResult | null>(null)
+  const [simEngine, setSimEngine] = useState<SimEngine>('analytical')
+  const [stochResult, setStochResult] = useState<StochasticResult | null>(null)
+  const [stochRunning, setStochRunning] = useState(false)
+  const [stochError, setStochError] = useState<string | null>(null)
+  const [stochSeed, setStochSeed] = useState(42)
+  const [stochDuration, setStochDuration] = useState(60)
+  const [stochRunKey, setStochRunKey] = useState<string | null>(null)
+  const stochRunRef = useRef<StochasticRun | null>(null)
 
   // Snapshots (version history).
   const [showVersions, setShowVersions] = useState(false)
   const [versions, setVersions] = useState<ArchitectureVersion[]>([])
   const [versionsBusy, setVersionsBusy] = useState(false)
+  const [compareVersionId, setCompareVersionId] = useState<string | null>(null)
+
+  // APIs found in the code, and the one whose path is shown.
+  const [showApis, setShowApis] = useState(false)
+  const [flowId, setFlowId] = useState<string | null>(null)
 
   // Simulation run history.
   const [simRuns, setSimRuns] = useState<SimulationRun[]>([])
@@ -156,6 +176,9 @@ export function EditorApp({
         setSimFaults([])
         setSimHealthy(null)
         setShowVersions(false)
+        setCompareVersionId(null)
+        setShowApis(false)
+        setFlowId(null)
         setVersions([])
         repo
           .listSimulationRuns(architectureId)
@@ -207,6 +230,56 @@ export function EditorApp({
     [setNodes, setEdges, bumpDoc, markDirty],
   )
 
+  /**
+   * The single mutation path for edits (§13 command interface): validate via
+   * `applyCommand`; on success record an undo step and commit; on rejection keep
+   * the document unchanged and surface why. Returns the new document or null.
+   * Callers sync the React Flow view only after a successful dispatch.
+   */
+  const dispatch = useCallback(
+    (command: AalCommand): AalDocument | null => {
+      const doc = docRef.current
+      if (!doc) return null
+      const result = applyCommand(doc, command)
+      if (!result.ok) {
+        setRejection(result.issues)
+        return null
+      }
+      setRejection(null)
+      // No-op edits (e.g. an inspector field re-committed unchanged on blur)
+      // must not create undo steps or mark the document dirty.
+      if (JSON.stringify(result.doc) === JSON.stringify(doc)) return doc
+      recordBefore()
+      docRef.current = result.doc
+      bumpDoc()
+      markDirty()
+      return result.doc
+    },
+    [recordBefore, bumpDoc, markDirty],
+  )
+
+  /** ELK layered layout as ONE undo step (a batch of moveComponent). ELK loads on first use. */
+  const handleAutoLayout = useCallback(async (): Promise<boolean> => {
+    const doc = docRef.current
+    if (!doc) return false
+    const current = applyNodePositions(doc, nodesRef.current)
+    const sizes = Object.fromEntries(
+      nodesRef.current.map((n) => [n.id, { width: n.measured?.width ?? 200, height: n.measured?.height ?? 56 }]),
+    )
+    const { computeLayout } = await import('@artimus/layout')
+    const positions = await computeLayout(current, { sizes })
+    const commands: AalCommand[] = current.components
+      .filter((c) => positions[c.id] && (positions[c.id]!.x !== c.position.x || positions[c.id]!.y !== c.position.y))
+      .map((c) => ({ op: 'moveComponent', id: c.id, position: positions[c.id]! }))
+    if (commands.length === 0) return false
+    // Positions live on the nodes between saves; sync them so the batch (and its
+    // undo snapshot) starts from what is on screen.
+    docRef.current = current
+    if (!dispatch({ op: 'batch', commands })) return false
+    setNodes((ns: ComponentNode[]) => ns.map((n) => (positions[n.id] ? { ...n, position: positions[n.id]! } : n)))
+    return true
+  }, [dispatch, setNodes])
+
   const doUndo = useCallback(() => {
     const doc = docRef.current
     if (!doc) return
@@ -231,27 +304,17 @@ export function EditorApp({
 
   const handleDuplicateNodes = useCallback(
     (ids: string[]) => {
-      const doc = docRef.current
-      if (!doc || ids.length === 0) return
-      const idSet = new Set(ids)
-      const sources = doc.components.filter((c) => idSet.has(c.id))
-      if (sources.length === 0) return
-      recordBefore()
-      const takenNames = new Set(doc.components.map((c) => c.name))
-      const copies: AalComponent[] = []
-      for (const source of sources) {
-        const copy = duplicateComponent(source, newId('comp'), takenNames)
-        takenNames.add(copy.name)
-        copies.push(copy)
-      }
-      docRef.current = { ...doc, components: [...doc.components, ...copies] }
+      if (ids.length === 0) return
+      const items = ids.map((sourceId) => ({ sourceId, newId: newId('comp') }))
+      const next = dispatch({ op: 'duplicateComponents', items })
+      if (!next) return
+      const newIds = new Set(items.map((i) => i.newId))
+      const copies = next.components.filter((c) => newIds.has(c.id))
       setNodes((ns: ComponentNode[]) =>
-        ns.concat(documentToGraph({ ...doc, components: copies, connections: [] }).nodes),
+        ns.concat(documentToGraph({ ...next, components: copies, connections: [] }).nodes),
       )
-      bumpDoc()
-      markDirty()
     },
-    [recordBefore, setNodes, bumpDoc, markDirty],
+    [dispatch, setNodes],
   )
 
   // Keyboard: Cmd/Ctrl+Z undo, Shift+Cmd/Ctrl+Z (or Ctrl+Y) redo — but not while
@@ -285,7 +348,7 @@ export function EditorApp({
   // --- Live validation ---
   const issues = useMemo<ValidationIssue[]>(() => {
     const doc = docRef.current
-    return doc ? validateAalDocument(doc) : []
+    return doc ? checkAalDocument(doc) : []
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docVersion])
 
@@ -302,6 +365,80 @@ export function EditorApp({
       }),
     )
   }, [issues, setNodes])
+
+  // --- Explanation for the selected component (same document + faults as the run) ---
+  const selectedNodeId = selIds.nodes[0] ?? null
+  const evidence = useMemo(() => {
+    const doc = docRef.current
+    if (!doc || !simResult || !selectedNodeId || simEngine !== 'analytical') return null
+    return explainComponent(doc, simResult, selectedNodeId, { faults: simFaults })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [simResult, selectedNodeId, simFaults, docVersion, simEngine])
+
+  // --- Availability / SPOF (static, from the current entry) ---
+  const availability = useMemo(() => {
+    const doc = docRef.current
+    if (!doc || mode !== 'simulate') return null
+    const entry = simEntry ?? pickDefaultEntry(doc)
+    return entry ? computeAvailability(doc, entry) : null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, simEntry, docVersion])
+
+  useEffect(() => {
+    const spof = new Set(availability?.spofIds ?? [])
+    setNodes((ns: ComponentNode[]) =>
+      ns.map((n) => {
+        const flag = spof.has(n.id) || undefined
+        return n.data.spof === flag ? n : { ...n, data: { ...n.data, spof: flag } }
+      }),
+    )
+  }, [availability, setNodes])
+
+  // --- Snapshot comparison (snapshot → current, layout ignored) ---
+  const compare = useMemo(() => {
+    const version = versions.find((v) => v.id === compareVersionId)
+    const doc = docRef.current
+    if (!version || !doc) return null
+    return { versionId: version.id, label: version.label, diff: diffDocuments(version.aal, doc) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compareVersionId, versions, docVersion])
+
+  useEffect(() => {
+    const sets = compare ? componentChangeSets(compare.diff) : null
+    setNodes((ns: ComponentNode[]) =>
+      ns.map((n) => {
+        const diff = sets?.added.has(n.id) ? 'added' : sets?.changed.has(n.id) ? 'changed' : undefined
+        return n.data.diff === diff ? n : { ...n, data: { ...n.data, diff } }
+      }),
+    )
+  }, [compare, setNodes])
+
+  // --- API paths (view only: derived from the document, never written back) ---
+  const flows = useMemo(() => {
+    const doc = docRef.current
+    return doc ? readFlows(doc) : []
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docVersion])
+  const path = useMemo(() => {
+    const doc = docRef.current
+    const flow = flows.find((f) => f.id === flowId)
+    return doc && flow ? flowPath(doc, flow) : null
+  }, [flows, flowId])
+  const shownNodes = useMemo(() => highlightNodes(nodes, path), [nodes, path])
+  const shownEdges = useMemo(() => highlightEdges(edges, path), [edges, path])
+  const clearFlow = useCallback(() => setFlowId(null), [])
+  const toggleApis = useCallback(() => {
+    setShowApis((open) => !open)
+    setFlowId(null)
+  }, [])
+  useEffect(() => {
+    if (!flowId) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFlowId(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [flowId])
 
   // --- Simulation ---
   const runSimulation = useCallback(() => {
@@ -320,6 +457,54 @@ export function EditorApp({
     setSimSweep(computeLoadSweep(doc, entry, { referenceRate: simRate }))
   }, [simEntry, simRate, simFaults])
 
+  // --- Stochastic simulation (explicit runs, in a Web Worker) ---
+  const stochInputsKey = `${docVersion}|${simEntry}|${simRate}|${stochSeed}|${stochDuration}|${JSON.stringify(simFaults)}`
+  const runStochasticNow = useCallback(() => {
+    const doc = docRef.current
+    if (!doc) return
+    const entry = simEntry ?? pickDefaultEntry(doc)
+    if (!entry) return
+    if (entry !== simEntry) setSimEntry(entry)
+    stochRunRef.current?.cancel()
+    const key = `${docVersion}|${entry}|${simRate}|${stochSeed}|${stochDuration}|${JSON.stringify(simFaults)}`
+    const run = runStochastic({
+      doc,
+      workload: { entryComponentId: entry, arrivalRatePerSec: simRate },
+      options: { seed: stochSeed, durationSeconds: stochDuration, faults: simFaults },
+    })
+    stochRunRef.current = run
+    setStochRunning(true)
+    setStochError(null)
+    run.promise.then(
+      (result) => {
+        if (stochRunRef.current !== run) return
+        setStochResult(result)
+        setStochRunKey(key)
+        setStochRunning(false)
+      },
+      (err: Error) => {
+        if (stochRunRef.current !== run || err.message === 'cancelled') return
+        setStochError(err.message)
+        setStochRunning(false)
+      },
+    )
+  }, [simEntry, simRate, simFaults, stochSeed, stochDuration, docVersion])
+
+  // Never leave a worker running after the editor unmounts.
+  useEffect(() => () => stochRunRef.current?.cancel(), [])
+
+  const stochasticState: StochasticPanelState = {
+    result: stochResult,
+    running: stochRunning,
+    stale: stochResult !== null && stochRunKey !== stochInputsKey,
+    error: stochError,
+    seed: stochSeed,
+    durationSeconds: stochDuration,
+    onSeedChange: setStochSeed,
+    onDurationChange: setStochDuration,
+  }
+  const shownResult: SimulationResult | null = simEngine === 'stochastic' ? stochResult : simResult
+
   // Auto-run in Simulate mode whenever the workload or document changes.
   useEffect(() => {
     if (mode !== 'simulate') return
@@ -328,13 +513,13 @@ export function EditorApp({
 
   // Overlay per-component simulation status + fault state onto the nodes (Simulate mode).
   useEffect(() => {
-    const active = mode === 'simulate' && simResult
-    const metricsById = new Map(simResult?.components.map((c) => [c.componentId, c]) ?? [])
+    const active = mode === 'simulate' && shownResult
+    const metricsById = new Map(shownResult?.components.map((c) => [c.componentId, c]) ?? [])
     const outageIds = new Set(
       simFaults.filter((f) => f.kind === 'component_outage').map((f) => f.targetId),
     )
     const impacted =
-      active && simFaults.length && simHealthy && simResult
+      active && simEngine === 'analytical' && simFaults.length && simHealthy && simResult
         ? computeImpactedComponents(simHealthy, simResult)
         : new Set<string>()
 
@@ -356,7 +541,7 @@ export function EditorApp({
         return { ...n, data: { ...n.data, sim, fault } }
       }),
     )
-  }, [simResult, simHealthy, simFaults, mode, setNodes])
+  }, [shownResult, simResult, simHealthy, simFaults, simEngine, mode, setNodes])
 
   // --- Canvas event handlers ---
   const handleNodesChange = useCallback<typeof onNodesChange>(
@@ -379,23 +564,19 @@ export function EditorApp({
     (type: string, position: { x: number; y: number }) => {
       const doc = docRef.current
       if (!doc) return
-      recordBefore()
-      const component = makeComponent(type, position, newId('comp'), doc.components.map((c) => c.name))
-      docRef.current = { ...doc, components: [...doc.components, component] }
+      const component = createComponent(type, position, newId('comp'), doc.components.map((c) => c.name))
+      const next = dispatch({ op: 'addComponent', component })
+      if (!next) return
       setNodes((ns: ComponentNode[]) =>
-        ns.concat(documentToGraph({ ...doc, components: [component], connections: [] }).nodes),
+        ns.concat(documentToGraph({ ...next, components: [component], connections: [] }).nodes),
       )
-      bumpDoc()
-      markDirty()
     },
-    [recordBefore, setNodes, bumpDoc, markDirty],
+    [dispatch, setNodes],
   )
 
   const handleConnect = useCallback(
     (connection: Connection) => {
-      const doc = docRef.current
-      if (!doc || !connection.source || !connection.target) return
-      recordBefore()
+      if (!connection.source || !connection.target) return
       const edgeId = newId('conn')
       const aalConnection: AalConnection = {
         id: edgeId,
@@ -405,44 +586,25 @@ export function EditorApp({
         config: {},
         metadata: {},
       }
-      docRef.current = { ...doc, connections: [...doc.connections, aalConnection] }
+      if (!dispatch({ op: 'connect', connection: aalConnection })) return
       setEdges((es: Edge[]) =>
         addEdge({ ...connection, id: edgeId, ...edgeVisualForType('synchronous') }, es),
       )
-      bumpDoc()
-      markDirty()
     },
-    [recordBefore, setEdges, bumpDoc, markDirty],
+    [dispatch, setEdges],
   )
 
-  const handleNodesDelete = useCallback(
-    (deleted: ComponentNode[]) => {
-      const doc = docRef.current
-      if (!doc) return
-      recordBefore()
-      const removed = new Set(deleted.map((n) => n.id))
-      docRef.current = {
-        ...doc,
-        components: doc.components.filter((c) => !removed.has(c.id)),
-        connections: doc.connections.filter((c) => !removed.has(c.from) && !removed.has(c.to)),
-      }
-      bumpDoc()
-      markDirty()
+  /** Keyboard / toolbar deletion: one validated batch; resolving false vetoes the canvas removal. */
+  const handleBeforeDelete = useCallback(
+    async ({ nodes: delNodes, edges: delEdges }: { nodes: ComponentNode[]; edges: Edge[] }) => {
+      const commands: AalCommand[] = [
+        ...delEdges.map((e): AalCommand => ({ op: 'disconnect', id: e.id })),
+        ...delNodes.map((n): AalCommand => ({ op: 'removeComponent', id: n.id })),
+      ]
+      if (commands.length === 0) return true
+      return dispatch({ op: 'batch', commands }) !== null
     },
-    [recordBefore, bumpDoc, markDirty],
-  )
-
-  const handleEdgesDelete = useCallback(
-    (deleted: Edge[]) => {
-      const doc = docRef.current
-      if (!doc) return
-      recordBefore()
-      const removed = new Set(deleted.map((e) => e.id))
-      docRef.current = { ...doc, connections: doc.connections.filter((c) => !removed.has(c.id)) }
-      bumpDoc()
-      markDirty()
-    },
-    [recordBefore, bumpDoc, markDirty],
+    [dispatch],
   )
 
   // --- Simulation run history ---
@@ -490,20 +652,18 @@ export function EditorApp({
       const doc = docRef.current
       if (!doc) return
       const entry = simEntry ?? pickDefaultEntry(doc)
-      recordBefore()
       const scenario: AalScenario = {
         id: newId('scn'),
         name,
         workload: entry ? { entryComponentId: entry, arrivalRatePerSec: simRate } : undefined,
         faults: simFaults.map((f) => ({ ...f })),
+        ...(simEngine === 'stochastic' ? { seed: stochSeed, durationSeconds: stochDuration } : {}),
         overrides: {},
         metadata: {},
       }
-      docRef.current = { ...doc, scenarios: [...doc.scenarios, scenario] }
-      bumpDoc()
-      markDirty()
+      dispatch({ op: 'addScenario', scenario })
     },
-    [simEntry, simRate, simFaults, recordBefore, bumpDoc, markDirty],
+    [simEntry, simRate, simFaults, simEngine, stochSeed, stochDuration, dispatch],
   )
 
   const applyScenario = useCallback((id: string) => {
@@ -514,79 +674,50 @@ export function EditorApp({
       setSimRate(scenario.workload.arrivalRatePerSec)
     }
     setSimFaults(scenario.faults as unknown as Fault[])
+    if (typeof scenario.seed === 'number') setStochSeed(scenario.seed)
+    if (typeof scenario.durationSeconds === 'number') setStochDuration(Math.min(600, Math.max(5, scenario.durationSeconds)))
   }, [])
 
   const deleteScenario = useCallback(
     (id: string) => {
-      const doc = docRef.current
-      if (!doc) return
-      recordBefore()
-      docRef.current = { ...doc, scenarios: doc.scenarios.filter((s) => s.id !== id) }
-      bumpDoc()
-      markDirty()
+      dispatch({ op: 'removeScenario', id })
     },
-    [recordBefore, bumpDoc, markDirty],
+    [dispatch],
   )
 
   // --- Inspector edits ---
   const handleComponentChange = useCallback(
     (id: string, patch: ComponentPatch) => {
-      const doc = docRef.current
-      if (!doc) return
-      recordBefore()
-      docRef.current = {
-        ...doc,
-        components: doc.components.map((c) => {
-          if (c.id !== id) return c
-          const next = { ...c }
-          if (patch.name !== undefined) next.name = patch.name
-          if (patch.config) next.config = mergeConfig(c.config, patch.config)
-          return next
-        }),
-      }
+      if (!dispatch({ op: 'updateComponent', id, patch })) return
       if (patch.name !== undefined) {
         setNodes((ns: ComponentNode[]) =>
           ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, name: patch.name! } } : n)),
         )
       }
-      bumpDoc()
-      markDirty()
     },
-    [recordBefore, setNodes, bumpDoc, markDirty],
+    [dispatch, setNodes],
   )
 
   const handleConnectionChange = useCallback(
     (id: string, patch: ConnectionPatch) => {
-      const doc = docRef.current
-      if (!doc) return
-      recordBefore()
-      let newType: ConnectionType | undefined
-      docRef.current = {
-        ...doc,
-        connections: doc.connections.map((c) => {
-          if (c.id !== id) return c
-          const next = { ...c }
-          if (patch.type !== undefined) {
-            next.type = patch.type
-            newType = patch.type
-          }
-          if ('protocol' in patch) {
-            if (patch.protocol) next.protocol = patch.protocol
-            else delete next.protocol
-          }
-          if (patch.config) next.config = mergeConfig(c.config, patch.config)
-          return next
-        }),
+      const command: AalCommand = {
+        op: 'updateConnection',
+        id,
+        patch: {
+          ...(patch.type !== undefined && { type: patch.type }),
+          ...('protocol' in patch && { protocol: patch.protocol ?? null }),
+          ...(patch.config && { config: patch.config }),
+        },
       }
+      if (!dispatch(command)) return
+      const newType = patch.type
       if (newType) {
         setEdges((es: Edge[]) =>
-          es.map((e) => (e.id === id ? { ...e, ...edgeVisualForType(newType!) } : e)),
+          es.map((e) => (e.id === id ? { ...e, ...edgeVisualForType(newType) } : e)),
         )
       }
-      bumpDoc()
-      markDirty()
     },
-    [recordBefore, setEdges, bumpDoc, markDirty],
+    [dispatch, setEdges],
   )
 
   const focusEntity = useCallback(
@@ -616,6 +747,33 @@ export function EditorApp({
   }, [repo, architectureId, nodes])
 
   // --- Snapshots (version history) ---
+  /** Export exactly what the user sees: current doc incl. unsaved edits + live node positions. */
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const handleExport = useCallback(
+    async (format: ExportFormat) => {
+      const doc = docRef.current
+      if (!doc) return
+      if (format === 'json') {
+        const current = applyNodePositions(doc, nodes)
+        downloadTextFile(exportFileName(current), exportArchitectureJson(current))
+        return
+      }
+      setExporting(true)
+      setExportError(null)
+      try {
+        const background = getComputedStyle(document.documentElement).getPropertyValue('--color-canvas').trim()
+        const dataUrl = await renderDiagramImage(format, nodes, background || '#0b0c0e')
+        downloadDataUrl(exportFileName(doc, format), dataUrl)
+      } catch (err) {
+        setExportError(err instanceof Error ? err.message : String(err))
+      } finally {
+        setExporting(false)
+      }
+    },
+    [nodes],
+  )
+
   const refreshVersions = useCallback(async () => {
     setVersions(await repo.listVersions(architectureId))
   }, [repo, architectureId])
@@ -623,6 +781,7 @@ export function EditorApp({
   const toggleSnapshots = useCallback(() => {
     setShowVersions((open) => {
       const next = !open
+      if (!next) setCompareVersionId(null)
       if (next) refreshVersions().catch((e) => console.error('[editor] list versions failed', e))
       return next
     })
@@ -661,6 +820,7 @@ export function EditorApp({
         setEdges(graph.edges)
         setSystemName(restored.aal.system.name)
         setSelIds({ nodes: [], edges: [] })
+        setCompareVersionId(null)
         historyRef.current = emptyHistory()
         setHistoryVersion((v) => v + 1)
         setSimFaults([])
@@ -778,6 +938,9 @@ export function EditorApp({
         onBack={onBack}
         snapshotsOpen={false}
         onToggleSnapshots={() => {}}
+        apiCount={0}
+        apisOpen={false}
+        onToggleApis={() => {}}
       >
         <CenterNote tone={status === 'error' ? 'error' : undefined}>
           {status === 'loading' && 'Loading architecture…'}
@@ -805,22 +968,41 @@ export function EditorApp({
       onBack={onBack}
       snapshotsOpen={showVersions}
       onToggleSnapshots={toggleSnapshots}
+      apiCount={flows.length}
+      apisOpen={showApis}
+      onToggleApis={toggleApis}
+      onExport={handleExport}
+      exporting={exporting}
     >
+      {rejection && <RejectionBanner issues={rejection} onDismiss={() => setRejection(null)} />}
+      {exportError && (
+        <RejectionBanner
+          title="Image export failed:"
+          issues={[{ message: exportError }]}
+          onDismiss={() => setExportError(null)}
+        />
+      )}
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
-        <Palette />
+        {showApis ? (
+          <ApisPanel flows={flows} selectedId={flowId} nameOf={componentName} onSelect={setFlowId} onClose={toggleApis} />
+        ) : (
+          <Palette />
+        )}
         <ReactFlowProvider>
           <Canvas
-            nodes={nodes}
-            edges={edges}
+            nodes={shownNodes}
+            edges={shownEdges}
             onNodesChange={handleNodesChange}
             onEdgesChange={handleEdgesChange}
             onConnect={handleConnect}
-            onNodesDelete={handleNodesDelete}
-            onEdgesDelete={handleEdgesDelete}
+            onBeforeDelete={handleBeforeDelete}
             onSelectionChange={setSelIds}
             onNodeDragStart={recordBefore}
             onAddComponent={handleAddComponent}
             onDuplicateNodes={handleDuplicateNodes}
+            onAutoLayout={handleAutoLayout}
+            onPaneClick={clearFlow}
+            focusIds={path?.components}
           />
         </ReactFlowProvider>
         {mode === 'simulate' ? (
@@ -834,11 +1016,16 @@ export function EditorApp({
             comparisonLabel={simFaults.length ? 'vs healthy' : 'vs baseline'}
             sweep={simSweep}
             selectedComponentId={selIds.nodes[0] ?? null}
+            evidence={evidence}
+            availability={availability}
             faults={simFaults}
             labelFor={labelFor}
             onEntryChange={setSimEntry}
             onRateChange={setSimRate}
-            onRun={runSimulation}
+            onRun={simEngine === 'stochastic' ? runStochasticNow : runSimulation}
+            engine={simEngine}
+            onEngineChange={setSimEngine}
+            stochastic={stochasticState}
             onFocusEntity={focusEntity}
             onSetBaseline={() => setSimBaseline(simResult)}
             onClearBaseline={() => setSimBaseline(null)}
@@ -872,7 +1059,12 @@ export function EditorApp({
             busy={versionsBusy}
             onCapture={captureVersion}
             onRestore={restoreVersion}
-            onClose={() => setShowVersions(false)}
+            compare={compare}
+            onCompare={setCompareVersionId}
+            onClose={() => {
+              setShowVersions(false)
+              setCompareVersionId(null)
+            }}
           />
         )}
       </div>
@@ -896,6 +1088,11 @@ function Frame({
   onBack,
   snapshotsOpen,
   onToggleSnapshots,
+  apiCount,
+  apisOpen,
+  onToggleApis,
+  onExport,
+  exporting,
   children,
 }: {
   archName: string
@@ -913,6 +1110,11 @@ function Frame({
   onBack: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
+  apiCount: number
+  apisOpen: boolean
+  onToggleApis: () => void
+  onExport?: (format: ExportFormat) => void
+  exporting?: boolean
   children: React.ReactNode
 }) {
   return (
@@ -941,6 +1143,11 @@ function Frame({
         onBack={onBack}
         snapshotsOpen={snapshotsOpen}
         onToggleSnapshots={onToggleSnapshots}
+        apiCount={apiCount}
+        apisOpen={apisOpen}
+        onToggleApis={onToggleApis}
+        onExport={onExport}
+        exporting={exporting}
       />
       {children}
     </div>

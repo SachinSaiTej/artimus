@@ -55,9 +55,9 @@ validation as user edits**. Current state of each seam:
 | **Validation** | ✅ Clean seam | `validateAalDocument` (structured issues). |
 | **Simulation** | ✅ Clean seam | `simulateWorkload`, `applyFaults`, `computeLoadSweep` (deterministic, machine-readable). |
 | **Query** (topology/components/config) | ✅ Implicit | The AAL document *is* the structured query surface; read it directly. |
-| **Command** (validated add/update/connect/disconnect/remove) | ⚠️ Partial | Mutations live inline in `EditorApp` (mutate `docRef` + revalidate). **Extract** into a reusable `applyCommand(doc, op) → { doc, issues }` module so AI/ingestion reuse the exact same validated path. This is the top pre-Phase-2 refactor. |
-| **Explanation** (metric definitions, assumptions, evidence) | ⚠️ Partial | Assumptions live in `docs/simulation/SIMULATION_MODEL.md` and inline units; not yet a structured, queryable interface. |
-| **Version/diff** | ⚠️ Partial | Snapshots exist (`createVersion`/`restoreVersion`); a structured **diff** between two AAL docs is not yet implemented. |
+| **Command** (validated add/update/connect/disconnect/remove) | ✅ Clean seam (M8) | `applyCommand(doc, cmd) → { ok, doc, issues }` in `@artimus/aal-spec` (+ `batch`); the editor edits only through it. See `docs/aal/COMMANDS.md`. |
+| **Explanation** (metric definitions, assumptions, evidence) | ✅ Clean seam (M8) | `METRIC_DEFINITIONS`, `MODEL_ASSUMPTIONS`, `explainComponent` in the engine; Simulate drill-down **Why**. |
+| **Version/diff** | ✅ Clean seam (M8) | Snapshots + `diffDocuments` (`docs/aal/DIFF.md`); Snapshots panel **Compare**. |
 
 ## Known Phase 1 deferrals (deliberate, not gaps to silently fix)
 
@@ -69,14 +69,8 @@ validation as user edits**. Current state of each seam:
   time-stepped mode. Steady-state "recovery" today = re-run without the fault.
 - **Cloud backend** (FastAPI + Postgres) — reserved behind `ArtimusRepository`.
 
-## Recommended next steps (in order)
+## Recommended next steps
 
-1. **Extract the command interface** (`applyCommand`) — unblocks both Phase 2 and
-   Phase 3 and is pure refactor with tests.
-2. **AAL diff** — structured change set between two documents (Version/diff seam).
-3. **Backend slice** — implement `ArtimusRepository` over FastAPI + Postgres;
-   reuse the AAL Zod schema server-side.
-4. **Phase 2 ingestion spike** — parse a small real repo into an AAL document
-   through the command interface.
-5. **Stochastic simulation mode** — unlock percentiles, time-series, queue depth,
-   temporal recovery.
+Superseded by the decided milestone plan (2026-12-23): see
+`ARTIMUS_MASTER_CHECKLIST.md` PART M — **M8 Foundations → M9 Learner I → M10
+Phase 2 ingestion → M11 Learner II → M12 Phase 3 AI**.

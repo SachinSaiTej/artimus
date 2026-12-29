@@ -54,6 +54,7 @@ latency, and failures. Phase 1 is feature-complete (milestones M0–M7 merged to
 ```
 apps/web/                         # Vite + React + TS SPA (the whole UI)
   src/app/        AppShell, Dashboard, repository, hash router
+                  (legacy pre-AAL spike/tldraw code removed in M8 slice 1)
   src/editor/     EditorApp (orchestrator) + canvas, palette, inspector,
                   topbar, simulate panel, faults editor, mappings, sim/fault views
   src/persistence/  ArtimusRepository seam: IndexedDb + InMemory impls, io (import/export)
@@ -69,6 +70,8 @@ Key files worth reading before editing:
 - `apps/web/src/editor/EditorApp.tsx` — central state owner (doc ref, history,
   sim state, fault state). Most editor features touch this.
 - `apps/web/src/editor/aal-mapping.ts` — AAL ⇄ React Flow node/edge mapping.
+- `packages/aal-spec/src/commands.ts` — `applyCommand`: the ONLY way edits change a
+  document. New editor features add/extend a command, then `dispatch` it.
 - `packages/aal-spec/src/*` — schema + catalogue (component types + defaults).
 - `packages/simulation-engine/src/{simulate,graph,faults}.ts` — the model.
 
@@ -79,6 +82,7 @@ npm install
 npm run dev        # http://127.0.0.1:5173  (NOT localhost — see gotchas)
 npm run verify     # typecheck + all tests (web + aal-spec + engine), 116 tests
 npm run build      # production build → apps/web/dist
+npm run e2e        # Playwright smoke vs the production build (build first)
 ```
 
 Engine dev CLI:
@@ -88,6 +92,14 @@ npm run simulate --workspace packages/simulation-engine -- <ABSOLUTE_PATH> [entr
 (Workspace sets CWD to the package dir — pass an **absolute** path.)
 
 ## 6. Gotchas we already hit
+
+- **Node ≥ 22.12 required.** On older Node, npm silently skips optional native
+  bindings (rolldown, Tailwind oxide) whose `engines` don't match → "Cannot find
+  native binding" at build time. `nvm use` (reads `.nvmrc`), then
+  `rm -rf node_modules && npm ci`.
+- **Keep the lockfile in sync.** CI runs `npm ci`, which fails if
+  `package-lock.json` drifts from any `package.json`. After changing deps, commit
+  the updated lockfile.
 
 - **Open `127.0.0.1`, not `localhost`.** Vite binds IPv4; `localhost` can resolve
   to IPv6 `::1` and refuse the connection.
@@ -114,6 +126,11 @@ Explicitly **deferred** (not bugs, not TODOs to silently pick up):
 - All AI features (Phase 3).
 
 ## 8. Good next features (if asked to extend)
+
+> **Superseded (2026-12-23):** the decided plan is `ARTIMUS_MASTER_CHECKLIST.md`
+> PART M (M8–M12). Work lands on `phase-2`; M8, M9 and M10 are
+> owner-verified (2026-12-29) and wait for the merge to `main`. The
+> list below is kept for context.
 
 Each should land on its own branch with tests and a checklist reconcile. Ordered
 roughly by leverage (see `docs/VISION_AND_ROADMAP.md` for the why):
