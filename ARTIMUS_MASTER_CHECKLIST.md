@@ -1423,6 +1423,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-30 | M11 slice 5 — share links (built) | Read-only links with the design in the URL fragment, redacted by an allowlist; Save a copy. **Ingest leak fixed:** for Celery tasks, stores, and outside systems the reader's internal record was written to `metadata.source`, for Celery tasks including text literals from the source file. Present since M10, so also on `main` until this merges. | Planted-secret test fails on the old code and passes now. | Owner tests M11 (`docs/TESTING_GUIDE.md`), then decides on the merge. |
 | 2026-12-30 | M11 verified | Owner tested `milestone-11` and confirmed it works. §38 ticked; merge to `main` requested. | Owner test. | M12 (§39). |
 | 2026-12-30 | Job details (built, owner request) | **Jobs** list next to APIs: timing, a one-line summary, purpose, path, and the query of each database step (values masked). Queries show for APIs too; share links leave them out by default. Branch `feat/job-details`. | Unit + e2e. | Owner test. |
+| 2026-12-30 | Job details verified | Owner tested `feat/job-details` and asked for the merge to `main`. | Owner test. | Sample multi-repo shop, one project per repo. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
