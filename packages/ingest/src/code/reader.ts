@@ -66,42 +66,54 @@ interface Arguments {
   strings: string[]
   references: string[]
   closures: Node[]
+  ports: number[]
+}
+
+function stringsUnder(node: Node): string[] {
+  return children(node).flatMap((c) => (NODE_KINDS[c.type] === 'string' ? [literal(c)] : c.type === 'interpolation' ? [] : stringsUnder(c)))
 }
 
 function readArguments(args: Node | null): Arguments {
-  const found: Arguments = { strings: [], references: [], closures: [] }
+  const found: Arguments = { strings: [], references: [], closures: [], ports: [] }
+  const visitAll = (node: Node, depth: number): void => {
+    for (const child of children(node)) visit(child, depth)
+  }
   const visit = (node: Node, depth: number): void => {
-    for (const child of children(node)) {
-      const kind = NODE_KINDS[child.type]
-      if (kind === 'string') found.strings.push(literal(child))
-      else if (kind === 'closure') found.closures.push(child)
-      else if (kind === 'call') {
-        // The nested call is reported on its own; here only its path matters.
-        const inner = readCall(child)
-        if (inner) found.references.push(inner.callee)
-      } else if (REFERENCE.has(child.type)) found.references.push(normalizeCallee(child.text))
-      else if (child.type === 'keyword_argument' || child.type === 'element_value_pair') {
-        const value = child.childForFieldName('value')
-        if (value) visitValue(value, depth)
-      } else if (depth < 4) visit(child, depth + 1)
-    }
-  }
-  const visitValue = (value: Node, depth: number): void => {
-    const kind = NODE_KINDS[value.type]
-    if (kind === 'string') found.strings.push(literal(value))
-    else if (kind === 'closure') found.closures.push(value)
+    const kind = NODE_KINDS[node.type]
+    if (kind === 'string') {
+      found.strings.push(literal(node))
+      // Names used inside `f"{base_url}/pay"`.
+      for (const part of children(node)) if (part.type === 'interpolation') visitAll(part, 4)
+    } else if (kind === 'closure') found.closures.push(node)
     else if (kind === 'call') {
-      const inner = readCall(value)
+      // The nested call is reported on its own; here only its path matters.
+      const inner = readCall(node)
       if (inner) found.references.push(inner.callee)
-    } else if (REFERENCE.has(value.type)) found.references.push(normalizeCallee(value.text))
-    else if (depth < 4) visit(value, depth + 1)
+      // `"http://host/{}".format(id)` and `String.format("http://host/%s", id)` are still that string.
+      if (inner && /(^|\.)format(ted)?$/.test(inner.callee)) for (const text of stringsUnder(node)) found.strings.push(text)
+    } else if (REFERENCE.has(node.type)) found.references.push(normalizeCallee(node.text))
+    else if (node.type === 'integer' || node.type === 'decimal_integer_literal') {
+      const value = Number(node.text)
+      if (value >= 80 && value <= 65535) found.ports.push(value)
+    } else if (node.type === 'keyword_argument' || node.type === 'element_value_pair') {
+      const value = node.childForFieldName('value')
+      if (value) visit(value, depth)
+    } else if (depth < 5) visitAll(node, depth + 1)
   }
-  if (args) visit(args, 0)
+  if (args) visitAll(args, 0)
   return found
 }
 
+interface Binding {
+  names: string[]
+  from?: string
+  type?: string
+  path?: string
+  configKey?: string
+}
+
 /** `x = f()`, `X x = new X()`, `def h(x: X = Depends(f))`, `with f() as x`. */
-function readBinding(node: Node): { names: string[]; from?: string; type?: string } | undefined {
+function readBinding(node: Node): Binding | undefined {
   let nameNode = node.childForFieldName('left') ?? node.childForFieldName('name')
   let value = node.childForFieldName('right') ?? node.childForFieldName('value')
   if (node.type === 'typed_parameter') nameNode = node.namedChild(0)
@@ -130,7 +142,12 @@ function readBinding(node: Node): { names: string[]; from?: string; type?: strin
   from ??= /\b(?:Depends|Security)\(\s*([\w.]+)/.exec(typeText ?? '')?.[1]
   let type = typeText ? simpleType(typeText) : undefined
   if (type === 'var') type = undefined
-  return from || type ? { names, ...(from ? { from } : {}), ...(type ? { type } : {}) } : undefined
+  const constant = value && NODE_KINDS[value.type] === 'string' ? literal(value) : ''
+  const path = /^\/[\w\-./{}<>:]*$/.test(constant) ? constant : undefined
+  // Java: `@Value("${payments.url}") String url` on a field or a parameter.
+  const annotated = node.type === 'variable_declarator' ? node.parent : node.type === 'formal_parameter' ? node : null
+  const configKey = annotated ? /@Value\(\s*(?:value\s*=\s*)?"[^"]*?\$\{([\w.-]+)/.exec(annotated.text)?.[1] : undefined
+  return { names, ...(from ? { from } : {}), ...(type ? { type } : {}), ...(path ? { path } : {}), ...(configKey ? { configKey } : {}) }
 }
 
 function readImports(node: Node, language: Language): Omit<FileFacts['imports'][number], 'line'>[] {
@@ -142,7 +159,11 @@ function readImports(node: Node, language: Language): Omit<FileFacts['imports'][
   const named = node.childrenForFieldName('name').filter((n): n is Node => n !== null)
   const local = (n: Node): string => (n.childForFieldName('alias') ?? n).text
   const module = node.childForFieldName('module_name')
-  if (module) return [{ module: module.text, names: named.map(local) }]
+  if (module) {
+    const aliased = named.filter((n) => n.childForFieldName('alias'))
+    const renamed = Object.fromEntries(aliased.map((n) => [local(n), n.childForFieldName('name')!.text]))
+    return [{ module: module.text, names: named.map(local), ...(aliased.length ? { renamed } : {}) }]
+  }
   return named.map((n) => {
     const target = (n.childForFieldName('name') ?? n).text
     return { module: target, names: [n.childForFieldName('alias')?.text ?? target.split('.')[0]!] }
@@ -151,6 +172,8 @@ function readImports(node: Node, language: Language): Omit<FileFacts['imports'][
 
 interface Scope {
   symbol?: SymbolFact
+  /** Variable being assigned, while inside its value. */
+  target?: string
   /** Annotations before this offset belong to `symbol`; later ones to the next declaration. */
   bodyStart: number
 }
@@ -207,6 +230,9 @@ export async function readSource(file: { path: string; text: string }, language:
         const bases = heritage.flatMap((h) => (h ? h.text.replace(/<[^<>]*(?:<[^<>]*>[^<>]*)*>/g, '').replace(/\b(extends|implements)\b|[()]/g, ' ').split(',') : []))
           .filter((b) => !b.includes('=')).map((b) => simpleType(b)).filter((b): b is string => Boolean(b))
         if (kind === 'class' && bases.length > 0) symbol.bases = bases
+        const returned = kind === 'function' ? (node.childForFieldName('return_type') ?? (language === 'java' ? node.childForFieldName('type') : null)) : null
+        const returns = returned ? simpleType(returned.text) : undefined
+        if (returns && returns !== 'void' && returns !== 'None') symbol.returns = returns
         next = { symbol, bodyStart: node.childForFieldName('body')?.startIndex ?? node.endIndex }
       }
     } else if (kind === 'closure') {
@@ -225,19 +251,21 @@ export async function readSource(file: { path: string; text: string }, language:
       }
     } else if (kind === 'binding') {
       const { names, ...origin } = readBinding(node) ?? { names: [] }
-      for (const name of names) facts.bindings.push({ name, ...origin, line, ...inside })
+      if (Object.keys(origin).length > 0) for (const name of names) facts.bindings.push({ name, ...origin, line, ...inside })
+      if (names.length === 1) next = { ...scope, target: names[0]! }
     } else if (kind === 'string') {
       const value = literal(node)
-      for (const url of urlsIn(value)) facts.urls.push({ ...url, line, ...inside })
-      if (isSettingName(value)) facts.settings.push({ name: value, line, ...inside })
+      const bound = scope.target ? { boundTo: scope.target } : {}
+      for (const url of urlsIn(value)) facts.urls.push({ ...url, ...bound, line, ...inside })
+      if (isSettingName(value)) facts.settings.push({ name: value, ...bound, line, ...inside })
     } else if (kind === 'call') call = readCall(node)
 
     for (const child of children(node)) visit(child, next)
 
     if (call) {
-      const { strings, references, closures } = readArguments(call.args)
+      const { strings, references, closures, ports } = readArguments(call.args)
       const ids = closures.map((c) => closureIds.get(c.id)).filter((id): id is string => id !== undefined)
-      facts.calls.push({ callee: call.callee, strings, references, closures: ids, line, ...inside })
+      facts.calls.push({ callee: call.callee, strings, references, closures: ids, ports, line, ...inside })
     }
   }
 

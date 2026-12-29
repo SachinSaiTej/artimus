@@ -20,7 +20,7 @@ export const IMAGE_RULES: readonly TypeRule[] = [
   { id: 'mongo', pattern: /(^|\/)(mongo|mongodb)/, type: 'nosql_database' },
   { id: 'wide-column', pattern: /(^|\/)(cassandra|scylla|couchdb|couchbase|dynamodb|arangodb|neo4j|influxdb|clickhouse)/, type: 'nosql_database' },
   { id: 'redis', pattern: /(^|\/)(redis|valkey|keydb|dragonfly|memcached|hazelcast)/, type: 'cache' },
-  { id: 'rabbitmq', pattern: /(^|\/)(rabbitmq|activemq|artemis|nats-streaming|sqs|elasticmq)/, type: 'message_queue' },
+  { id: 'rabbitmq', pattern: /(^|\/)(rabbitmq|activemq|artemis|nats-streaming|sqs(?=$|[-_])|elasticmq)/, type: 'message_queue' },
   { id: 'kafka', pattern: /(^|\/)(kafka|cp-kafka|redpanda|nats|pulsar|kinesis)/, type: 'event_stream' },
   { id: 'search', pattern: /(^|\/)(elasticsearch|opensearch|solr|meilisearch|typesense)/, type: 'search_index' },
   { id: 'object-storage', pattern: /(^|\/)(minio|localstack|azurite|seaweedfs)/, type: 'object_storage' },
@@ -40,6 +40,7 @@ export const NAME_RULES: readonly TypeRule[] = [
   { id: 'name:queue', pattern: /(^|[-_])(queue|mq|rabbit|broker)($|[-_])/, type: 'message_queue' },
   { id: 'name:stream', pattern: /(^|[-_])(kafka|stream|events?)($|[-_])/, type: 'event_stream' },
   { id: 'name:search', pattern: /(^|[-_])(search|elastic|opensearch)($|[-_])/, type: 'search_index' },
+  { id: 'name:mongo', pattern: /(^|[-_])mongo(db)?($|[-_])/, type: 'nosql_database' },
   { id: 'name:db', pattern: /(^|[-_])(db|database|postgres|mysql|sql)($|[-_])/, type: 'relational_database' },
 ]
 

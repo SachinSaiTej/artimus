@@ -1,7 +1,8 @@
-# Ingest: infrastructure manifests → AAL
+# Ingest: source code and infrastructure → AAL
 
-`artimus ingest` reads the infrastructure files in a repository and writes an
-AAL document you can open in the editor, validate, and simulate.
+`artimus ingest` reads the **Python and Java source** and the infrastructure
+files in a repository and writes an AAL document you can open in the editor,
+validate, and simulate. No AI is involved.
 
 ```bash
 npm run ingest -- path/to/repo -o repo.aal.json          # write a file
@@ -142,16 +143,46 @@ README. Each fixture is checked to:
 - carry provenance;
 - leak no environment values.
 
-## Source code (in progress)
+## Source code (Python and Java)
 
-`readCodebase(dir)` parses **Python and Java** files into facts: imports, classes
-and functions, calls, annotations, injected dependencies, setting names, and
-URLs, each with its line number. It never runs the code and uses no AI.
+The code is parsed (tree-sitter), never run. Each result keeps the file and line
+it came from.
 
+| Found | How |
+|---|---|
+| **Services** | folders with a build file or Dockerfile that serve requests or start a program; several runnable Flask/FastAPI apps in one folder become one service each. Tied to the compose / Kubernetes service that deploys them |
+| **APIs** | FastAPI, Flask, Django / DRF, Spring MVC and WebFlux, JAX-RS, Micronaut; gRPC services. Router prefixes and context paths are included |
+| **Databases, caches, search, files** | the client library in use; configuration, then the installed driver, decides which product |
+| **Queues and streams** | producers and listeners (Kafka, RabbitMQ, SQS, JMS, Celery, …) joined by topic; Celery tasks run in a separate worker |
+| **Calls to other services** | HTTP clients, Feign, gRPC stubs. The address comes from constants, setting names, Spring configuration, or a localhost port |
+| **Outside systems** | public hosts and known vendor clients (Stripe, OpenAI, mail, …), marked `metadata.outside` |
+| **Gateways** | Spring Cloud Gateway and Zuul routes, so APIs show their public path |
+
+Library rules live in `packages/ingest/src/code/libraries.ts`; adding one is one line.
+
+### API paths
+
+Each API, message listener, and scheduled job is followed through the services in
+the repository and stored in `metadata.flows` (`readFlows` in `@artimus/aal-spec`
+reads and checks it): `entry`, ordered `steps` (`from`, `to`, `label`, `file`,
+`line`, `async`), and `gaps`. Connections list the calls behind them in
+`metadata.calls`.
+
+### Limits
+
+- **Only Python and Java.** Other languages are counted and reported; calls made
+  by those files are missing.
+- **A path lists every step that *can* happen.** Conditions are not evaluated, so
+  both sides of an `if` appear.
+- **Addresses decided at run time** cannot be known. They are listed as gaps, not guessed.
+- **Database per service.** When code uses a database that no manifest describes,
+  each service is assumed to have its own.
 - Tests, docs, examples, migrations, and generated stubs are left out.
-- Files in other languages are counted and reported, not read.
 - Setting *names* are kept, values are not; URLs lose credentials and queries.
 
-`artimus ingest` does not use these facts yet: turning them into components,
-connections, and API paths is checklist §37 slices 8–11. Why Python and Java, and
-what manifests cannot show: [SOURCE_LANGUAGE_RECOMMENDATION.md](SOURCE_LANGUAGE_RECOMMENDATION.md).
+### The same system described twice
+
+Compose files, Kubernetes overlays, and release bundles often repeat one system.
+A set of components that mostly repeats another is folded into it; compose files
+for tests are skipped. Otherwise equal names stay separate (two services may each
+have a `db`).

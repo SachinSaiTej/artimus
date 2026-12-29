@@ -9,6 +9,8 @@ export interface ImportFact {
   module: string
   /** Local names the import binds. */
   names: string[]
+  /** Original names of aliased imports: `import router as api` → `{ api: 'router' }`. */
+  renamed?: Record<string, string>
   line: number
 }
 
@@ -25,6 +27,8 @@ export interface SymbolFact {
   parent?: string
   /** Declared base types and interfaces (classes only). */
   bases?: string[]
+  /** Declared return type (functions only). */
+  returns?: string
 }
 
 export interface CallFact {
@@ -36,6 +40,8 @@ export interface CallFact {
   references: string[]
   /** Inline functions passed directly (symbol ids). */
   closures: string[]
+  /** Port-like integers passed directly. */
+  ports: number[]
   line: number
   /** Enclosing symbol id; absent at file level. */
   in?: string
@@ -58,6 +64,10 @@ export interface BindingFact {
   from?: string
   /** Declared type, generics stripped. */
   type?: string
+  /** Constant URL path: `API_PREFIX = "/api/v1"`. */
+  path?: string
+  /** Configuration key injected into it: `@Value("${payments.url}")`. */
+  configKey?: string
   line: number
   in?: string
 }
@@ -65,6 +75,8 @@ export interface BindingFact {
 /** An environment variable name used by the code (`PAYMENT_SERVICE_ADDR`), never its value. */
 export interface SettingFact {
   name: string
+  /** Variable the setting is assigned to. */
+  boundTo?: string
   line: number
   in?: string
 }
@@ -73,7 +85,10 @@ export interface SettingFact {
 export interface UrlFact {
   scheme: string
   host: string
+  port?: number
   path: string
+  /** Variable or constant the URL is assigned to. */
+  boundTo?: string
   line: number
   in?: string
 }
@@ -92,12 +107,12 @@ export interface FileFacts {
   urls: UrlFact[]
 }
 
-const URL_PARTS = /([a-z][a-z0-9+.-]*):\/\/(?:[^@/\s"'`]*@)?(\{\}|[a-z0-9_](?:[a-z0-9_.-]*[a-z0-9_])?)(?::(?:\d+|\{\}))?([^\s"'`?#;,]*)/gi
+const URL_PARTS = /([a-z][a-z0-9+.-]*):\/\/(?:[^@/\s"'`]*@)?(\{\}|[a-z0-9_](?:[a-z0-9_.-]*[a-z0-9_])?)(?::(\d+|\{\}))?([^\s"'`?#;,]*)/gi
 
 /** Every URL in a literal, without credentials or query strings. */
-export function urlsIn(text: string): Omit<UrlFact, 'line' | 'in'>[] {
+export function urlsIn(text: string): Pick<UrlFact, 'scheme' | 'host' | 'port' | 'path'>[] {
   if (!text.includes('://')) return []
-  return [...text.matchAll(URL_PARTS)].map((m) => ({ scheme: m[1]!.toLowerCase(), host: m[2]!.toLowerCase(), path: m[3] ?? '' }))
+  return [...text.matchAll(URL_PARTS)].map((m) => ({ scheme: m[1]!.toLowerCase(), host: m[2]!.toLowerCase(), ...(Number(m[3]) ? { port: Number(m[3]) } : {}), path: m[4] ?? '' }))
 }
 
 export function isSettingName(text: string): boolean {
@@ -134,14 +149,15 @@ export function normalizeCallee(raw: string): string {
     .slice(0, 300)
 }
 
-const WRAPPER = /^(?:typing\.)?(?:Optional|Annotated|Final|ClassVar)\[/
+const WRAPPER = /^(?:typing\.)?(?:Optional|Annotated|Final|ClassVar|Generator|AsyncGenerator|Iterator|AsyncIterator|Awaitable|Type)\[/
 
-/** Last simple name of a declared type: `Optional[db.Session]` → `Session`, `List<Order>` → `List`. */
+/** Simple name of a declared type: `Optional[db.Session]` → `Session`, `WebClient.Builder` → `WebClient`. */
 export function simpleType(raw: string): string | undefined {
   let text = raw.trim()
   while (WRAPPER.test(text)) text = text.replace(WRAPPER, '')
-  const last = text.replace(/[<[\]|,\s].*$/s, '').split('.').pop()
-  return last && /^[A-Za-z_]\w*$/.test(last) ? last : undefined
+  const parts = text.replace(/^["']|["']$/g, '').replace(/[<[\]|,\s].*$/s, '').split('.')
+  const name = parts.find((p) => /^[A-Z]/.test(p)) ?? parts[parts.length - 1]
+  return name && /^[A-Za-z_]\w*$/.test(name) ? name : undefined
 }
 
 export function lastSegment(dotted: string): string {

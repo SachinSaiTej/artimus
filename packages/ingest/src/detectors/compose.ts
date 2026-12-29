@@ -4,6 +4,7 @@
  * `depends_on` and from environment values that reference another service's
  * hostname. Values are inspected, never stored.
  */
+import { posix } from 'node:path'
 import { isMap, isScalar, isSeq, LineCounter, parseDocument, type Node, type YAMLMap } from 'yaml'
 import { getComponentTypeDef } from '@artimus/aal-spec'
 import { classify } from '../rules'
@@ -108,6 +109,12 @@ function detectFile(file: SourceFile, out: Detections): void {
     const replicasRaw = isMap(deploy) ? scalarString(deploy.get('replicas', true)) : undefined
     const replicas = replicasRaw && /^\d+$/.test(replicasRaw) ? Math.max(1, Number(replicasRaw)) : undefined
     const ports = body.get('ports', true)
+    const build = body.get('build', true)
+    const context = scalarString(build) ?? (isMap(build) ? (scalarString(build.get('context', true)) ?? '.') : undefined)
+    // `context: .` with `dockerfile: backend/Dockerfile` builds the backend folder.
+    const dockerfile = isMap(build) ? scalarString(build.get('dockerfile', true)) : undefined
+    const buildDir = context === undefined ? undefined : dockerfile?.includes('/') && !dockerfile.startsWith('/') ? posix.join(context, posix.dirname(dockerfile)) : context
+    const hosts = [...byHost].filter(([host, service]) => service === name && host !== name.toLowerCase()).map(([host]) => host)
     components.push({
       key: keyOf(name),
       name,
@@ -116,6 +123,8 @@ function detectFile(file: SourceFile, out: Detections): void {
       ...(image ? { provider: image } : {}),
       ...(replicas ? { replicas } : {}),
       public: isSeq(ports) && ports.items.length > 0,
+      ...(hosts.length ? { hosts } : {}),
+      ...(buildDir !== undefined && !/^[a-z]+:|\$/i.test(buildDir) ? { build: posix.normalize(posix.join(posix.dirname(file.path), buildDir)).replace(/^\.$|\/$/g, '') } : {}),
     })
   }
   out.components.push(...components)
@@ -161,6 +170,10 @@ export const composeDetector: Detector = {
     for (const file of files) {
       if (/\.override\./i.test(file.path)) {
         out.notes.push(`${file.path}: compose override file; skipped (its base file is ingested)`)
+        continue
+      }
+      if (/[._-]tests?\./i.test(posix.basename(file.path))) {
+        out.notes.push(`${file.path}: compose file for tests; skipped`)
         continue
       }
       detectFile(file, out)

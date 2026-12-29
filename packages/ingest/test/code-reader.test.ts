@@ -17,7 +17,7 @@ describe('Python', () => {
     expect(imports).toEqual([
       { module: 'redis', names: ['redis'], line: 1 },
       { module: 'os.path', names: ['p'], line: 2 },
-      { module: 'app.db', names: ['session', 'e'], line: 3 },
+      { module: 'app.db', names: ['session', 'e'], renamed: { e: 'engine' }, line: 3 },
       { module: '.', names: ['crud'], line: 4 },
     ])
   })
@@ -42,7 +42,7 @@ describe('Python', () => {
       ['client.post', 4, handler],
       ['repo.save', 5, handler],
     ])
-    expect(facts.urls).toEqual([{ scheme: 'http', host: 'payments', path: '/pay/{}', line: 4, in: handler }])
+    expect(facts.urls).toEqual([{ scheme: 'http', host: 'payments', port: 8080, path: '/pay/{}', line: 4, in: handler }])
   })
 
   it('attaches every stacked decorator, and class members to their class', async () => {
@@ -66,7 +66,7 @@ describe('Python', () => {
   it('reads setting names but never their values', async () => {
     const facts = await python('KEY = os.environ["STRIPE_API_KEY"]\nurl = os.getenv("PAYMENTS_URL", "http://admin:s3cret@payments")\n')
     expect(facts.settings.map((s) => s.name)).toEqual(['STRIPE_API_KEY', 'PAYMENTS_URL'])
-    expect(facts.urls).toEqual([{ scheme: 'http', host: 'payments', path: '', line: 2 }])
+    expect(facts.urls).toEqual([{ scheme: 'http', host: 'payments', path: '', boundTo: 'url', line: 2 }])
   })
 })
 
@@ -128,6 +128,30 @@ describe('Java', () => {
   })
 })
 
+describe('facts needed to follow calls between services', () => {
+  it('keeps ports, named URL constants, path prefixes, and formatted URLs', async () => {
+    const facts = await python(
+      'BOOKINGS = "http://bookings:5003"\nPREFIX = "/api/v1"\nr1 = requests.get(f"{BOOKINGS}/b/{u}")\nr2 = requests.get("http://127.0.0.1:5001/movies/{}".format(m))\napp.run(port=5002)\n',
+    )
+    expect(facts.urls).toEqual([
+      { scheme: 'http', host: 'bookings', port: 5003, path: '', boundTo: 'BOOKINGS', line: 1 },
+      { scheme: 'http', host: '127.0.0.1', port: 5001, path: '/movies/{}', boundTo: 'r2', line: 4 },
+    ])
+    expect(facts.bindings).toContainEqual({ name: 'PREFIX', path: '/api/v1', line: 2 })
+    expect(facts.calls.find((c) => c.line === 3)).toMatchObject({ strings: ['{}/b/{}'], references: ['BOOKINGS', 'u'] })
+    expect(facts.calls.find((c) => c.line === 4 && c.callee === 'requests.get')?.strings).toEqual(['http://127.0.0.1:5001/movies/{}'])
+    expect(facts.calls.find((c) => c.callee === 'app.run')?.ports).toEqual([5002])
+  })
+
+  it('keeps return types and injected configuration keys', async () => {
+    expect((await python('def get_db() -> Generator[Session, None, None]: ...\n')).symbols[0]).toMatchObject({ name: 'get_db', returns: 'Session' })
+    const facts = await java('class C { @Value("${payments.url:http://localhost}") private String payments; WebClient.Builder b; OrderRepo repo() { return r; } }')
+    expect(facts.bindings).toContainEqual({ name: 'payments', type: 'String', configKey: 'payments.url', line: 1, in: 'C@1' })
+    expect(facts.bindings).toContainEqual({ name: 'b', type: 'WebClient', line: 1, in: 'C@1' })
+    expect(facts.symbols.find((s) => s.name === 'repo')?.returns).toBe('OrderRepo')
+  })
+})
+
 describe('text helpers', () => {
   it('keeps only the call path', () => {
     expect(normalizeCallee('self.repo.find("a.b(c)", x[1]).first')).toBe('repo.find().first')
@@ -137,7 +161,7 @@ describe('text helpers', () => {
   })
   it('reduces types and URLs', () => {
     expect(['Optional[db.Session]', 'List<Order>', 'a.b.Repo', 'Repo | None', 'int[]'].map(simpleType)).toEqual(['Session', 'List', 'Repo', 'Repo', 'int'])
-    expect(urlsIn('jdbc:mysql://root:pw@db:3306/shop?password=x')).toEqual([{ scheme: 'mysql', host: 'db', path: '/shop' }])
+    expect(urlsIn('jdbc:mysql://root:pw@db:3306/shop?password=x')).toEqual([{ scheme: 'mysql', host: 'db', port: 3306, path: '/shop' }])
   })
 })
 

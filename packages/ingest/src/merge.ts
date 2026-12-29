@@ -13,6 +13,7 @@
 import {
   applyCommand,
   diffDocuments,
+  readFlows,
   type AalCommand,
   type AalComponent,
   type AalConnection,
@@ -86,7 +87,7 @@ export async function mergeIngest(previous: AalDocument, fresh: AalDocument): Pr
       commands.push({
         op: 'updateComponent',
         id: existing.id,
-        patch: { metadata: { ingest, source: f.metadata.source ?? null, provider: f.metadata.provider ?? null } },
+        patch: { metadata: { ingest, source: f.metadata.source ?? null, provider: f.metadata.provider ?? null, code: f.metadata.code ?? null, outside: f.metadata.outside ?? null } },
       })
       if (prevIngest.stale) summary.revived.push(existing.id)
       else summary.refreshed.push(existing.id)
@@ -132,7 +133,7 @@ export async function mergeIngest(previous: AalDocument, fresh: AalDocument): Pr
       commands.push({
         op: 'updateConnection',
         id: existing.id,
-        patch: { metadata: { source: k.metadata.source ?? null, ingest: Object.keys(ingest).length ? { ...ingest, ...ingestOf(k.metadata) } : (k.metadata.ingest ?? null) } },
+        patch: { metadata: { source: k.metadata.source ?? null, calls: k.metadata.calls ?? null, ingest: Object.keys(ingest).length ? { ...ingest, ...ingestOf(k.metadata) } : (k.metadata.ingest ?? null) } },
       })
       continue
     }
@@ -158,8 +159,26 @@ export async function mergeIngest(previous: AalDocument, fresh: AalDocument): Pr
 
   const result = applyCommand(previous, { op: 'batch', commands })
   if (!result.ok) throw new IngestError('Merged architecture failed validation.', result.issues)
-  const merged = await placeNewComponents(result.doc, newIds)
+  const placed = await placeNewComponents(result.doc, newIds)
+  const merged = withFlows(placed, fresh, (id) => idByKey.get(freshKeyById.get(id) ?? ''))
   return { doc: merged, summary: { ...summary, diff: diffDocuments(previous, merged) } }
+}
+
+/** API paths always come from the latest read of the code; only the ids are translated to the kept components. */
+function withFlows(doc: AalDocument, fresh: AalDocument, translate: (id: string) => string | undefined): AalDocument {
+  const { flows: _previous, ...metadata } = doc.metadata
+  void _previous
+  const flows = readFlows(fresh).flatMap((flow) => {
+    const entry = translate(flow.entry)
+    if (!entry) return []
+    const steps = flow.steps.flatMap((s) => {
+      const from = translate(s.from)
+      const to = translate(s.to)
+      return from && to ? [{ ...s, from, to }] : []
+    })
+    return [{ ...flow, entry, steps }]
+  })
+  return { ...doc, metadata: { ...metadata, ...(flows.length ? { flows } : {}) } }
 }
 
 /** Keep every existing position; put new components in ELK order to the right of the diagram. */

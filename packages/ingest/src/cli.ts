@@ -1,8 +1,8 @@
 /**
  * artimus ingest <dir> [-o out.aal.json] [--name "System name"]
  *
- * Reads infrastructure manifests under <dir> and writes an AAL document. Only
- * reads files; never runs anything from the repository.
+ * Reads Python and Java source and infrastructure manifests under <dir> and
+ * writes an AAL document. Only reads files; never runs anything from the repository.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -54,14 +54,21 @@ async function main(): Promise<void> {
     ...(args.name ? { systemName: args.name } : {}),
     ...(previous ? { previous } : {}),
   })
+  const log = (line: string) => process.stderr.write(`${line}\n`)
+  const unread = Object.entries(report.code.unread).sort((a, b) => b[1] - a[1]).map(([language, n]) => `${language} (${n})`).join(', ')
+  if (report.nothingFound) {
+    // Writing an empty diagram, or merging "everything is gone", would only hide the problem.
+    throw new IngestError(`nothing to show in ${root}: no services found in Python or Java code, docker-compose, Kubernetes, or Terraform files.${unread ? ` Languages it cannot read yet: ${unread}.` : ''}`, [])
+  }
   const json = serializeAalDocument(doc)
   if (args.out) {
     writeFileSync(path.resolve(cwd, args.out), json)
   } else {
     process.stdout.write(json)
   }
-  const log = (line: string) => process.stderr.write(`${line}\n`)
-  log(`artimus ingest: ${report.filesRead.length} file(s) → ${report.componentCount} components, ${report.connectionCount} connections`)
+  const languages = Object.entries(report.code.read).map(([language, n]) => `${n} ${language === 'java' ? 'Java' : 'Python'}`).join(' + ') || '0'
+  log(`artimus ingest: ${languages} source file(s) and ${report.filesRead.length} infrastructure file(s) → ${report.componentCount} components, ${report.connectionCount} connections, ${report.flowCount} API path(s)`)
+  if (unread) log(`  not read ${unread}: only Python and Java are supported so far, so calls made by these files are missing`)
   for (const f of report.filesRead) log(`  read     ${f}`)
   for (const s of report.skipped) log(`  skipped  ${s}`)
   for (const n of report.notes) log(`  note     ${n}`)

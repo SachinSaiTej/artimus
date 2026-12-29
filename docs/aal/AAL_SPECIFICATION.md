@@ -47,7 +47,7 @@ layout styling. Any renderer or provider mapping sits on top of it.
   "connections": [ /* AalConnection[] */ ],
   "groups":      [ /* AalGroup[]  (optional) */ ],
   "scenarios":   [ /* AalScenario[] (optional) */ ],
-  "metadata":    { /* open */ }
+  "metadata":    { /* open; `flows` holds API paths written by ingest, see docs/ingest/INGEST.md */ }
 }
 ```
 
