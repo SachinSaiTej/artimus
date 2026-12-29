@@ -1,8 +1,8 @@
 # Source-code ingestion — which language first?
 
-Status: **recommendation, awaiting owner decision** (M10 §37, last item).
-Phase 2 ships manifest ingestion only; no source-code parser is built until the
-owner picks a language.
+Status: **superseded 2026-12-29.** The owner decided on every language rather than
+one first, and source-code ingestion **is** part of Phase 2 (checklist PART H,
+round 7). Kept for the measured gaps in §1, which are the baseline to beat.
 
 ## 1. What manifests could not tell us (measured on the fixtures)
 
