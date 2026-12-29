@@ -6,11 +6,11 @@ import { getComponentTypeDef } from '@artimus/aal-spec'
 import { getPresentation } from '../editor/presentation'
 import { PART_HEIGHT, type ViewNode } from './visible-graph'
 
-export type ProjectNode = Node<{ view: ViewNode; expanded: boolean; path?: 'on' | 'off'; onToggle: (service: string) => void }, 'project'>
+export type ProjectNode = Node<{ view: ViewNode; color: string; expanded: boolean; path?: 'on' | 'off'; onToggle: (service: string) => void }, 'project'>
 
 const SIDES = [Position.Top, Position.Right, Position.Bottom, Position.Left]
 const handle: React.CSSProperties = { opacity: 0, pointerEvents: 'none' }
-const TOPIC = '#a78bfa'
+const tint = (color: string, percent: number, on = 'transparent') => `color-mix(in srgb, ${color} ${percent}%, ${on})`
 
 function presentationOf(type: string) {
   return getPresentation(type, getComponentTypeDef(type)?.category)
@@ -21,13 +21,13 @@ function frame(path: 'on' | 'off' | undefined, selected: boolean, color: string)
     boxSizing: 'border-box',
     width: '100%',
     height: '100%',
-    border: `1px solid ${color}`,
-    background: 'var(--color-surface)',
+    border: `1px solid ${tint(color, 55)}`,
+    background: tint(color, 9, 'var(--color-surface)'),
     color: 'var(--color-foreground)',
     fontFamily: 'var(--font-sans)',
     opacity: path === 'off' ? 0.18 : 1,
     transform: path === 'on' ? 'scale(1.06)' : undefined,
-    boxShadow: path === 'on' || selected ? '0 0 0 2px var(--color-accent), 0 8px 20px rgba(0,0,0,.45)' : '0 1px 2px rgba(0,0,0,.4)',
+    boxShadow: path === 'on' || selected ? `0 0 0 2px ${color}, 0 8px 20px rgba(0,0,0,.45)` : '0 1px 2px rgba(0,0,0,.4)',
     transition: 'box-shadow .12s ease, opacity .18s ease, transform .18s ease',
   }
 }
@@ -49,11 +49,11 @@ export function ProjectNodeView({ data, selected }: NodeProps<ProjectNode>) {
   )
 }
 
-function Box({ view, expanded, path, onToggle, selected }: ProjectNode['data'] & { selected: boolean }) {
+function Box({ view, color, expanded, path, onToggle, selected }: ProjectNode['data'] & { selected: boolean }) {
   if (view.kind === 'topic') {
     return (
-      <div style={{ ...frame(path, selected, `color-mix(in srgb, ${TOPIC} 55%, transparent)`), borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, padding: '0 14px' }}>
-        <Radio size={13} color={TOPIC} style={{ flexShrink: 0 }} />
+      <div style={{ ...frame(path, selected, color), borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, padding: '0 14px' }}>
+        <Radio size={13} color={color} style={{ flexShrink: 0 }} />
         <span style={{ ...oneLine, fontFamily: 'var(--font-mono)', fontSize: 11.5, fontWeight: 600 }}>{view.topic.name}</span>
       </div>
     )
@@ -61,7 +61,7 @@ function Box({ view, expanded, path, onToggle, selected }: ProjectNode['data'] &
   if (view.kind === 'outside') {
     const { icon: Icon } = presentationOf(view.system.type)
     return (
-      <div style={{ ...frame(path, selected, 'var(--color-line-strong)'), borderStyle: 'dashed', borderRadius: 10, display: 'flex', alignItems: 'center', gap: 9, padding: '0 12px' }}>
+      <div style={{ ...frame(path, selected, color), borderStyle: 'dashed', borderRadius: 10, display: 'flex', alignItems: 'center', gap: 9, padding: '0 12px' }}>
         <Icon size={15} color="var(--color-muted)" style={{ flexShrink: 0 }} />
         <span style={{ minWidth: 0 }}>
           <span style={{ ...oneLine, display: 'block', fontSize: 12.5, fontWeight: 600 }}>{view.system.name}</span>
@@ -73,7 +73,7 @@ function Box({ view, expanded, path, onToggle, selected }: ProjectNode['data'] &
   const { service } = view
   if (view.faded) {
     return (
-      <div title={`${service.name} is not selected`} style={{ ...frame(path, selected, 'var(--color-line)'), opacity: path === 'off' ? 0.12 : 0.55, borderStyle: 'dashed', borderRadius: 10, display: 'grid', placeItems: 'center', padding: '0 12px' }}>
+      <div title={`${service.name} is not selected`} style={{ ...frame(path, selected, color), opacity: path === 'off' ? 0.12 : 0.55, borderStyle: 'dashed', borderRadius: 10, display: 'grid', placeItems: 'center', padding: '0 12px' }}>
         <span style={{ ...oneLine, maxWidth: '100%', fontSize: 12.5, fontWeight: 600 }}>{service.name}</span>
       </div>
     )
@@ -82,9 +82,9 @@ function Box({ view, expanded, path, onToggle, selected }: ProjectNode['data'] &
   const apis = service.flows.filter((f) => f.kind === 'http' || f.kind === 'grpc').length
   const facts = [count(apis, 'API'), count(jobs, 'job'), count(service.parts.length, 'part')].filter(Boolean).join(' · ')
   return (
-    <div style={{ ...frame(path, selected, 'var(--color-line-strong)'), borderLeft: '3px solid var(--color-accent)', borderRadius: 10 }}>
+    <div style={{ ...frame(path, selected, color), borderLeft: `4px solid ${color}`, borderRadius: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 60, padding: '0 8px 0 12px' }}>
-        <Boxes size={18} color="var(--color-accent)" style={{ flexShrink: 0 }} />
+        <Boxes size={18} color={color} style={{ flexShrink: 0 }} />
         <span style={{ minWidth: 0, flex: 1 }}>
           <span style={{ ...oneLine, display: 'block', fontSize: 13.5, fontWeight: 700 }}>{service.name}</span>
           <span style={{ ...small, ...oneLine, display: 'block' }}>{facts}</span>
@@ -107,7 +107,7 @@ function Box({ view, expanded, path, onToggle, selected }: ProjectNode['data'] &
         )}
       </div>
       {expanded && (
-        <ul style={{ margin: 0, padding: '5px 12px 6px', listStyle: 'none', borderTop: '1px solid var(--color-line)' }}>
+        <ul style={{ margin: 0, padding: '5px 12px 6px', listStyle: 'none', borderTop: `1px solid ${tint(color, 30)}` }}>
           {service.parts.map((p) => {
             const { icon: Icon, accent } = presentationOf(p.type)
             return (

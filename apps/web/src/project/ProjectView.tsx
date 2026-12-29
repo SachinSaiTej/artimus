@@ -23,6 +23,7 @@ import { ChevronLeft, Network, Workflow } from 'lucide-react'
 import type { Architecture, ArtimusRepository, ProjectViewSettings } from '../persistence/repository'
 import { buildProjectGraph, projectPath, serviceNode, topicNode } from './project-graph'
 import { around, facingSides, nodeSize, visibleGraph } from './visible-graph'
+import { boxColors, NEUTRAL } from './colors'
 import { ProjectNodeView, type ProjectNode } from './ProjectNodes'
 import { ServicesPanel } from './ServicesPanel'
 import { DetailsPanel, type ProjectSelection } from './DetailsPanel'
@@ -88,6 +89,7 @@ function ProjectCanvas({ repo, projectId, onBack, onOpenArchitecture }: Paramete
   )
 
   const graph = useMemo(() => buildProjectGraph(architectures, view.links), [architectures, view.links])
+  const colors = useMemo(() => boxColors(graph), [graph])
   const hidden = useMemo(() => new Set(view.hidden), [view.hidden])
   const expanded = useMemo(() => new Set(view.expanded), [view.expanded])
   const allShown = !graph.services.some((s) => hidden.has(s.id))
@@ -144,10 +146,10 @@ function ProjectCanvas({ repo, projectId, onBack, onOpenArchitecture }: Paramete
         // The layout for what was just ticked is still being worked out.
         if (!position) return []
         const open = n.kind === 'service' && expanded.has(n.service.id)
-        return [{ id: n.id, type: 'project' as const, position, ...nodeSize(n, open), ...(open ? { zIndex: 5 } : {}), data: { view: n, expanded: open, onToggle: toggleExpanded } }]
+        return [{ id: n.id, type: 'project' as const, position, ...nodeSize(n, open), ...(open ? { zIndex: 5 } : {}), data: { view: n, color: colors.get(n.id) ?? NEUTRAL, expanded: open, onToggle: toggleExpanded } }]
       }),
     )
-  }, [arranged, saved, visible, expanded, toggleExpanded])
+  }, [arranged, saved, visible, expanded, toggleExpanded, colors])
 
   // Fit when the set of boxes changes, not when one is moved or opened.
   const shownIds = nodes.map((n) => n.id).join('|')
@@ -177,7 +179,8 @@ function ProjectCanvas({ repo, projectId, onBack, onOpenArchitecture }: Paramete
     return visible.edges.map((e): Edge => {
       const [from, to] = [boxes.get(e.from), boxes.get(e.to)]
       const on = highlighted?.edges.has(e.id)
-      const color = on ? 'var(--color-accent)' : e.kind === 'event' ? '#8b7fc7' : 'var(--color-subtle)'
+      // The colour of the sender.
+      const color = colors.get(e.from) ?? NEUTRAL
       return {
         id: e.id,
         source: e.from,
@@ -185,14 +188,14 @@ function ProjectCanvas({ repo, projectId, onBack, onOpenArchitecture }: Paramete
         ...(from && to ? facingSides(from, to) : {}),
         className: on === undefined ? undefined : on ? 'on-path' : 'off-path',
         animated: on ?? false,
-        markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16 },
-        style: { stroke: color, strokeWidth: on ? 2.5 : 1.4, ...(e.kind === 'event' ? { strokeDasharray: '6 4' } : {}), ...(on === false ? { opacity: 0.1 } : {}) },
+        markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color },
+        style: { stroke: color, strokeWidth: on ? 2.6 : 1.5, ...(e.kind === 'event' ? { strokeDasharray: '6 4' } : {}), opacity: on === false ? 0.1 : on ? 1 : 0.75 },
         ...(e.labels.length > 0 && on !== false
           ? { label: e.labels.length > 1 ? `${e.labels[0]} +${e.labels.length - 1}` : e.labels[0], labelStyle: { fill: 'var(--color-foreground)', fontSize: 10.5, fontFamily: 'var(--font-mono)' }, labelBgStyle: { fill: 'var(--color-canvas)' }, labelBgPadding: [5, 3] as [number, number] }
           : {}),
       }
     })
-  }, [visible, highlighted, nodes])
+  }, [visible, highlighted, nodes, colors])
 
   if (status !== 'ready') {
     return (
@@ -218,6 +221,7 @@ function ProjectCanvas({ repo, projectId, onBack, onOpenArchitecture }: Paramete
     >
       <ServicesPanel
         graph={graph}
+        colors={colors}
         hidden={hidden}
         neighbours={view.neighbours ?? false}
         onHiddenChange={(ids) => changeView({ hidden: ids, selectionPositions: undefined })}
@@ -245,7 +249,7 @@ function ProjectCanvas({ repo, projectId, onBack, onOpenArchitecture }: Paramete
         >
           <Background variant={BackgroundVariant.Dots} gap={22} size={1} color="var(--color-line)" />
           <Controls showInteractive={false} />
-          <MiniMap pannable zoomable style={{ width: 130, height: 90 }} nodeColor="#2f333c" maskColor="rgba(11,12,14,.7)" />
+          <MiniMap pannable zoomable style={{ width: 130, height: 90 }} nodeColor={(n) => (n as ProjectNode).data.color} maskColor="rgba(11,12,14,.7)" />
         </ReactFlow>
         {visible.nodes.length === 0 && (
           <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', pointerEvents: 'none', fontSize: 13, color: 'var(--color-subtle)' }}>
@@ -255,6 +259,7 @@ function ProjectCanvas({ repo, projectId, onBack, onOpenArchitecture }: Paramete
       </div>
       <DetailsPanel
         graph={graph}
+        colors={colors}
         hidden={hidden}
         selection={selection}
         onSelect={select}

@@ -15,6 +15,7 @@ export type ProjectSelection = { kind: 'path'; service: string; flow: string } |
 
 interface Actions {
   graph: ProjectGraph
+  colors: ReadonlyMap<string, string>
   hidden: ReadonlySet<string>
   onSelect: (selection: ProjectSelection | null) => void
   onSelectTopic: (topic: string) => void
@@ -210,9 +211,10 @@ function componentName(graph: ProjectGraph, service: string, component: string):
   return graph.componentNames.get(`${service} ${component}`) ?? component
 }
 
-function ServiceLink({ graph, onSelect, id, note }: Actions & { id: string; note?: string }) {
+function ServiceLink({ graph, colors, onSelect, id, note }: Actions & { id: string; note?: string }) {
   return (
     <span style={{ fontSize: 12.5 }}>
+      <span aria-hidden style={{ display: 'inline-block', width: 8, height: 8, marginRight: 6, borderRadius: 3, background: colors.get(serviceNode(id)) }} />
       <button type="button" onClick={() => onSelect({ kind: 'node', node: serviceNode(id) })} style={{ ...textButton, padding: 0, color: 'var(--color-foreground)', fontSize: 12.5 }}>{nameOf(graph, id)}</button>
       {note && <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--color-subtle)' }}>{note}</span>}
     </span>
