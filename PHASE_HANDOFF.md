@@ -79,9 +79,8 @@ The order was settled in a design grilling and is the source of truth in
 4. **M11 Learner II** — retries/timeouts/breakers, cost, challenge mode, share links.
 5. **M12 Phase 3** — FastAPI + Claude, client-run tools, BYOK, evals.
 
-**Branching:** M8–M10 land on the long-lived **`phase-2`** branch (slice branches
-merge `--no-ff` into `phase-2`, which is pushed); `phase-2` merges to `main`
-once M10 is complete.
+**Branching:** M8–M10 are on `main` (merged 2026-12-29). M11 lands on
+**`milestone-11`**, which is pushed; it merges to `main` once the owner has tested it.
 
 ## 5. Invariants that still hold
 
