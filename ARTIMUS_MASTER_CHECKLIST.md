@@ -33,7 +33,7 @@
 | **M7** — Hardening & public demo (§21) | ✅ Done | "Load sample" demo data, empty/error states, perf baseline doc, SECURITY.md, README rewrite, Vercel deploy config (`npm run build` verified). 67 web + 29 engine tests. | merged to `main` |
 | **M8** — Foundations (§35) | ✅ Built — awaiting owner verification | Legacy cleanup, CI, Playwright smoke, `applyCommand`, `diffDocuments`, explanation interface, code-split | `phase-2` |
 | **M9** — Learner I (§36) | ✅ Built — awaiting owner verification | Templates, PNG/SVG export, stochastic mode, availability + SPOF | — |
-| **M10** — Phase 2: Codebase intelligence (§37) | 🧪 Built, awaiting owner test | Python + Java source and compose / k8s / Terraform → components, connections, API paths; APIs view in the editor; re-ingest merge. No AI. Owner test list: `docs/TESTING_GUIDE.md`. |
+| **M10** — Phase 2: Codebase intelligence (§37) | ✅ Complete — owner verified 2026-12-29 | Python + Java source and compose / k8s / Terraform → components, connections, API paths; APIs view in the editor; re-ingest merge. No AI. Owner test list: `docs/TESTING_GUIDE.md`. |
 | **M11** — Learner II (§38) | ⬜ Not started | Retries/timeouts/breakers, cost model, challenge mode, share links | — |
 | **M12** — Phase 3: AI (§39) | ⬜ Not started | FastAPI + Claude, client-run tools, BYOK, evals + tracing | — |
 
@@ -97,7 +97,7 @@ behave under traffic, capacity constraints, and failures.
 -   [ ] **Phase 1 --- Visual Architecture Engineering:** Create and edit
     architectures, validate them, simulate traffic and failures, and
     inspect system behaviour.
--   [ ] **Phase 2 --- Codebase Intelligence:** Ingest an existing
+-   [x] **Phase 2 --- Codebase Intelligence:** Ingest an existing
     codebase and map components, dependencies, and end-to-end flows.
 -   [ ] **Phase 3 --- AI-assisted Architecture Engineering:** Generate,
     explain, modify, compare, and improve architectures using AI.
@@ -1412,7 +1412,8 @@ Use this section to record meaningful progress over time.
 | 2026-12-29 | M10 slices 8–10 — components, connections, API paths | `artimus ingest` now reads Python and Java: services, APIs, databases, queues, gateways, outside systems, calls between services (with file and line), and the path of every API in `metadata.flows`. Built and merged together on `feat/code-components` because all three share one resolver. Duplicate descriptions of one system are combined; ingesting a repo with nothing readable now fails with the reason. Re-ingest refreshes API paths. | ingest 73 (+17), aal-spec 72 (+3); five deliberate breakages each caught; checked by hand on eight public repos. | Slice 11 — API path view. |
 | 2026-12-29 | M10 slice 11 — API path view | **APIs** panel in the editor (searchable, grouped by entry service). Selecting an API enlarges the components on its path, highlights their connections, dims everything else, brings the path into view, and lists steps with file:line and what could not be followed. Esc or empty canvas resets. Derived view only; the document is untouched. Canvas zooms out further for large diagrams. | web 112 (+4), e2e 19 (+1); screenshots reviewed on the shop fixture and PiggyMetrics. | Slice 12 — acceptance on real repositories. |
 | 2026-12-29 | M10 slice 12 — real-repository acceptance (M10 built) | `npm run accept -w @artimus/ingest` compares the output with lists written by reading two pinned public repositories. FastAPI full-stack template: 23/23 APIs, 2/2 connections. Spring PetClinic Microservices: 16/16 APIs, 10/10 connections. The six checked paths are correct; both validate and simulate. The first run found one wrong API path (`pets/visits` mistaken for a media type), now fixed and tested. Owner test list added to the testing guide. | ingest 74 (+1); acceptance not in CI (needs the repositories). | Owner tests, ticks the boxes, merges `phase-2` → `main`. |
-| 2026-12-29 | M10 — fixes from the owner's first own repository | Addresses in `User-Agent` text are no longer drawn as systems; Perplexity and Ollama recognised; packages without a rule are listed by the CLI; connections no API or job leads to are marked `unused?` (CLI, canvas, Inspector). Seven public repositories unchanged apart from the new report lines. |
+| 2026-12-29 | M10 — fixes from the owner's first own repository | Addresses in `User-Agent` text are no longer drawn as systems; Perplexity and Ollama recognised; packages without a rule are listed by the CLI; connections no API or job leads to are marked `unused?` (CLI, canvas, Inspector). Seven public repositories unchanged apart from the new report lines. | Unit, e2e, and acceptance checks pass. | Owner tests. |
+| 2026-12-29 | M10 / Phase 2 verified | Owner tested the branch, including one of their own repositories, and confirmed it works. §37 ticked. M8 slices 4–7 and M9 still await owner confirmation. | Owner test. | Owner merges `phase-2` → `main`. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
@@ -1574,23 +1575,23 @@ Use this section to record meaningful progress over time.
 
 ## 37. Milestone 10 --- Phase 2: Codebase intelligence (ingestion)
 
--   [ ] `layoutDocument(doc)` (ELK) + editor "Auto-layout" button.
--   [ ] `packages/ingest` CLI: `artimus ingest <dir> -o <file>` through `applyCommand` + validation; never executes repo code.
--   [ ] docker-compose detector + data-driven image→catalogue rule table; connections from `depends_on` + env URLs.
--   [ ] Kubernetes manifests detector.
--   [ ] Terraform detector.
--   [ ] Provenance `metadata.source` on every ingested entity; re-ingest merge via `diffDocuments`.
--   [ ] Pinned, trimmed fixtures with source/license README.
+-   [x] `layoutDocument(doc)` (ELK) + editor "Auto-layout" button.
+-   [x] `packages/ingest` CLI: `artimus ingest <dir> -o <file>` through `applyCommand` + validation; never executes repo code.
+-   [x] docker-compose detector + data-driven image→catalogue rule table; connections from `depends_on` + env URLs.
+-   [x] Kubernetes manifests detector.
+-   [x] Terraform detector.
+-   [x] Provenance `metadata.source` on every ingested entity; re-ingest merge via `diffDocuments`.
+-   [x] Pinned, trimmed fixtures with source/license README.
 -   [x] ~~Decide source-code ingestion language~~ — owner decision 2026-12-29: **Python and Java first**; other languages later (see PART H round 7).
 
 **Scope correction (2026-12-29).** Slices 1–6 covered infrastructure manifests only and were wrongly reported as "Phase 2 complete". The goal (PART A §1) is to ingest a *codebase* and map components, dependencies, and end-to-end flows. Remaining slices:
 
--   [ ] Slice 7 `feat/code-graph`: source reader for **Python and Java** (parse-only, no AI) → files, symbols, imports, calls, annotations; every fact with file + line.
--   [ ] Slice 8 `feat/code-components`: services, APIs, databases, caches, queues, and external calls found in the code, with or without manifests.
--   [ ] Slice 9 `feat/code-connections`: connections from real calls in the code, combined with manifest detections (types, protocol, sync/async).
--   [ ] Slice 10 `feat/code-flows`: trace each API from start to finish across the services in the repository.
--   [ ] Slice 11 `feat/api-path-view`: API list in the editor. Selecting an API enlarges the components on its path slightly, highlights their connections, and dims everything else; clicking empty canvas or Esc resets.
--   [ ] Slice 12 `test/real-repos`: acceptance on a real FastAPI app and Spring PetClinic Microservices; accuracy recorded; owner test list.
+-   [x] Slice 7 `feat/code-graph`: source reader for **Python and Java** (parse-only, no AI) → files, symbols, imports, calls, annotations; every fact with file + line.
+-   [x] Slice 8 `feat/code-components`: services, APIs, databases, caches, queues, and external calls found in the code, with or without manifests.
+-   [x] Slice 9 `feat/code-connections`: connections from real calls in the code, combined with manifest detections (types, protocol, sync/async).
+-   [x] Slice 10 `feat/code-flows`: trace each API from start to finish across the services in the repository.
+-   [x] Slice 11 `feat/api-path-view`: API list in the editor. Selecting an API enlarges the components on its path slightly, highlights their connections, and dims everything else; clicking empty canvas or Esc resets.
+-   [x] Slice 12 `test/real-repos`: acceptance on a real FastAPI app and Spring PetClinic Microservices; accuracy recorded; owner test list.
 
 **Acceptance:** each fixture renders, validates with no errors, and simulates; re-ingest preserves manual edits; **real Python and Java repositories, ingested from source, yield their services, dependencies, and end-to-end API paths.**
 
