@@ -144,6 +144,14 @@ describe('gateways', () => {
     expect(connections(doc)).not.toContain('Users->vets')
   })
 
+  it('tells a path without a leading slash from a media type', async () => {
+    const { doc } = await ingestDirectory(repo({
+      'pom.xml': '<project><artifactId>visits</artifactId></project>',
+      'src/main/java/a/Visits.java': 'package a;\nimport org.springframework.web.bind.annotation.*;\n@RestController\npublic class Visits {\n  @GetMapping("pets/visits")\n  public String a() { return ""; }\n  @GetMapping(produces = "text/html", value = "page")\n  public String b() { return ""; }\n}\n',
+    }))
+    expect(readFlows(doc).map((f) => f.name).sort()).toEqual(['GET /page', 'GET /pets/visits'])
+  })
+
   it('maps gateway patterns and called paths', () => {
     expect(publicPath('/api/vet/**', 2, '/vets')).toBe('/api/vet/vets')
     expect(publicPath('/accounts/**', 0, '/accounts/{name}')).toBe('/accounts/{name}')

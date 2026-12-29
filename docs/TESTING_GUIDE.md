@@ -157,3 +157,32 @@ Specs: `apps/web/e2e/`. HTML5 drag-and-drop is driven by dispatching real
 `dragTo` hangs on native DnD. CI runs the suite after the build and uploads
 the report + traces on failure.
 
+## Owner test list: Phase 2 branch (`phase-2`)
+
+Setup: `git checkout phase-2 && git pull && npm install && npm run dev`.
+
+**Code to architecture (M10)**
+
+1. `npm run ingest -- packages/ingest/fixtures/code/shop -o shop.aal.json`, then
+   **Import JSON** on the dashboard. Expect 8 components and `Valid`.
+2. Click **APIs** in the top bar, then `POST /api/orders`. The path goes through
+   orders, payments, both databases, kafka, notifications, and the mail server.
+3. Select `GET /api/orders/{order_id}`. Three components stand out, five dim. Esc
+   resets; so does clicking empty canvas.
+4. Ingest a Python or Java project **you know well** and compare: missing
+   services, wrong connections, wrong API paths. This is the test that matters most.
+5. Rename and move a component, export JSON, then ingest again with
+   `--merge <that file>`. Your changes stay.
+
+**Editor and simulation (M8, M9)**
+
+6. In Simulate, save a scenario, then try to delete the component it starts from:
+   a red banner refuses it.
+7. Rename a component, change its capacity, Undo twice: one step at a time.
+8. Snapshots → Capture, edit something, **Compare**: the change is listed and ringed.
+9. Open a template, **Auto-layout**, Undo.
+10. Simulate → Run, select a component: **Why**, load sources, calculation. Check
+    the Availability card and SPOF tags.
+11. Switch to stochastic mode, Run twice with the same seed: identical results.
+    Add a timed outage: errors appear only around it.
+12. Export PNG and SVG.
