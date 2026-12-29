@@ -66,6 +66,10 @@ A snapshot of what the application does today. All features are **local-first**
 - docker-compose, Kubernetes manifests, and Terraform (AWS + common GCP/Azure). Typed by a data-driven
   rule table, with provenance (`metadata.source`: file, line, confidence,
   evidence) on every entity, shown in the Inspector. See `docs/ingest/INGEST.md`.
+- **API paths in the editor:** the **APIs** button lists every API found in the code.
+  Selecting one enlarges the components on its path, highlights their connections,
+  dims the rest, and lists each step with file and line, plus anything that could
+  not be followed. Esc or empty canvas resets. View only: never an edit.
 - `--merge previous.aal.json` re-ingests into a hand-edited document: your edits
   win, new services are added, vanished ones are marked STALE (never deleted).
 
