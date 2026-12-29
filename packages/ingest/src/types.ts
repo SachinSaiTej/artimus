@@ -37,6 +37,8 @@ export interface DetectedComponent {
   build?: string
   /** What its source code showed. */
   code?: { language: string; endpoints: number; file: string; line: number }
+  /** Jobs it starts, with their timing. */
+  schedules?: { name: string; timing: string }[]
   /** Reached by the code but not part of this repository. */
   outside?: boolean
 }
@@ -69,6 +71,8 @@ export interface DetectedFlow {
   name: string
   method?: string
   path?: string
+  /** Scheduled jobs and background loops: `every 5 minutes`. */
+  timing?: string
   entryKey: string
   file: string
   line: number

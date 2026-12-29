@@ -12,7 +12,7 @@ import {
   type ConnectionType,
 } from '@artimus/aal-spec'
 import { MarkerType, type Edge, type Node } from '@xyflow/react'
-import { readIngest } from './provenance'
+import { readIngest, readSchedules } from './provenance'
 
 export interface ComponentNodeData extends Record<string, unknown> {
   name: string
@@ -33,10 +33,13 @@ export interface ComponentNodeData extends Record<string, unknown> {
   stale?: boolean
   /** Every connection to it is a call in the code that no API or job was found to use. */
   unused?: boolean
+  /** What it starts on a clock: `every 5 minutes`, or `3 jobs`. */
+  schedule?: string
 }
 export type ComponentNode = Node<ComponentNodeData, 'component'>
 
 export function componentToNode(component: AalComponent): ComponentNode {
+  const schedules = readSchedules(component.metadata)
   return {
     id: component.id,
     type: 'component',
@@ -46,6 +49,7 @@ export function componentToNode(component: AalComponent): ComponentNode {
       type: component.type,
       invalid: false,
       ...(readIngest(component.metadata)?.stale ? { stale: true } : {}),
+      ...(schedules.length ? { schedule: schedules.length === 1 ? schedules[0]!.timing : `${schedules.length} jobs` } : {}),
     },
   }
 }

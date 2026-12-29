@@ -18,6 +18,13 @@ export interface IngestView {
   unreached: boolean
 }
 
+/** Jobs a component starts, with how often each runs. */
+export function readSchedules(metadata: Record<string, unknown>): { name: string; timing: string }[] {
+  const stored = metadata.schedules
+  if (!Array.isArray(stored)) return []
+  return stored.flatMap((s: unknown) => (isRecord(s) && typeof s.name === 'string' && typeof s.timing === 'string' ? [{ name: s.name, timing: s.timing }] : []))
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 export function readIngest(metadata: Record<string, unknown>): IngestView | null {

@@ -41,7 +41,8 @@ function uniqueId(base: string, taken: Set<string>): string {
 
 function isEntryCandidate(type: string): boolean {
   const behavior = getComponentTypeDef(type)?.simulationBehavior
-  return behavior === 'router' || behavior === 'compute'
+  // Schedulers start work themselves; users do not call them.
+  return type !== 'scheduler' && (behavior === 'router' || behavior === 'compute')
 }
 
 export interface AssembleOptions {
@@ -124,6 +125,12 @@ export function assemble(detections: Detections, options: AssembleOptions): { do
     commands.push(baselineScenario(usersId))
   }
 
+  if (!detectedClient && entries.length === 0) {
+    // Nothing but scheduled work: the clock is what starts it.
+    const clock = components.find((c) => c.type === 'scheduler')
+    if (clock) commands.push(baselineScenario(idByKey.get(clock.key)!, 1))
+  }
+
   const base = createEmptyAalDocument({
     id: slug(options.systemId),
     name: options.systemName,
@@ -146,13 +153,13 @@ function toFlow({ entryKey, steps, ...flow }: DetectedFlow, idByKey: Map<string,
   }
 }
 
-function baselineScenario(entryComponentId: string): AalCommand {
+function baselineScenario(entryComponentId: string, arrivalRatePerSec = BASELINE_RATE_RPS): AalCommand {
   return {
     op: 'addScenario',
     scenario: {
       id: BASELINE_SCENARIO_ID,
       name: 'Ingested baseline',
-      workload: { entryComponentId, arrivalRatePerSec: BASELINE_RATE_RPS },
+      workload: { entryComponentId, arrivalRatePerSec },
       seed: 42,
       durationSeconds: 60,
       faults: [],
@@ -181,6 +188,7 @@ function toComponent(detected: DetectedComponent, id: string, takenNames: Set<st
       ingest: { key: detected.key, ...(assumed.length ? { assumedConfig: assumed } : {}) },
       ...(detected.provider ? { provider: detected.provider } : {}),
       ...(detected.code ? { code: detected.code } : {}),
+      ...(detected.schedules ? { schedules: detected.schedules } : {}),
       ...(detected.outside ? { outside: true } : {}),
     },
   }

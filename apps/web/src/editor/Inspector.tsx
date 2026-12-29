@@ -15,7 +15,7 @@ import {
 } from '@artimus/aal-spec'
 import { AlertTriangle, CircleAlert, CheckCircle2 } from 'lucide-react'
 import { CATEGORY_PRESENTATION, getPresentation } from './presentation'
-import { readIngest } from './provenance'
+import { readIngest, readSchedules } from './provenance'
 
 export type ComponentPatch = { name?: string; config?: Record<string, number | undefined> }
 export type ConnectionPatch = {
@@ -105,6 +105,7 @@ function ComponentForm({
   component: AalComponent
   onChange: (id: string, patch: ComponentPatch) => void
 }) {
+  const schedules = readSchedules(component.metadata)
   const def = getComponentTypeDef(component.type)
   const { icon: Icon, accent } = getPresentation(component.type, def?.category)
   const category = def?.category
@@ -132,6 +133,18 @@ function ComponentForm({
           </div>
         </div>
       </div>
+
+      {schedules.length > 0 && (
+        <div data-testid="schedules" style={{ marginBottom: 14 }}>
+          <SectionLabel>Runs on a schedule</SectionLabel>
+          {schedules.map((s) => (
+            <div key={s.name} style={{ padding: '6px 0', borderBottom: '1px solid var(--color-line)', fontSize: 12.5 }}>
+              <div style={{ overflowWrap: 'anywhere', fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>{s.name}</div>
+              <div style={{ color: 'var(--color-muted)' }}>{s.timing}</div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <TextField
         label="Name"

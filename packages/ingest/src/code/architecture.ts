@@ -25,11 +25,16 @@ interface Service {
   component: DetectedComponent
   /** Key of the process that runs queued tasks (Celery); the service itself when there is none. */
   workerKey: string
+  /** Starts the scheduled jobs; the service itself when it is only a scheduler. */
+  timersKey: string
   resolver: Resolver
   effects: EffectReader
   endpoints: Endpoint[]
   libraries: Map<Library, { evidence: string; file: string; line: number; confidence: number }>
 }
+
+/** The queued task a scheduled job starts, when it runs in a worker process. */
+const taskOf = (service: Service, job: Endpoint): Endpoint | undefined => (job.handler ? service.endpoints.find((e) => e.task && e.handler && refKey(e.handler) === refKey(job.handler!)) : undefined)
 
 const asyncType = (type: string): boolean => type === 'message_queue' || type === 'event_stream'
 const labelOf = (c: DetectedComponent): string => `${c.name} ${c.provider ?? ''}`
@@ -339,6 +344,25 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
       if (reverse && !reverse.calls) connections.delete(`${consumer}>${queue.key}`)
     }
 
+    // Jobs that start on a clock.
+    const jobs = service.endpoints.filter((e) => e.kind === 'schedule')
+    if (jobs.length > 0) {
+      const first = jobs[0]!
+      const beat = [...components.values()].find((c) => c.key !== service.key && c.type === 'scheduler' && c.source.detector !== 'source' && !c.schedules && (c.build !== undefined ? c.build === service.component.build : jobs.some((j) => taskOf(service, j)) && /beat|schedul|cron/i.test(c.name)))
+      const timers = service.component.type === 'scheduler' ? service.component : (beat ?? add({
+        key: `code:${service.project.id}#timers`, name: `${service.component.name} timers`, type: 'scheduler',
+        source: { file: first.file, line: first.line, detector: 'source', confidence: 0.9, evidence: `starts ${jobs.length} job(s) on a schedule` },
+      }))
+      timers.schedules = [...(timers.schedules ?? []), ...jobs.map((j) => ({ name: j.name, timing: j.timing! }))]
+      service.timersKey = timers.key
+      for (const j of jobs) {
+        const label = { label: `${j.name}: ${j.timing}`, file: j.file, line: j.line }
+        const evidence: Provenance = { file: j.file, line: j.line, detector: 'source', confidence: 0.9, evidence: `runs ${j.name} ${j.timing}` }
+        const to = taskOf(service, j) ? storeOf(service, libraryById('celery'), j).key : service.key
+        if (to !== timers.key) connect(timers.key, to, 'asynchronous', undefined, label, evidence)
+      }
+    }
+
     for (const route of service.project.gateway) {
       const target = byHost(route.target.host)
       if (target && target.key !== service.key) connect(service.key, target.key, 'synchronous', 'HTTP', { label: `route ${route.path}`, file: route.file, line: route.line }, { file: route.file, line: route.line, detector: 'source', confidence: 0.9, evidence: `gateway route ${route.path}` })
@@ -390,7 +414,7 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
           }
         }
       }
-      walk(e.handler, 0)
+      for (const ref of [e.handler, ...(e.also ?? [])]) walk(ref, 0)
     }
     const step = (fromKey: string, toKey: string, e: CodeEvidence, async?: boolean): void => {
       const id = `${fromKey}>${toKey}>${e.label}`
@@ -404,15 +428,23 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
   let dropped = 0
   const start = (service: Service, endpoint: Endpoint, entry?: { service: Service; path: string; file: string; line: number }): void => {
     if (flows.length >= MAX_FLOWS) return void dropped++
-    const entryKey = entry?.service.key ?? (endpoint.task ? service.workerKey : service.key)
+    const entryKey = entry?.service.key ?? (endpoint.kind === 'schedule' ? service.timersKey : endpoint.task ? service.workerKey : service.key)
     const path = entry?.path ?? endpoint.path
     const name = endpoint.kind === 'http' ? `${endpoint.method} ${path}` : endpoint.name
     const flow: DetectedFlow = {
-      id: `${entryKey} ${name}`, kind: endpoint.kind, name, ...(endpoint.kind === 'http' ? { method: endpoint.method!, path: path! } : {}),
+      id: `${entryKey} ${name}`, kind: endpoint.kind, name, ...(endpoint.kind === 'http' ? { method: endpoint.method!, path: path! } : {}), ...(endpoint.timing ? { timing: endpoint.timing } : {}),
       entryKey, file: endpoint.file, line: endpoint.line, steps: [], gaps: [],
     }
     if (entry) flow.steps.push({ fromKey: entryKey, toKey: service.key, label: `${endpoint.method} ${endpoint.path}`, file: entry.file, line: entry.line })
-    trace(flow, service, endpoint)
+    const task = endpoint.kind === 'schedule' ? taskOf(service, endpoint) : undefined
+    if (endpoint.kind === 'schedule') {
+      const at = { file: endpoint.file, line: endpoint.line, async: true }
+      const to = task ? storeOf(service, libraryById('celery'), endpoint).key : service.key
+      if (to !== entryKey) flow.steps.push({ fromKey: entryKey, toKey: to, label: endpoint.timing!, ...at })
+      if (task) flow.steps.push({ fromKey: to, toKey: service.workerKey, label: task.name, file: task.file, line: task.line, async: true })
+      if (!endpoint.handler) flow.gaps.push(`${endpoint.name}: the function it runs was not found in this repository`)
+    }
+    trace(flow, service, task ?? endpoint)
     flows.push(flow)
   }
   for (const service of services) {
@@ -464,7 +496,7 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
   }
 
   // Users enter where APIs are offered that no other service calls.
-  const called = new Set([...connections.values()].filter((k) => !asyncType(components.get(k.fromKey)?.type ?? '') && components.get(k.fromKey)?.type !== 'client').map((k) => k.toKey))
+  const called = new Set([...connections.values()].filter((k) => !asyncType(components.get(k.fromKey)?.type ?? '') && !/^(client|scheduler)$/.test(components.get(k.fromKey)?.type ?? '')).map((k) => k.toKey))
   const offers = new Set(flows.filter((f) => f.kind === 'http').map((f) => f.entryKey))
   if (offers.size > 0) {
     const free = [...offers].filter((k) => !called.has(k))
@@ -525,7 +557,8 @@ function findServices(projects: readonly Project[], components: Map<string, Dete
   })
   for (const { project, resolver, endpoints, manifest } of drafts) {
     const loadTest = project.files.flatMap((f) => f.imports.filter((i) => libraryOfModule(i.module)?.kind === 'load-test').map((i) => ({ file: f.path, line: i.line })))[0]
-    const runnable = endpoints.length > 0 || project.gateway.length > 0 || Boolean(manifest) || (Boolean(project.entry) && Boolean(project.definedBy)) || loadTest !== undefined
+    // A loop in a shared library does not make it a program of its own.
+    const runnable = endpoints.some((e) => !e.loop) || project.gateway.length > 0 || Boolean(manifest) || (Boolean(project.entry) && Boolean(project.definedBy)) || loadTest !== undefined
     if (!runnable) {
       skipped.push(project.name)
       continue
@@ -534,7 +567,7 @@ function findServices(projects: readonly Project[], components: Map<string, Dete
     const language = project.language === 'java' ? 'Java' : 'Python'
     const apis = endpoints.filter((e) => e.kind === 'http' || e.kind === 'grpc').length
     const evidence = `${language} source in ${project.dir || 'the repository root'}${apis ? ` with ${apis} API(s)` : ''}`
-    const onlyConsumes = apis === 0 && project.gateway.length === 0 && endpoints.some((e) => e.kind === 'message' && !e.task)
+    const onlyConsumes = apis === 0 && project.gateway.length === 0 && endpoints.some((e) => (e.kind === 'message' && !e.task) || e.kind === 'schedule')
     const code = { language: project.language, endpoints: apis, file: at.file, line: at.line }
     const detectedType = loadTest ? 'client' : project.gateway.length > 0 ? 'api_gateway' : onlyConsumes ? 'worker' : 'service'
     const component: DetectedComponent = manifest ?? {
@@ -559,7 +592,7 @@ function findServices(projects: readonly Project[], components: Map<string, Dete
     }
     // Memory-only databases and unspecific mappers are represented by the real product.
     if ([...libraries.keys()].some((l) => l.anyDatabase)) for (const l of [...libraries.keys()]) if (l.embedded || (l.type === 'relational_database' && !l.anyDatabase)) if ([...libraries.keys()].some((o) => o.anyDatabase === 'sql')) libraries.delete(l)
-    services.push({ project, key: component.key, component, workerKey: component.key, resolver, effects: new EffectReader(project, resolver), endpoints, libraries })
+    services.push({ project, key: component.key, component, workerKey: component.key, timersKey: component.key, resolver, effects: new EffectReader(project, resolver), endpoints, libraries })
   }
   if (skipped.length > 0) notes.push(`not shown as services (nothing starts or serves requests): ${skipped.join(', ')}`)
   return services

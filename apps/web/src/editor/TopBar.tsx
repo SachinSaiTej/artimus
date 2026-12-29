@@ -140,7 +140,7 @@ export function EditorTopBar({
         type="button"
         onClick={onToggleApis}
         aria-pressed={apisOpen}
-        title="APIs found in the source code, and the path each one takes"
+        title="APIs and scheduled jobs found in the source code, and the path each one takes"
         style={{
           display: 'flex',
           alignItems: 'center',

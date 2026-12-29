@@ -27,8 +27,10 @@ export interface IngestReport {
   issues: ValidationIssue[]
   /** What the source reader covered. */
   code: CodeCoverage
-  /** API, message, and job paths found in the code. */
+  /** API and message paths found in the code. */
   flowCount: number
+  /** Scheduled jobs and background loops, with their timing. */
+  jobs: { name: string; timing: string; component: string }[]
   /** Imported packages no rule covers; calls they make are missing from the diagram. */
   unrecognised: UnrecognisedLibrary[]
   /** Connections in the code that no API, message, job, or start-up code was found to use. */
@@ -102,7 +104,8 @@ export async function ingestDirectory(root: string, options: IngestOptions = {})
       code: codebase.coverage,
       unrecognised: findUnrecognised(codebase.files),
       unreached: laidOut.connections.filter((c) => c.metadata.unreached).map((c) => ({ from: nameOf(c.from), to: nameOf(c.to) })),
-      flowCount: detections.flows?.length ?? 0,
+      flowCount: detections.flows?.filter((f) => f.kind !== 'schedule').length ?? 0,
+      jobs: detections.components.flatMap((c) => (c.schedules ?? []).map((s) => ({ ...s, component: c.name }))),
       nothingFound: detections.components.length === 0,
     },
   }

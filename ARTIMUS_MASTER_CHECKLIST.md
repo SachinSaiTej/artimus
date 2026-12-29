@@ -1416,6 +1416,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-29 | M10 / Phase 2 verified | Owner tested the branch, including one of their own repositories, and confirmed it works. §37 ticked. M8 slices 4–7 and M9 still await owner confirmation. | Owner test. | Owner merges `phase-2` → `main`. |
 | 2026-12-29 | M8 and M9 verified | Owner tested the remaining M8 slices (4–7) and all of M9 and confirmed they work. §35 and §36 ticked. | Owner test. | Owner merges `phase-2` → `main`. |
 | 2026-12-29 | Phase 2 merged to `main`; M11 started | Owner asked for the merge; `main` at `7477fac`, CI green. Round-8 decisions recorded in §38, plus an owner request: scheduled jobs and background loops with timing on the diagram. | Docs only. | M11 slice 1 — scheduled jobs. |
+| 2026-12-29 | M11 slice 1 — scheduled jobs (built) | `artimus ingest` finds scheduled jobs and background loops in Python, Java, CronJobs, and EventBridge, with their timing in plain words; shown as a timers component, in the APIs panel with their path, and in the Inspector. New sample `fixtures/code/jobs`. | 37 new tests, 1 e2e; checked against six public repositories, which led to four rule fixes. | M11 slice 2 — retries, timeouts, breakers. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step

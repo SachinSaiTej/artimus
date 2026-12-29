@@ -15,7 +15,7 @@ const METHOD_COLOR: Record<string, string> = {
   PATCH: '#fbbf24',
   DELETE: '#f87171',
 }
-const KIND_LABEL: Record<AalFlow['kind'], string> = { http: 'ANY', grpc: 'gRPC', message: 'EVENT', schedule: 'TIMER' }
+const KIND_LABEL: Record<AalFlow['kind'], string> = { http: 'ANY', grpc: 'gRPC', message: 'EVENT', schedule: 'JOB' }
 
 export function ApisPanel({
   flows,
@@ -63,7 +63,7 @@ export function ApisPanel({
 
       {flows.length === 0 ? (
         <p style={{ ...note, padding: '4px 14px' }}>
-          No APIs in this architecture. They appear when it is created from Python or Java code with{' '}
+          No APIs or scheduled jobs in this architecture. They appear when it is created from Python or Java code with{' '}
           <code style={{ fontFamily: 'var(--font-mono)' }}>npm run ingest</code>.
         </p>
       ) : (
@@ -73,7 +73,7 @@ export function ApisPanel({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search APIs…"
+              placeholder="Search APIs and jobs…"
               aria-label="Search APIs"
               style={searchInput}
             />
@@ -101,7 +101,10 @@ function FlowRow({ flow, open, nameOf, onToggle }: { flow: AalFlow; open: boolea
     <div style={{ borderRadius: 8, background: open ? 'var(--color-surface)' : 'transparent', border: `1px solid ${open ? 'var(--color-line)' : 'transparent'}` }}>
       <button type="button" onClick={onToggle} aria-expanded={open} title={flow.name} style={rowButton}>
         <span style={{ width: 46, flexShrink: 0, fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 800, color: METHOD_COLOR[badge] ?? '#a78bfa' }}>{badge}</span>
-        <span style={{ overflowWrap: 'anywhere', fontFamily: 'var(--font-mono)', fontSize: 11.5, lineHeight: 1.4 }}>{flow.path ?? flow.name}</span>
+        <span style={{ overflowWrap: 'anywhere', fontFamily: 'var(--font-mono)', fontSize: 11.5, lineHeight: 1.4 }}>
+          {flow.path ?? flow.name}
+          {flow.timing && <span style={{ display: 'block', fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--color-muted)' }}>{flow.timing}</span>}
+        </span>
       </button>
       {open && (
         <div data-testid="api-steps" style={{ padding: '2px 10px 10px' }}>
