@@ -1,4 +1,4 @@
-/** @artimus/ingest — manifests (compose, Kubernetes, Terraform) → AAL. Read-only; no AI. */
+/** @artimus/ingest — manifests (compose, Kubernetes, Terraform) → AAL, plus the Python and Java source reader. Read-only; no AI. */
 export * from './types'
 export * from './rules'
 export * from './hosts'
@@ -11,3 +11,5 @@ export { terraformDetector } from './detectors/terraform'
 export { parseHcl, literal, type HclBlock, type HclAttribute } from './hcl'
 export { RESOURCE_RULES, LINK_RULES, NON_RUNTIME_ATTRIBUTES } from './terraform-rules'
 export { readCandidateFiles, SKIPPED_DIRECTORIES, MAX_FILE_BYTES } from './walk'
+export { readCodebase, type Codebase, type CodeCoverage } from './code/codebase'
+export type { FileFacts, SymbolFact, CallFact, ImportFact, AnnotationFact, BindingFact, SettingFact, UrlFact } from './code/facts'
