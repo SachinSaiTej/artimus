@@ -1,164 +1,233 @@
-# LEARNME — The Artimus Architecture Language (AAL)
+# Learn AAL
 
-A hands-on guide to writing, importing, and exporting AAL — the canonical JSON
-format Artimus uses to describe a system. For the formal reference see
-[`docs/aal/AAL_SPECIFICATION.md`](docs/aal/AAL_SPECIFICATION.md); this file is the
-practical tutorial.
+AAL, the Artimus Architecture Language, describes a system as a JSON file: its parts, how they
+talk, and how much they can take. Artimus reads the file, draws it, and simulates it.
 
-> **TL;DR** An architecture is one JSON document: a `system`, a list of
-> `components`, and the `connections` between them. Everything else is optional.
-> Import a ready-made example from
-> [`examples/ecommerce-checkout.aal.json`](examples/ecommerce-checkout.aal.json).
+This guide builds one small system, a notes app, step by step. You only need to know what JSON
+looks like. The finished file is [`examples/notes-app.aal.json`](examples/notes-app.aal.json).
 
----
+**To try any complete file below:** save it as `something.aal.json`, then in Artimus open a
+project and click **Import JSON**.
 
-## 1. Why AAL exists
+**Contents:** [The smallest file](#1-the-smallest-file) ·
+[Components](#2-components-the-boxes) · [Connections](#3-connections-the-lines) ·
+[Capacity and speed](#4-capacity-and-speed) · [Scenarios](#5-scenarios-traffic-to-test-with) ·
+[The finished file](#6-the-finished-file) · [Handling failures](#7-handling-failures) ·
+[Fixing errors](#8-fixing-errors) · [Exercises](#9-exercises) · [Cheat sheet](#10-cheat-sheet)
 
-AAL is **asset-free and vendor-neutral**: it stores *meaning* (a `service`, a
-`cache`, a `synchronous` call), never pixels, icons, or AWS/GCP product names.
-Icons and colors are added by the UI layer; cloud mappings can be layered on
-later. The same document drives the editor today and the simulation engine later.
-
----
-
-## 2. Document shape
-
-```jsonc
-{
-  "aalVersion": "1.0",          // required — supported: "1.0"
-  "system": {                    // required
-    "id": "sys_shop",
-    "name": "E-commerce Checkout",
-    "description": "optional"
-  },
-  "components":  [ /* nodes */ ],   // optional (defaults to [])
-  "connections": [ /* edges */ ],   // optional (defaults to [])
-  "groups":      [ /* logical boundaries */ ],
-  "scenarios":   [ /* traffic + faults for simulation (M4) */ ],
-  "metadata":    { /* free-form */ }
-}
-```
-
-**Minimum valid document** — just a version and a named system:
+## 1. The smallest file
 
 ```json
-{ "aalVersion": "1.0", "system": { "id": "sys_1", "name": "My System" } }
-```
-
-Omitted arrays/objects default to empty, so you only write what you need.
-
----
-
-## 3. Components (the nodes)
-
-```jsonc
 {
-  "id": "c_orders",                 // required, unique within the document
-  "type": "service",                // required — see catalogue below
-  "name": "Orders Service",         // required, human label
-  "position": { "x": 880, "y": 160 }, // canvas coords (defaults to 0,0)
-  "config": {                        // open map — unknown keys are preserved
-    "capacityRps": 2000,             // max requests/sec before saturating
-    "processingLatencyMs": 25        // fixed per-request processing time
-  },
-  "metadata": { "team": "checkout" } // free-form
+  "aalVersion": "1.2",
+  "system": { "id": "notes", "name": "Notes app" }
 }
 ```
 
-### Component catalogue (the 19 built-in `type` ids)
+That is a valid design, with nothing in it yet. Everything else is a list you add to it.
 
-| Category     | `type` ids |
-|--------------|------------|
-| networking   | `client`, `dns`, `load_balancer`, `api_gateway`, `cdn`, `firewall` |
-| application  | `service`, `worker`, `scheduler`, `serverless_function` |
-| data         | `relational_database`, `nosql_database`, `cache`, `object_storage`, `search_index` |
-| messaging    | `message_queue`, `event_stream` |
-| resilience   | `replica_group`, `availability_zone` |
+## 2. Components: the boxes
 
-Unknown types are **allowed** — they load and render with a generic icon and
-raise an `UNKNOWN_COMPONENT_TYPE` *warning* (not an error), so the language stays
-open for custom types.
-
----
-
-## 4. Connections (the edges)
-
-```jsonc
+```json
 {
-  "id": "e_orders_db",              // required, unique
-  "from": "c_orders",               // required — a component id
-  "to": "c_db",                     // required — a component id
-  "type": "synchronous",            // synchronous | asynchronous | replication
-  "protocol": "SQL",                // optional, open string (HTTP, gRPC, queue, …)
-  "config": { "latencyMs": 10 },    // open map (latencyMs, timeoutMs, retries, …)
-  "metadata": {}
+  "aalVersion": "1.2",
+  "system": { "id": "notes", "name": "Notes app" },
+  "components": [
+    { "id": "users", "type": "client", "name": "Users", "position": { "x": 0, "y": 80 } },
+    { "id": "api", "type": "service", "name": "Notes API", "position": { "x": 280, "y": 80 } },
+    { "id": "db", "type": "relational_database", "name": "Notes DB", "position": { "x": 560, "y": 0 } }
+  ]
 }
 ```
 
-- `synchronous` — caller waits (HTTP/gRPC/SQL request-response).
-- `asynchronous` — fire-and-forget via a queue/stream (producer → queue → consumer).
-- `replication` — data copied between stores (DB primary → replica).
+- `id`: a short name for use inside the file. Each one must be different.
+- `type`: what kind of part it is, from the list below.
+- `name`: what people see.
+- `position`: where it is drawn. You can leave it out and click **Auto-layout** in the editor.
 
-`from`/`to` **must** reference existing component ids, or you get a
-`DANGLING_CONNECTION_SOURCE`/`_TARGET` **error**.
+| Category | Types |
+|---|---|
+| Networking | `client`, `dns`, `load_balancer`, `api_gateway`, `cdn`, `firewall` |
+| Application | `service`, `worker`, `scheduler`, `serverless_function` |
+| Data | `relational_database`, `nosql_database`, `cache`, `object_storage`, `search_index` |
+| Messaging | `message_queue`, `event_stream` |
+| Boundaries | `replica_group`, `availability_zone` |
 
----
+Types never name a vendor: PostgreSQL is a `relational_database`, Kafka is an `event_stream`.
 
-## 5. Groups & scenarios (optional)
+## 3. Connections: the lines
 
-- **groups** — a named logical boundary (e.g. an availability zone) listing
-  `componentIds`. Members must exist (else a `DANGLING_GROUP_MEMBER` warning).
-- **scenarios** — traffic + faults for the simulation engine (M4). A scenario's
-  `workload.entryComponentId` must be a real component (`SCENARIO_BAD_ENTRY`
-  error otherwise). Safe to leave `scenarios: []` for now.
-
-```jsonc
-"scenarios": [{
-  "id": "sc_peak", "name": "Black Friday peak",
-  "workload": { "entryComponentId": "c_client", "arrivalRatePerSec": 8000 },
-  "durationSeconds": 300, "seed": 42,
-  "faults": [], "overrides": {}, "metadata": {}
-}]
+```json
+{
+  "aalVersion": "1.2",
+  "system": { "id": "notes", "name": "Notes app" },
+  "components": [
+    { "id": "users", "type": "client", "name": "Users" },
+    { "id": "api", "type": "service", "name": "Notes API" },
+    { "id": "db", "type": "relational_database", "name": "Notes DB" }
+  ],
+  "connections": [
+    { "id": "users-api", "from": "users", "to": "api", "type": "synchronous", "protocol": "HTTPS" },
+    { "id": "api-db", "from": "api", "to": "db", "type": "synchronous", "protocol": "SQL" }
+  ]
+}
 ```
 
----
+`from` and `to` are component ids. The direction is who calls whom, not where the data goes:
+reading from a database is still `api` → `db`.
 
-## 6. Validation — errors vs. warnings
+| `type` | Meaning | Example |
+|---|---|---|
+| `synchronous` | The caller waits for the answer, so this adds to the user's waiting time | API call, SQL query |
+| `asynchronous` | The caller hands it over and moves on | Message to a queue |
+| `replication` | A copy is kept somewhere else | Main database → replica |
 
-Import **rejects errors** but **keeps warnings** (nothing is silently discarded).
+`protocol` is only a label. Write whatever is clear.
 
-| Severity  | Code | Meaning |
-|-----------|------|---------|
-| error     | `INVALID_JSON` | Not parseable JSON |
-| error     | `AAL_SCHEMA_INVALID` | Wrong shape/types (e.g. missing `system.name`) |
-| error     | `AAL_UNSUPPORTED_VERSION` | `aalVersion` not `"1.0"` |
-| error     | `DUPLICATE_COMPONENT_ID` / `DUPLICATE_CONNECTION_ID` | Repeated id |
-| error     | `DANGLING_CONNECTION_SOURCE` / `_TARGET` | Edge points at a missing component |
-| error     | `SCENARIO_BAD_ENTRY` | Scenario entry component doesn't exist |
-| warning   | `UNKNOWN_COMPONENT_TYPE` | `type` not in the catalogue |
-| warning   | `ISOLATED_COMPONENT` | Component has no connections |
-| warning   | `DANGLING_GROUP_MEMBER` | Group lists a missing component id |
+## 4. Capacity and speed
 
----
+A `config` tells the simulation what a part can take:
 
-## 7. Using AAL in the app
+```jsonc
+{ "id": "db", "type": "relational_database", "name": "Notes DB",
+  "config": { "capacityRps": 500, "processingLatencyMs": 10 } }
+```
 
-- **Import:** Dashboard → select a project → **Import JSON** → pick an
-  `.aal.json` file. A valid doc opens as a new architecture; errors are shown
-  and nothing is imported.
-- **Export:** (editor, upcoming) serializes the current architecture back to
-  canonical pretty JSON. Round-trips are loss-free: `parse(serialize(doc))` is
-  deep-equal to `doc`.
-- **Hand-editing:** write a `.aal.json` file following this guide and import it.
-  Start from [`examples/ecommerce-checkout.aal.json`](examples/ecommerce-checkout.aal.json).
+- `capacityRps`: requests per second it can handle, all copies together.
+- `processingLatencyMs`: how long one request takes when it is not busy.
+- `replicas`: how many copies run. This improves availability; it does not raise `capacityRps`.
 
----
+Without `capacityRps`, a part never becomes a bottleneck. Parts you drag in from the palette
+start with typical values; in a file, you write them yourself.
 
-## 8. Try it now
+A connection has a `config` too. The most useful field is `callsPerRequest`: with `3`, every
+request to the API makes three database queries, so the database gets three times the load.
 
-1. Open the app → create (or pick) a project.
-2. Click **Import JSON** and choose
-   [`examples/ecommerce-checkout.aal.json`](examples/ecommerce-checkout.aal.json).
-3. It opens in the editor with 9 components and 9 connections wired up.
-4. To see validation in action, duplicate a component `id` in the file, or point
-   a connection `to` a non-existent id, and re-import — you'll get a clear error.
+## 5. Scenarios: traffic to test with
+
+```jsonc
+"scenarios": [
+  { "id": "busy", "name": "Busy day",
+    "workload": { "entryComponentId": "users", "arrivalRatePerSec": 600 } }
+]
+```
+
+A scenario saves a traffic level under a name, so you can run it again in **Simulate**.
+`entryComponentId` is where the traffic starts, usually the client.
+
+## 6. The finished file
+
+Sending an email should not make the user wait, so the API puts it in a queue and a worker sends it.
+
+```json
+{
+  "aalVersion": "1.2",
+  "system": { "id": "notes", "name": "Notes app" },
+  "components": [
+    { "id": "users", "type": "client", "name": "Users", "position": { "x": 0, "y": 80 } },
+    { "id": "api", "type": "service", "name": "Notes API", "position": { "x": 280, "y": 80 },
+      "config": { "capacityRps": 800, "processingLatencyMs": 20, "replicas": 2 } },
+    { "id": "db", "type": "relational_database", "name": "Notes DB", "position": { "x": 560, "y": 0 },
+      "config": { "capacityRps": 500, "processingLatencyMs": 10 } },
+    { "id": "queue", "type": "message_queue", "name": "Email queue", "position": { "x": 560, "y": 160 } },
+    { "id": "mailer", "type": "worker", "name": "Mailer", "position": { "x": 840, "y": 160 } }
+  ],
+  "connections": [
+    { "id": "users-api", "from": "users", "to": "api", "type": "synchronous", "protocol": "HTTPS" },
+    { "id": "api-db", "from": "api", "to": "db", "type": "synchronous", "protocol": "SQL" },
+    { "id": "api-queue", "from": "api", "to": "queue", "type": "asynchronous", "protocol": "queue" },
+    { "id": "queue-mailer", "from": "queue", "to": "mailer", "type": "asynchronous" }
+  ],
+  "scenarios": [
+    { "id": "normal", "name": "Normal day", "workload": { "entryComponentId": "users", "arrivalRatePerSec": 200 } },
+    { "id": "busy", "name": "Busy day", "workload": { "entryComponentId": "users", "arrivalRatePerSec": 600 } }
+  ]
+}
+```
+
+Import it, open **Simulate**, and click ▷ next to a scenario:
+
+| Traffic | What happens |
+|---|---|
+| **Normal day**, 200 per second | All fine. The database is 40% busy and a request takes about 43 ms. |
+| **Busy day**, 600 per second | The database can only do 500. It is at 120%, and requests pile up. The API, at 75%, is fine. |
+
+Artimus also marks the database **SPOF**, a single point of failure: every request needs it and
+there is only one. The API is not marked, because it has two replicas.
+
+## 7. Handling failures
+
+These go in the `config` of a **connection**. All are optional.
+
+```jsonc
+{ "id": "api-reviews", "from": "api", "to": "reviews", "type": "synchronous",
+  "config": {
+    "timeoutMs": 300,       // give up waiting after 300 ms
+    "retries": 2,           // then try two more times
+    "retryBackoffMs": 100,  // wait 100 ms before the first retry, 200 ms before the second
+    "circuitBreaker": {},   // stop calling for a while when most calls fail
+    "optional": true        // if it still fails, answer without it
+  } }
+```
+
+Retries are not free: when a part is overloaded, they add more load to it. Import
+[`examples/retry-storm.aal.json`](examples/retry-storm.aal.json) to watch that happen.
+
+## 8. Fixing errors
+
+A file with an **error** is not imported. A **warning** is shown, but the file still opens.
+
+| Message code | What to do |
+|---|---|
+| `INVALID_JSON` | The JSON itself is broken: look for a missing comma or bracket. Comments are not allowed |
+| `AAL_SCHEMA_INVALID` | A field is missing or has the wrong type. The message says where |
+| `AAL_UNSUPPORTED_VERSION` | Use `"aalVersion": "1.2"` (1.0 and 1.1 also work) |
+| `DUPLICATE_COMPONENT_ID`, `DUPLICATE_CONNECTION_ID` | Two entries share an `id`. Rename one |
+| `DANGLING_CONNECTION_SOURCE`, `DANGLING_CONNECTION_TARGET` | `from` or `to` names a component that does not exist. Check for a typo |
+| `SCENARIO_BAD_ENTRY` | `entryComponentId` names a component that does not exist |
+| `UNKNOWN_COMPONENT_TYPE` (warning) | The type is not in the list above. It still works, with a plain icon |
+| `ISOLATED_COMPONENT` (warning) | Nothing is connected to it |
+| `DANGLING_GROUP_MEMBER` (warning) | A group lists a component that does not exist |
+| `INGEST_STALE` (warning) | This part was made from code and is no longer found there. Delete it if it is gone |
+
+## 9. Exercises
+
+Start from the finished file each time.
+
+1. **Survive the busy day.** Change one number so that 600 requests per second works.
+2. **Add a cache.** Add a `cache` that the API calls first, with a capacity of 50000 and a latency of 1 ms.
+   Assume four of five reads never reach the database: what should `callsPerRequest` be on `api-db`?
+3. **Remove the single point of failure.** Make the database no longer marked SPOF.
+4. **Break it on purpose.** Point a connection at a component that does not exist, import the file,
+   and read the message.
+
+<details>
+<summary>Answers</summary>
+
+1. Raise the database's `capacityRps` above 600, for example to 1000.
+2. `"config": { "callsPerRequest": 0.2 }`. At 600 requests per second, the database then gets 120.
+3. Add `"replicas": 2` to the database's `config`.
+4. The file is refused with `DANGLING_CONNECTION_TARGET` (or `_SOURCE`), and nothing is added.
+
+</details>
+
+## 10. Cheat sheet
+
+| Part | Must have | Often used |
+|---|---|---|
+| Document | `aalVersion`, `system.id`, `system.name` | `components`, `connections`, `scenarios`, `groups` |
+| Component | `id`, `type`, `name` | `position`, `config`, `metadata` |
+| Component `config` | | `capacityRps`, `processingLatencyMs`, `replicas`, `availability` (0 to 1), `queueCapacity`, `monthlyCostUsd` |
+| Connection | `id`, `from`, `to` | `type` (default `synchronous`), `protocol`, `config`, `metadata` |
+| Connection `config` | | `callsPerRequest`, `latencyMs`, `timeoutMs`, `retries`, `retryBackoffMs`, `circuitBreaker`, `optional` |
+| Scenario | `id`, `name` | `workload`, `durationSeconds`, `seed`, `faults` |
+
+`metadata` is free space for your own notes, such as `{ "team": "checkout" }`. Diagrams made from
+code use it to remember which file and line each part came from.
+
+**A quick way to learn more:** draw something in the editor, use **Export** → **AAL JSON**, and read the file.
+
+Next: [all fields](docs/aal/AAL_SPECIFICATION.md) ·
+[component types and their typical values](docs/aal/COMPONENT_CATALOGUE.md) ·
+[how the simulation calculates](docs/simulation/SIMULATION_MODEL.md) ·
+[back to the README](README.md)

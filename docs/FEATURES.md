@@ -1,7 +1,7 @@
-# Artimus — Current Features (Phase 1)
+# Artimus: Current Features
 
 A snapshot of what the application does today. All features are **local-first**
-(browser IndexedDB), **no backend**, and **no AI** (Phase 1 rule).
+(browser IndexedDB), **no backend**, and **no AI**.
 
 ## Workspace management (Dashboard)
 
@@ -47,10 +47,10 @@ A snapshot of what the application does today. All features are **local-first**
 - **Explicit Save** with `idle → dirty → saving → saved` status; deep-linkable
   via hash route so refresh restores the open architecture.
 
-## Architecture language (AAL v1)
+## Architecture language (AAL)
 
 - Canonical vendor-neutral JSON: `system`, `components`, `connections`,
-  `groups`, `scenarios`, `metadata`, `aalVersion: "1.0"`.
+  `groups`, `scenarios`, `metadata`, `aalVersion` (1.2; 1.0 and 1.1 files still open).
 - 19-type **component catalogue** with `defaultConfig` (capacity/latency) and a
   `simulationBehavior` (source / router / compute / datastore / queue / stream /
   group).
@@ -157,7 +157,7 @@ A snapshot of what the application does today. All features are **local-first**
 - Static SPA build; Vercel deploy config (`vercel.json`).
 - `SECURITY.md` + `docs/performance/PERFORMANCE_BASELINE.md`.
 
-## Not in Phase 1 (deferred, by design)
+## Not built yet (deferred, by design)
 
 - Cloud backend (FastAPI + Postgres) — seam reserved (`ArtimusRepository`).
 - Any AI/LLM features (Phase 3).

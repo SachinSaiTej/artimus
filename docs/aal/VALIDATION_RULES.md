@@ -17,7 +17,7 @@ blocks (so creative/in-progress designs aren't obstructed).
 | Code | Severity | Trigger | `entityIds` |
 |---|---|---|---|
 | `AAL_SCHEMA_INVALID` | error | Document fails structural (Zod) validation | `[]` (message names the path) |
-| `AAL_UNSUPPORTED_VERSION` | error | `aalVersion` is not a supported version (`1.0`) | `[]` |
+| `AAL_UNSUPPORTED_VERSION` | error | `aalVersion` is not a supported version (`1.0`, `1.1`, `1.2`) | `[]` |
 | `DUPLICATE_COMPONENT_ID` | error | Two components share an `id` | `[id]` |
 | `DUPLICATE_CONNECTION_ID` | error | Two connections share an `id` | `[id]` |
 | `DANGLING_CONNECTION_SOURCE` | error | `connection.from` is not a component id | `[connectionId, from]` |
