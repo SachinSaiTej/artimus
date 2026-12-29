@@ -82,6 +82,10 @@ import { sampleSolution } from '../challenges/solution'
 import { flowPath, highlightEdges, highlightNodes } from './flow-path'
 import { buildProjectGraph, type ProjectLinks } from '../project/project-graph'
 import { withNeighbours } from './neighbours'
+import { codeOf } from '../code/code-graph'
+import { CodeView } from '../code/CodeView'
+import type { CodeLocation } from '../code/location'
+import { SourceLinksProvider } from '../code/SourceLinks'
 import { DEFAULT_ARRIVAL_RATE_RPS, pickDefaultEntry } from './sim-view'
 import { computeImpactedComponents } from './fault-view'
 import { computeLoadSweep, type LoadSweep } from './sweep'
@@ -95,6 +99,8 @@ export function EditorApp({
   onBack,
   onOpenArchitecture,
   onOpenProject,
+  code,
+  onCode,
   shared,
 }: {
   repo: ArtimusRepository
@@ -102,6 +108,9 @@ export function EditorApp({
   onBack: () => void
   onOpenArchitecture: (id: string) => void
   onOpenProject?: (projectId: string) => void
+  /** The place inside the code that is shown on top of the diagram. */
+  code?: CodeLocation
+  onCode?: (to: CodeLocation | null) => void
   /** Set when showing someone's share link: nothing can be changed. */
   shared?: { onSaveCopy: () => void }
 }) {
@@ -466,12 +475,32 @@ export function EditorApp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siblings, architectureId, docVersion])
   const openNeighbourRef = useRef<(id: string) => void>(() => {})
+  const onCodeRef = useRef(onCode)
+  useEffect(() => {
+    onCodeRef.current = onCode
+  }, [onCode])
+  /** Components with code behind them; the functions stay the same while the design does. */
+  const zooms = useMemo(() => {
+    const doc = docRef.current
+    if (!doc) return new Map<string, () => void>()
+    return new Map(doc.components.filter((c) => codeOf(doc, c.id)).map((c) => [c.id, () => onCodeRef.current?.({ view: 'code', architecture: architectureId, component: c.id })]))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docVersion, architectureId])
+  const codeSources = useMemo(() => {
+    const doc = docRef.current
+    if (!code || !doc) return null
+    const sources = siblings
+      ? siblings.architectures.map((a) => (a.id === architectureId ? { ...a, aal: doc } : a)).sort((a, b) => a.name.localeCompare(b.name))
+      : [{ id: architectureId, name: archName, aal: doc }]
+    return { sources, graph: projectGraph ?? buildProjectGraph(sources) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code !== undefined, siblings, projectGraph, architectureId, archName, docVersion])
   const { nodes: shownNodes, edges: shownEdges } = useMemo(() => {
-    const own = { nodes: highlightNodes(nodes, path), edges: highlightEdges(edges, path) }
+    const own = { nodes: highlightNodes(nodes, path).map((n) => (zooms.has(n.id) ? { ...n, data: { ...n.data, zoom: zooms.get(n.id) } } : n)), edges: highlightEdges(edges, path) }
     const doc = docRef.current
     if (!projectGraph || !doc || !showNeighbours || mode !== 'edit') return own
     return withNeighbours(own, { graph: projectGraph, service: architectureId, doc, flow: flows.find((f) => f.id === flowId) ?? null, open: (id) => openNeighbourRef.current(id) })
-  }, [nodes, edges, path, projectGraph, showNeighbours, mode, architectureId, flows, flowId])
+  }, [nodes, edges, path, projectGraph, showNeighbours, mode, architectureId, flows, flowId, zooms])
   const neighbourKey = shownNodes.filter((n) => n.data.neighbour?.lines).map((n) => n.id).join('|')
   const hasNeighbours = projectGraph !== null && mode === 'edit' && (!showNeighbours || shownNodes.some((n) => n.data.neighbour))
   const clearFlow = useCallback(() => setFlowId(null), [])
@@ -1030,7 +1059,7 @@ export function EditorApp({
     )
   }
 
-  return (
+  const page = (
     <Frame
       archName={archName}
       systemName={systemName}
@@ -1066,7 +1095,7 @@ export function EditorApp({
       )}
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         {flowView ? (
-          <ApisPanel key={flowView} view={flowView} flows={flows.filter(inView(flowView))} selectedId={flowId} nameOf={componentName} onSelect={setFlowId} onClose={() => toggleFlows(flowView)} />
+          <ApisPanel key={flowView} view={flowView} flows={flows.filter(inView(flowView))} selectedId={flowId} nameOf={componentName} onSelect={setFlowId} onSequence={onCode && ((flow) => onCode({ view: 'sequence', architecture: architectureId, flow: flow.id }))} onClose={() => toggleFlows(flowView)} />
         ) : (
           !readOnly && <Palette />
         )}
@@ -1172,6 +1201,13 @@ export function EditorApp({
         )}
       </div>
     </Frame>
+  )
+  if (readOnly || !onCode) return page
+  return (
+    <SourceLinksProvider architecture={architectureId} nameOf={(id) => siblings?.architectures.find((a) => a.id === id)?.name ?? archName}>
+      <div inert={code !== undefined} style={{ display: 'contents' }}>{page}</div>
+      {code && codeSources && <CodeView at={code} sources={codeSources.sources} graph={codeSources.graph} root="System" onGo={onCode} />}
+    </SourceLinksProvider>
   )
 }
 

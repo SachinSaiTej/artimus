@@ -167,6 +167,7 @@ export function Canvas({
         onSelectionChange={onSelectionChange}
         onNodeDragStart={onNodeDragStart}
         onPaneClick={onPaneClick}
+        onNodeDoubleClick={(_, node) => node.data.zoom?.()}
         nodeTypes={nodeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
         colorMode="dark"

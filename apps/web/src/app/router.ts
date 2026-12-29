@@ -5,23 +5,25 @@
  * rewrite rules. A real router can replace this behind the same `Route` type.
  */
 import { useSyncExternalStore } from 'react'
+import { codePath, parseCodePath, type CodeLocation } from '../code/location'
 
 export type Route =
   | { name: 'dashboard' }
-  | { name: 'editor'; architectureId: string }
-  | { name: 'project'; projectId: string }
+  | { name: 'editor'; architectureId: string; code?: CodeLocation }
+  | { name: 'project'; projectId: string; code?: CodeLocation }
   | { name: 'shared'; payload: string }
 
 export function toDashboard(): string {
   return '#/'
 }
 
-export function toEditor(architectureId: string): string {
-  return `#/architectures/${architectureId}`
+/** `code`: a place inside the code, shown on top of the diagram. */
+export function toEditor(architectureId: string, code?: CodeLocation | null): string {
+  return `#/architectures/${architectureId}${code ? codePath(code) : ''}`
 }
 
-export function toProject(projectId: string): string {
-  return `#/projects/${projectId}`
+export function toProject(projectId: string, code?: CodeLocation | null): string {
+  return `#/projects/${projectId}${code ? codePath(code) : ''}`
 }
 
 /** The payload is a whole design: see share/link.ts. */
@@ -31,10 +33,12 @@ export function toShared(payload: string): string {
 
 export function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, '')
-  const match = /^\/architectures\/([^/]+)$/.exec(path)
-  if (match) return { name: 'editor', architectureId: decodeURIComponent(match[1]!) }
-  const project = /^\/projects\/([^/]+)$/.exec(path)
-  if (project) return { name: 'project', projectId: decodeURIComponent(project[1]!) }
+  const match = /^\/(architectures|projects)\/([^/]+)((?:\/.*)?)$/.exec(path)
+  const code = match?.[3] ? parseCodePath(match[3]) : undefined
+  if (match && (code || !match[3])) {
+    const id = decodeURIComponent(match[2]!)
+    return match[1] === 'architectures' ? { name: 'editor', architectureId: id, ...(code ? { code } : {}) } : { name: 'project', projectId: id, ...(code ? { code } : {}) }
+  }
   const shared = /^\/share\/([^/]+)$/.exec(path)
   if (shared) return { name: 'shared', payload: shared[1]! }
   return { name: 'dashboard' }

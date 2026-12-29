@@ -2,7 +2,7 @@
 import { outsideNode, serviceNode, topicNode, type ProjectGraph } from './project-graph'
 
 /** Neighbours in the list are far apart in hue. Red is left out: it means trouble elsewhere in the app. */
-const PALETTE = ['#5b9dff', '#f2b134', '#3ecf8e', '#f472b6', '#2cc5d6', '#fb8b4b', '#a78bfa', '#b4d455']
+export const PALETTE = ['#5b9dff', '#f2b134', '#3ecf8e', '#f472b6', '#2cc5d6', '#fb8b4b', '#a78bfa', '#b4d455']
 export const NEUTRAL = '#8b93a1'
 
 /** Colour by box id. Hiding a service does not change the colours of the others. */

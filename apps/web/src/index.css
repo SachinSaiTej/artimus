@@ -94,3 +94,29 @@ body {
 .dash-row:hover {
   background: var(--color-surface-hover) !important;
 }
+
+/* Going into the code grows the picture, coming out shrinks it. */
+.code-level-in {
+  animation: code-in 0.2s ease-out;
+}
+.code-level-out {
+  animation: code-out 0.2s ease-out;
+}
+@keyframes code-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@keyframes code-out {
+  from {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .code-level-in,
+  .code-level-out {
+    animation: none;
+  }
+}

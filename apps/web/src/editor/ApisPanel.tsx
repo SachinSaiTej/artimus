@@ -4,8 +4,9 @@
  * and line it was read from.
  */
 import { useMemo, useState } from 'react'
-import { Clock, Route, Search, X } from 'lucide-react'
+import { Clock, ListOrdered, Route, Search, X } from 'lucide-react'
 import type { AalFlow } from '@artimus/aal-spec'
+import { SourceLine } from '../code/SourceLinks'
 import { filterFlows } from './flow-path'
 import { flowActions, isHandover, stepAction } from './flow-summary'
 
@@ -33,6 +34,7 @@ export function ApisPanel({
   selectedId,
   nameOf,
   onSelect,
+  onSequence,
   onClose,
 }: {
   view: FlowView
@@ -42,6 +44,8 @@ export function ApisPanel({
   nameOf: (id: string) => string
   /** Null clears the selection. */
   onSelect: (id: string | null) => void
+  /** Shows its calls in order; absent when the code is not known. */
+  onSequence?: (flow: AalFlow) => void
   onClose: () => void
 }) {
   const [query, setQuery] = useState('')
@@ -99,7 +103,7 @@ export function ApisPanel({
               <section key={entry} style={{ marginBottom: 14 }}>
                 <h3 style={{ margin: 0, padding: '4px 6px', fontSize: 11, fontWeight: 600, color: 'var(--color-muted)' }}>{nameOf(entry)}</h3>
                 {items.map((flow) => (
-                  <FlowRow key={flow.id} flow={flow} open={flow.id === selectedId} nameOf={nameOf} onToggle={() => onSelect(flow.id === selectedId ? null : flow.id)} />
+                  <FlowRow key={flow.id} flow={flow} open={flow.id === selectedId} nameOf={nameOf} onToggle={() => onSelect(flow.id === selectedId ? null : flow.id)} onSequence={flow.handler && onSequence ? () => onSequence(flow) : undefined} />
                 ))}
               </section>
             ))}
@@ -110,7 +114,7 @@ export function ApisPanel({
   )
 }
 
-function FlowRow({ flow, open, nameOf, onToggle }: { flow: AalFlow; open: boolean; nameOf: (id: string) => string; onToggle: () => void }) {
+function FlowRow({ flow, open, nameOf, onToggle, onSequence }: { flow: AalFlow; open: boolean; nameOf: (id: string) => string; onToggle: () => void; onSequence?: () => void }) {
   const actions = flow.kind === 'schedule' ? flowActions(flow, nameOf) : []
   const { badge, color } = badgeOf(flow)
   return (
@@ -136,6 +140,7 @@ function FlowRow({ flow, open, nameOf, onToggle }: { flow: AalFlow; open: boolea
       {open && (
         <div data-testid="api-steps" style={{ padding: '2px 10px 10px' }}>
           {flow.description && <p style={{ ...note, padding: '0 0 8px', color: 'var(--color-foreground)' }}>{flow.description}</p>}
+          {onSequence && <CallsInOrder onClick={onSequence} />}
           {flow.steps.length === 0 ? (
             <p style={note}>Handled inside {nameOf(flow.entry)}; it calls nothing else.</p>
           ) : (
@@ -181,14 +186,12 @@ function FlowRow({ flow, open, nameOf, onToggle }: { flow: AalFlow; open: boolea
   )
 }
 
-/** Java paths are long; the file name is what people look for, the full path is in the tooltip. */
-export function SourceLine({ file, line, within }: { file: string; line?: number; within?: string }) {
+/** Opens the sequence diagram of an API or job. */
+export function CallsInOrder({ onClick }: { onClick: () => void }) {
   return (
-    <span title={within ? `${file} · ${within}` : file} style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--color-subtle)' }}>
-      {file.split('/').pop()}
-      {line ? `:${line}` : ''}
-      {within ? ` · ${within}` : ''}
-    </span>
+    <button type="button" onClick={onClick} style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '2px 0 10px', padding: '5px 10px', borderRadius: 7, border: '1px solid var(--color-line-strong)', background: 'transparent', color: 'var(--color-foreground)', fontFamily: 'var(--font-sans)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+      <ListOrdered size={13} /> Show calls in order
+    </button>
   )
 }
 

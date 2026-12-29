@@ -31,6 +31,8 @@ export interface ComponentNodeData extends Record<string, unknown> {
   path?: 'on' | 'off'
   /** View-only: another service of the project. `lines` for one that is not in this document. */
   neighbour?: { name: string; lines?: string[]; open: () => void }
+  /** View-only: goes into the code behind this component. */
+  zoom?: () => void
   /** Re-ingest no longer found this component in the source. */
   stale?: boolean
   /** Every connection to it is a call in the code that no API or job was found to use. */

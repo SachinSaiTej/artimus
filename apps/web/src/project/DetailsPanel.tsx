@@ -4,9 +4,10 @@
  * a system outside the project.
  */
 import { useMemo, useState } from 'react'
-import { ArrowLeft, ExternalLink } from 'lucide-react'
+import { ArrowLeft, ExternalLink, ZoomIn } from 'lucide-react'
 import type { AalFlow } from '@artimus/aal-spec'
-import { badgeOf, SourceLine } from '../editor/ApisPanel'
+import { badgeOf, CallsInOrder } from '../editor/ApisPanel'
+import { SourceLine } from '../code/SourceLinks'
 import { flowActions } from '../editor/flow-summary'
 import { neighboursOf, outsideNode, projectPath, serviceNode, topicNode, type ProjectGraph, type ProjectService, type ServiceCall, type Topic, type TopicEnd } from './project-graph'
 import { panelHeading, panelNote, panelTitle, rowButton, textButton } from './panel-styles'
@@ -20,6 +21,9 @@ interface Actions {
   onSelect: (selection: ProjectSelection | null) => void
   onSelectTopic: (topic: string) => void
   onOpenArchitecture: (id: string) => void
+  /** Goes into the code of a service; undefined when it is not known. */
+  zoomOf: (service: string) => (() => void) | undefined
+  onSequence: (service: string, flow: AalFlow) => void
 }
 
 export function DetailsPanel({ selection, ...actions }: Actions & { selection: ProjectSelection | null }) {
@@ -110,6 +114,7 @@ function PathDetails({ service, flow, ...actions }: Actions & { service: Project
       <p style={{ ...panelNote, margin: '4px 0 14px' }}>
         {path.stages.length === 1 ? `Stays inside ${service.name}.` : `Reaches ${new Set(path.stages.map((s) => s.service)).size} services.`}
       </p>
+      {flow.handler && <CallsInOrder onClick={() => actions.onSequence(service.id, flow)} />}
       <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 14 }}>
         {path.stages.map((stage, i) => {
           const owner = graph.services.find((s) => s.id === stage.service)!
@@ -134,7 +139,7 @@ function PathDetails({ service, flow, ...actions }: Actions & { service: Project
                   {actionsOfStage.map((a) => <li key={a}>{a}</li>)}
                   {actionsOfStage.length === 0 && <li style={{ color: 'var(--color-subtle)' }}>No calls to other systems found</li>}
                 </ul>
-                {stage.flow.file && <SourceLine file={stage.flow.file} line={stage.flow.line} />}
+                {stage.flow.file && <SourceLine file={stage.flow.file} line={stage.flow.line} architecture={stage.service} />}
               </div>
             </li>
           )
@@ -159,7 +164,7 @@ function TopicDetails({ topic, ...actions }: Actions & { topic: Topic }) {
           See what it does next
         </button>
       )}
-      {e.file && <SourceLine file={e.file} line={e.line} within={e.in} />}
+      {e.file && <SourceLine file={e.file} line={e.line} within={e.in} architecture={e.service} />}
     </div>
   )
   return (
@@ -173,7 +178,8 @@ function TopicDetails({ topic, ...actions }: Actions & { topic: Topic }) {
 }
 
 function ServiceDetails({ service, ...actions }: Actions & { service: ProjectService }) {
-  const { graph, onSelect, onSelectTopic, onOpenArchitecture } = actions
+  const { graph, onSelect, onSelectTopic, onOpenArchitecture, zoomOf } = actions
+  const zoom = zoomOf(service.id)
   const topics = (side: 'publishers' | 'consumers') => graph.topics.filter((t) => t[side].some((e) => e.service === service.id))
   const calls = graph.calls.filter((c) => c.from === service.id)
   const callers = neighboursOf(graph, service.id).flatMap((n) => n.calls)
@@ -192,6 +198,11 @@ function ServiceDetails({ service, ...actions }: Actions & { service: ProjectSer
       <button type="button" onClick={() => onOpenArchitecture(service.id)} style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '10px 0 16px', padding: '7px 12px', borderRadius: 8, border: '1px solid var(--color-line)', background: 'var(--color-accent)', color: 'var(--color-accent-foreground)', fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
         <ExternalLink size={13} /> Open this service
       </button>
+      {zoom && (
+        <button type="button" onClick={zoom} style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '-8px 0 16px', padding: '7px 12px', borderRadius: 8, border: '1px solid var(--color-line-strong)', background: 'transparent', color: 'var(--color-foreground)', fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
+          <ZoomIn size={13} /> Look inside the code
+        </button>
+      )}
       {service.parts.length > 0 && <Section title="Inside">{service.parts.map((p) => <div key={p.id} style={{ fontSize: 12.5, lineHeight: 1.7 }}>{p.name}{p.note && <span style={{ color: 'var(--color-subtle)' }}> · {p.note}</span>}</div>)}</Section>}
       {topics('publishers').length > 0 && <Section title="Publishes">{topicList(topics('publishers'))}</Section>}
       {topics('consumers').length > 0 && <Section title="Consumes">{topicList(topics('consumers'))}</Section>}
