@@ -161,7 +161,7 @@ test('several files go into the open project, or none when one is broken', async
   await page.locator('input[type="file"]').setInputFiles(files)
   await expect(page.getByText('order-service', { exact: true })).toHaveCount(1)
   await expect(page.getByText('stock-service', { exact: true })).toHaveCount(1)
-  await expect(page.getByRole('button', { name: 'Open' })).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Open', exact: true })).toHaveCount(2)
   await expect(page.getByRole('heading', { name: 'E2E Project' })).toBeVisible() // still the same project
 })
 

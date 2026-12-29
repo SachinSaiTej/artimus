@@ -172,8 +172,9 @@ reads and checks it): `entry`, ordered `steps` (`from`, `to`, `label`, `file`,
 
 Ingest each repository on its own. Kafka and the services it calls appear as outside parts. A
 consumer of several topics gets one entry per topic; when one function handles them all, each entry
-lists the steps of all of them and says so. Joining repositories into one project is planned
-(checklist §34.8).
+lists the steps of all of them and says so. Import the files into one
+project and choose **Open project** to see the services together: topics are matched by exact name,
+API calls by service name and path.
 
 ### Queries
 

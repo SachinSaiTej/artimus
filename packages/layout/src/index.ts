@@ -7,10 +7,18 @@
 import type { AalDocument, Position } from '@artimus/aal-spec'
 import type { ElkNode } from 'elkjs/lib/elk.bundled.js'
 
+/** The parts of an AAL document that a layout depends on. */
+export interface LayoutGraph {
+  components: readonly { id: string }[]
+  connections: readonly { id: string; from: string; to: string }[]
+}
+
 export interface LayoutOptions {
   /** Node sizes by component id; unknown ids use the default size. */
   sizes?: Record<string, { width: number; height: number }>
   defaultSize?: { width: number; height: number }
+  /** Which way connections point (default RIGHT). */
+  direction?: 'RIGHT' | 'DOWN'
   /** Gap between nodes in the same column (default 40). */
   nodeSpacing?: number
   /** Gap between columns (default 90). */
@@ -31,7 +39,7 @@ function loadElk(): Promise<ElkInstance> {
 }
 
 /** Compute a position for every component. Connections to unknown ids are ignored. */
-export async function computeLayout(doc: AalDocument, options: LayoutOptions = {}): Promise<Record<string, Position>> {
+export async function computeLayout(doc: LayoutGraph, options: LayoutOptions = {}): Promise<Record<string, Position>> {
   if (doc.components.length === 0) return {}
   const size = options.defaultSize ?? DEFAULT_NODE_SIZE
   const ids = new Set(doc.components.map((c) => c.id))
@@ -39,7 +47,7 @@ export async function computeLayout(doc: AalDocument, options: LayoutOptions = {
     id: 'root',
     layoutOptions: {
       'elk.algorithm': 'layered',
-      'elk.direction': 'RIGHT',
+      'elk.direction': options.direction ?? 'RIGHT',
       'elk.spacing.nodeNode': String(options.nodeSpacing ?? 40),
       'elk.layered.spacing.nodeNodeBetweenLayers': String(options.layerSpacing ?? 90),
       'elk.spacing.componentComponent': String((options.nodeSpacing ?? 40) * 2),

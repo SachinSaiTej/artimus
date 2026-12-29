@@ -19,21 +19,33 @@ import {
   Sparkles,
   LayoutTemplate,
   Target,
+  Workflow,
 } from 'lucide-react'
 import { parseAalText } from '../persistence/io'
 import sampleAal from '../assets/ecommerce-checkout.aal.json'
 import { TEMPLATES, type TemplateInfo } from './templates'
+import { loadSampleProject, SAMPLE_PROJECT } from './sample-project'
+import { ReimportDialog } from './ReimportDialog'
+import { existingFor, updateFromImport } from '../persistence/reimport'
+import type { AalDocument } from '@artimus/aal-spec'
 import { TemplateGallery } from './TemplateGallery'
 import { ChallengeGallery } from './ChallengeGallery'
 import { CHALLENGES, challengeStart, type ChallengeInfo } from '../challenges/challenges'
 import type { Architecture, ArtimusRepository, Project } from '../persistence/repository'
 
+interface Imported {
+  name: string
+  aal: AalDocument
+}
+
 export function Dashboard({
   repo,
   onOpenArchitecture,
+  onOpenProject,
 }: {
   repo: ArtimusRepository
   onOpenArchitecture: (architectureId: string) => void
+  onOpenProject: (projectId: string) => void
 }) {
   const [projects, setProjects] = useState<Project[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -42,6 +54,8 @@ export function Dashboard({
   const [error, setError] = useState<string | null>(null)
   const [showTemplates, setShowTemplates] = useState(false)
   const [showChallenges, setShowChallenges] = useState(false)
+  /** Imported documents that wait for an answer, because some are already in the project. */
+  const [waiting, setWaiting] = useState<{ projectId: string; imported: Imported[]; names: string[] } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const selected = projects.find((p) => p.id === selectedId) ?? null
@@ -135,35 +149,50 @@ export function Dashboard({
     return createFromBundled(challengeStart(c), c.title, `Challenge "${c.title}"`)
   }
 
-  /** Several files at once, such as one per service: all go into the open project. All or nothing. */
-  const importSeveral = async (files: File[]) => {
+  const openSampleProject = async () => {
+    setShowTemplates(false)
+    setError(null)
+    const documents = (await loadSampleProject()).map((raw) => parseAalText(JSON.stringify(raw)))
+    const project = await repo.createProject({ name: SAMPLE_PROJECT.name })
+    for (const result of documents) {
+      if (!result.ok) throw new Error(`The sample project failed to load: ${result.errors.map((e) => e.message).join('; ')}`)
+      await repo.createArchitecture({ projectId: project.id, name: result.aal.system.name, aal: result.aal })
+    }
+    onOpenProject(project.id)
+  }
+
+  /** Files such as one per service all go into the open project. All or nothing. */
+  const importFiles = async (files: File[]) => {
     if (!selectedId) return
     setError(null)
     const read = await Promise.all(files.map(async (file) => ({ file, result: parseAalText(await file.text()) })))
     const failed = read.flatMap(({ file, result }) => (result.ok ? [] : [`${file.name}: ${result.errors.map((e) => e.message).join('; ')}`]))
     if (failed.length > 0) {
-      setError(`Import failed, nothing was added. ${failed.join(' · ')}`)
+      setError(`Import failed${files.length > 1 ? ', nothing was added' : ''}. ${failed.join(' · ')}`)
       return
     }
-    for (const { file, result } of read) {
-      if (!result.ok) continue
-      const name = result.aal.system.name || file.name.replace(/(\.aal)?\.json$/i, '')
-      await repo.createArchitecture({ projectId: selectedId, name, aal: result.aal })
-    }
-    await loadArchitectures(selectedId)
+    const imported = read.flatMap(({ file, result }) => (result.ok ? [{ name: result.aal.system.name || file.name.replace(/(\.aal)?\.json$/i, '') || 'Imported', aal: result.aal }] : []))
+    const names = imported.filter((i) => existingFor(architectures, i.aal)).map((i) => i.name)
+    if (names.length > 0) setWaiting({ projectId: selectedId, imported, names })
+    else await addImported(selectedId, imported, false)
   }
-  const importFromFile = async (file: File) => {
-    if (!selectedId) return
-    setError(null)
-    const text = await file.text()
-    const result = parseAalText(text)
-    if (!result.ok) {
-      setError(`Import failed: ${result.errors.map((e) => e.message).join('; ')}`)
-      return
+
+  const addImported = async (projectId: string, imported: Imported[], update: boolean) => {
+    const existing = await repo.listArchitectures(projectId)
+    let added: string | null = null
+    for (const { name, aal } of imported) {
+      const current = update ? existingFor(existing, aal) : undefined
+      if (current) await updateFromImport(repo, current, aal)
+      else added = (await repo.createArchitecture({ projectId, name, aal })).id
     }
-    const name = result.aal.system.name || file.name.replace(/\.json$/i, '') || 'Imported'
-    const arch = await repo.createArchitecture({ projectId: selectedId, name, aal: result.aal })
-    onOpenArchitecture(arch.id)
+    if (imported.length === 1 && added) onOpenArchitecture(added)
+    else await loadArchitectures(projectId)
+  }
+  const answerWaiting = (update: boolean) => {
+    if (!waiting) return
+    addImported(waiting.projectId, waiting.imported, update)
+      .catch((err) => setError(String(err)))
+      .finally(() => setWaiting(null))
   }
 
   return (
@@ -224,6 +253,10 @@ export function Dashboard({
           project={selected}
           architectures={architectures}
           onOpen={onOpenArchitecture}
+          onOpenProject={onOpenProject}
+          onOpenSampleProject={() => {
+            openSampleProject().catch((err) => setError(String(err)))
+          }}
           onCreate={createArchitecture}
           onRename={renameArchitecture}
           onDelete={deleteArchitecture}
@@ -243,8 +276,7 @@ export function Dashboard({
         onChange={(e) => {
           const files = [...(e.target.files ?? [])]
           e.target.value = ''
-          const work = files.length > 1 ? importSeveral(files) : files[0] ? importFromFile(files[0]) : undefined
-          work?.catch((err) => setError(String(err)))
+          if (files.length > 0) importFiles(files).catch((err) => setError(String(err)))
         }}
       />
       {showTemplates && (
@@ -253,7 +285,18 @@ export function Dashboard({
           onPick={(t) => {
             createFromTemplate(t).catch((err) => setError(String(err)))
           }}
+          onPickProject={() => {
+            openSampleProject().catch((err) => setError(String(err)))
+          }}
           onClose={() => setShowTemplates(false)}
+        />
+      )}
+      {waiting && (
+        <ReimportDialog
+          names={waiting.names}
+          onUpdate={() => answerWaiting(true)}
+          onKeepBoth={() => answerWaiting(false)}
+          onCancel={() => setWaiting(null)}
         />
       )}
       {showChallenges && (
@@ -460,6 +503,8 @@ function ArchitecturesPanel({
   project,
   architectures,
   onOpen,
+  onOpenProject,
+  onOpenSampleProject,
   onCreate,
   onRename,
   onDelete,
@@ -471,6 +516,8 @@ function ArchitecturesPanel({
   project: Project | null
   architectures: Architecture[]
   onOpen: (id: string) => void
+  onOpenProject: (id: string) => void
+  onOpenSampleProject: () => void
   onCreate: (name: string) => void
   onRename: (id: string, name: string) => void
   onDelete: (id: string) => void
@@ -490,6 +537,11 @@ function ArchitecturesPanel({
           <div style={{ marginTop: 10, fontSize: 13.5 }}>
             Select or create a project to see its architectures.
           </div>
+          <div style={{ display: 'inline-block', marginTop: 14 }}>
+            <SecondaryButton onClick={onOpenSampleProject}>
+              <Workflow size={14} /> Open the sample project
+            </SecondaryButton>
+          </div>
         </div>
       </main>
     )
@@ -499,6 +551,11 @@ function ArchitecturesPanel({
     <main style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '20px 24px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
         <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{project.name}</h1>
+        {architectures.length >= 2 && (
+          <SecondaryButton onClick={() => onOpenProject(project.id)} title="See how these architectures work together">
+            <Workflow size={14} /> Open project
+          </SecondaryButton>
+        )}
         <div style={{ flex: 1 }} />
         <SecondaryButton onClick={onOpenTemplates}>
           <LayoutTemplate size={14} /> Templates
@@ -720,10 +777,11 @@ function PrimaryButton({
   )
 }
 
-function SecondaryButton({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
+function SecondaryButton({ children, onClick, title }: { children: React.ReactNode; onClick: () => void; title?: string }) {
   return (
     <button
       type="button"
+      title={title}
       onClick={onClick}
       style={{
         display: 'flex',

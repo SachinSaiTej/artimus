@@ -15,6 +15,7 @@ import {
   type ListProjectsOptions,
   NotFoundError,
   type Project,
+  type ProjectViewSettings,
   type SaveSimulationRunInput,
   type SimulationRun,
 } from './repository'
@@ -26,6 +27,7 @@ import {
   newId,
   nowIso,
 } from './ids'
+import { remapView } from './project-view-settings'
 
 interface ArtimusDB extends DBSchema {
   projects: { key: string; value: Project }
@@ -95,16 +97,24 @@ export class IndexedDbRepository implements ArtimusRepository {
     const source = await this.requireProject(id)
     const copy = await this.createProject({ name: `${source.name} (copy)` })
     const architectures = await this.listArchitectures(source.id)
+    const newIds = new Map<string, string>()
     for (const arch of architectures) {
-      await this.createArchitecture({ projectId: copy.id, name: arch.name, aal: arch.aal })
+      const created = await this.createArchitecture({ projectId: copy.id, name: arch.name, aal: arch.aal })
+      newIds.set(arch.id, created.id)
     }
-    return copy
+    return source.view ? this.saveProjectView(copy.id, remapView(source.view, newIds)) : copy
   }
 
   async setProjectArchived(id: string, archived: boolean): Promise<Project> {
     return this.updateProject(id, (p) => {
       p.archived = archived
     })
+  }
+
+  async saveProjectView(id: string, view: ProjectViewSettings): Promise<Project> {
+    return this.updateProject(id, (p) => {
+      p.view = view
+    }, false)
   }
 
   async createArchitecture(input: CreateArchitectureInput): Promise<Architecture> {
@@ -228,13 +238,13 @@ export class IndexedDbRepository implements ArtimusRepository {
     await tx.done
   }
 
-  private async updateProject(id: string, mutate: (p: Project) => void): Promise<Project> {
+  private async updateProject(id: string, mutate: (p: Project) => void, isEdit = true): Promise<Project> {
     const db = await this.dbPromise
     const tx = db.transaction('projects', 'readwrite')
     const project = await tx.store.get(id)
     if (!project) throw new NotFoundError('Project', id)
     mutate(project)
-    project.updatedAt = nowIso()
+    if (isEdit) project.updatedAt = nowIso()
     await tx.store.put(project)
     await tx.done
     return project

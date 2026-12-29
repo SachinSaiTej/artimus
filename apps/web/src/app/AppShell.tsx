@@ -6,13 +6,15 @@
 import { lazy, Suspense, useRef } from 'react'
 import { Dashboard } from './Dashboard'
 import { createRepository } from './repository'
-import { navigate, toDashboard, toEditor, useRoute } from './router'
+import { navigate, toDashboard, toEditor, toProject, useRoute } from './router'
 import type { ArtimusRepository } from '../persistence/repository'
 
 // The editor (React Flow, simulation engine, panels) is the heavy part of the app;
 // load it on demand so the dashboard paints from a small initial bundle.
 const EditorApp = lazy(() => import('../editor/EditorApp').then((m) => ({ default: m.EditorApp })))
 const SharedView = lazy(() => import('../share/SharedView').then((m) => ({ default: m.SharedView })))
+
+const ProjectView = lazy(() => import('../project/ProjectView').then((m) => ({ default: m.ProjectView })))
 
 export function AppShell() {
   const repoRef = useRef<ArtimusRepository | null>(null)
@@ -28,6 +30,21 @@ export function AppShell() {
           key={route.architectureId}
           repo={repo}
           architectureId={route.architectureId}
+          onBack={() => navigate(toDashboard())}
+          onOpenArchitecture={(id) => navigate(toEditor(id))}
+          onOpenProject={(id) => navigate(toProject(id))}
+        />
+      </Suspense>
+    )
+  }
+
+  if (route.name === 'project') {
+    return (
+      <Suspense fallback={<LoadingEditor />}>
+        <ProjectView
+          key={route.projectId}
+          repo={repo}
+          projectId={route.projectId}
           onBack={() => navigate(toDashboard())}
           onOpenArchitecture={(id) => navigate(toEditor(id))}
         />
@@ -48,7 +65,7 @@ export function AppShell() {
     )
   }
 
-  return <Dashboard repo={repo} onOpenArchitecture={(id) => navigate(toEditor(id))} />
+  return <Dashboard repo={repo} onOpenArchitecture={(id) => navigate(toEditor(id))} onOpenProject={(id) => navigate(toProject(id))} />
 }
 
 function LoadingEditor() {

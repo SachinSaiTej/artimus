@@ -15,6 +15,7 @@ import {
   Route,
   Copy,
   Eye,
+  Workflow,
 } from 'lucide-react'
 import type { AalDocument } from '@artimus/aal-spec'
 import { ShareMenu } from '../share/ShareMenu'
@@ -57,6 +58,7 @@ export function EditorTopBar({
   onRedo,
   onSave,
   onBack,
+  onOpenProject,
   snapshotsOpen,
   onToggleSnapshots,
   flowCounts,
@@ -80,6 +82,8 @@ export function EditorTopBar({
   onRedo: () => void
   onSave: () => void
   onBack: () => void
+  /** Set when the project has other architectures to show together. */
+  onOpenProject?: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
   flowCounts: Record<FlowView, number>
@@ -129,6 +133,11 @@ export function EditorTopBar({
         <ChevronLeft size={15} />
         Projects
       </button>
+      {onOpenProject && (
+        <HistoryButton title="Open the whole project" disabled={false} onClick={onOpenProject}>
+          <Workflow size={15} />
+        </HistoryButton>
+      )}
 
       <Boxes size={16} color="var(--color-accent)" />
       <span title={archName} style={{ ...oneLine, fontSize: 14, fontWeight: 600, color: 'var(--color-foreground)' }}>

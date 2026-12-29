@@ -1425,6 +1425,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-30 | Job details (built, owner request) | **Jobs** list next to APIs: timing, a one-line summary, purpose, path, and the query of each database step (values masked). Queries show for APIs too; share links leave them out by default. Branch `feat/job-details`. | Unit + e2e. | Owner test. |
 | 2026-12-30 | Job details verified | Owner tested `feat/job-details` and asked for the merge to `main`. | Owner test. | Sample multi-repo shop, one project per repo. |
 | 2026-12-30 | Multi-repo sample (built, owner request) | Sample shop of six service repositories over Kafka, kept outside this repo as test data for §34.8. Ingest reads all topics of a consumer, asyncpg pools, and MongoDB collections. Import several files into the open project. APIs and Jobs hidden for hand-drawn designs. | Shop run in Docker; unit + e2e. | Owner test. |
+| 2026-12-30 | Project view (built, owner request) | All services of a project in one derived picture: Kafka topics, API calls, paths across services, selected services only, neighbours inside a service, links by hand for what does not match, update or keep both on re-import, and the retail shop as a one-click sample. | Unit and browser tests on the retail shop. | Owner test, then merge `feat/multi-repo-sample`. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
@@ -1528,7 +1529,7 @@ Use this section to record meaningful progress over time.
 > item into a milestone when it is scheduled.
 
 **Codebase**
--   [ ] **Multi-repo projects:** group several repositories (one per service) into one project and trace paths across them.
+-   [ ] **Multi-repo projects:** group several repositories (one per service) into one project and trace paths across them. Built on `feat/multi-repo-sample`; waiting for the owner's test. Later: splitting a hand-drawn design into services, and simulating a whole project.
 -   [ ] Source languages beyond Python and Java.
 -   [ ] Helm and Kustomize sources.
 -   [ ] OpenTelemetry trace import (real latency and traffic).

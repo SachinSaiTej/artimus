@@ -22,6 +22,11 @@ const METHOD_COLOR: Record<string, string> = {
 }
 const KIND_LABEL: Record<AalFlow['kind'], string> = { http: 'ANY', grpc: 'gRPC', message: 'EVENT', schedule: 'JOB' }
 
+export function badgeOf(flow: AalFlow): { badge: string; color: string } {
+  const badge = flow.method && flow.method !== 'ANY' ? flow.method : KIND_LABEL[flow.kind]
+  return { badge, color: METHOD_COLOR[badge] ?? '#a78bfa' }
+}
+
 export function ApisPanel({
   view,
   flows,
@@ -107,11 +112,11 @@ export function ApisPanel({
 
 function FlowRow({ flow, open, nameOf, onToggle }: { flow: AalFlow; open: boolean; nameOf: (id: string) => string; onToggle: () => void }) {
   const actions = flow.kind === 'schedule' ? flowActions(flow, nameOf) : []
-  const badge = flow.method && flow.method !== 'ANY' ? flow.method : KIND_LABEL[flow.kind]
+  const { badge, color } = badgeOf(flow)
   return (
     <div style={{ borderRadius: 8, background: open ? 'var(--color-surface)' : 'transparent', border: `1px solid ${open ? 'var(--color-line)' : 'transparent'}` }}>
       <button type="button" onClick={onToggle} aria-expanded={open} title={flow.name} style={rowButton}>
-        <span style={{ width: 46, flexShrink: 0, fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 800, color: METHOD_COLOR[badge] ?? '#a78bfa' }}>{badge}</span>
+        <span style={{ width: 46, flexShrink: 0, fontFamily: 'var(--font-mono)', fontSize: 10, fontWeight: 800, color }}>{badge}</span>
         <span style={{ overflowWrap: 'anywhere', fontFamily: 'var(--font-mono)', fontSize: 11.5, lineHeight: 1.4 }}>
           {flow.path ?? flow.name}
           {flow.timing && <span style={{ display: 'block', fontFamily: 'var(--font-sans)', fontSize: 11, color: 'var(--color-muted)' }}>{flow.timing}</span>}
@@ -177,7 +182,7 @@ function FlowRow({ flow, open, nameOf, onToggle }: { flow: AalFlow; open: boolea
 }
 
 /** Java paths are long; the file name is what people look for, the full path is in the tooltip. */
-function SourceLine({ file, line, within }: { file: string; line?: number; within?: string }) {
+export function SourceLine({ file, line, within }: { file: string; line?: number; within?: string }) {
   return (
     <span title={within ? `${file} · ${within}` : file} style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--color-subtle)' }}>
       {file.split('/').pop()}

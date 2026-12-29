@@ -20,7 +20,7 @@ import {
   type OnSelectionChangeParams,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Trash2, Copy, Network } from 'lucide-react'
+import { Trash2, Copy, Network, Waypoints } from 'lucide-react'
 import { ComponentNode } from './ComponentNode'
 import { EDITOR_DND_MIME } from './presentation'
 import type { ComponentNode as ComponentNodeType } from './aal-mapping'
@@ -61,6 +61,7 @@ export function Canvas({
   onAutoLayout,
   onPaneClick,
   focusIds,
+  neighbours,
   readOnly = false,
 }: {
   nodes: ComponentNodeType[]
@@ -79,6 +80,8 @@ export function Canvas({
   onPaneClick?: () => void
   /** Bring these components into view whenever the set changes. */
   focusIds?: ReadonlySet<string>
+  /** Set when the project has other services around this one. `key` changes with what is shown. */
+  neighbours?: { shown: boolean; key: string; onToggle: () => void }
   /** Look, select, and zoom only. */
   readOnly?: boolean
 }) {
@@ -86,6 +89,12 @@ export function Canvas({
   useEffect(() => {
     if (focusIds?.size) void fitView({ nodes: [...focusIds].map((id) => ({ id })), padding: 0.2, maxZoom: 1, duration: 300 })
   }, [focusIds, fitView])
+  const neighbourKey = neighbours?.key
+  useEffect(() => {
+    if (neighbourKey === undefined) return
+    const frame = requestAnimationFrame(() => void fitView({ padding: 0.15, maxZoom: 1 }))
+    return () => cancelAnimationFrame(frame)
+  }, [neighbourKey, fitView])
   const [layingOut, setLayingOut] = useState(false)
   const autoLayout = useCallback(async () => {
     if (!onAutoLayout) return
@@ -173,6 +182,19 @@ export function Canvas({
         <Controls showInteractive={false} />
         <MiniMap pannable zoomable style={{ background: 'var(--color-surface)' }} />
       </ReactFlow>
+
+      {neighbours && (
+        <button
+          type="button"
+          aria-pressed={neighbours.shown}
+          onClick={neighbours.onToggle}
+          title="Names of the other services in this project that talk to this one. They are not part of this design."
+          style={{ ...toolbarButtonStyle, position: 'absolute', top: 14, left: 14, zIndex: 5, color: neighbours.shown ? 'var(--color-accent)' : 'var(--color-muted)' }}
+        >
+          <Waypoints size={15} />
+          Neighbours
+        </button>
+      )}
 
       {!readOnly && onAutoLayout && nodes.length > 1 && (
         <button

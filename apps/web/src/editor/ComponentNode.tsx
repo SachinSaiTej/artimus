@@ -1,5 +1,6 @@
 /** React Flow custom node: an AAL component rendered with its type icon + name. */
 import { Handle, Position, type NodeProps } from '@xyflow/react'
+import { ArrowUpRight } from 'lucide-react'
 import { getComponentTypeDef } from '@artimus/aal-spec'
 import { getPresentation } from './presentation'
 import { STATUS_COLOR, formatUtilization } from './sim-view'
@@ -13,6 +14,8 @@ const handleStyle: React.CSSProperties = {
 }
 
 export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) {
+  if (data.neighbour?.lines) return <NeighbourNode name={data.name} lines={data.neighbour.lines} path={data.path} onOpen={data.neighbour.open} />
+
   const def = getComponentTypeDef(data.type)
   const { icon: Icon, accent, categoryLabel } = getPresentation(data.type, def?.category)
   const sim = data.sim
@@ -35,11 +38,13 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
         borderRadius: 10,
         border: outage
           ? '1px dashed #f87171'
+          : data.neighbour && !data.invalid && !simColor
+          ? '1px dashed var(--color-line-strong)'
           : `1px solid ${data.invalid ? '#f87171' : impacted ? '#fbbf24' : simColor ?? 'var(--color-line)'}`,
         borderLeft: `3px solid ${simColor ?? accent}`,
         background: 'var(--color-surface)',
         color: 'var(--color-foreground)',
-        opacity: data.path === 'off' ? 0.18 : outage ? 0.55 : 1,
+        opacity: data.path === 'off' ? 0.18 : outage ? 0.55 : data.neighbour && !data.path && !selected ? 0.7 : 1,
         transform: onPath ? 'scale(1.1)' : undefined,
         fontFamily: 'var(--font-sans)',
         boxShadow: onPath
@@ -102,6 +107,7 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
           )}
         </span>
       </span>
+      {data.neighbour && <OpenButton name={data.neighbour.name} onOpen={data.neighbour.open} />}
       {outage ? (
         <span
           style={{
@@ -141,6 +147,48 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
         )
       )}
       <Handle type="source" position={Position.Right} style={handleStyle} />
+    </div>
+  )
+}
+
+function OpenButton({ name, onOpen }: { name: string; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      className="nodrag"
+      title={`Open ${name}`}
+      aria-label={`Open ${name}`}
+      onClick={(e) => {
+        e.stopPropagation()
+        onOpen()
+      }}
+      style={{ display: 'grid', placeItems: 'center', width: 24, height: 24, marginLeft: 'auto', flexShrink: 0, border: 'none', borderRadius: 6, background: 'transparent', color: 'var(--color-accent)', cursor: 'pointer' }}
+    >
+      <ArrowUpRight size={15} />
+    </button>
+  )
+}
+
+/** Another service of the project, by name only. Not part of this document. */
+function NeighbourNode({ name, lines, path, onOpen }: { name: string; lines: string[]; path?: 'on' | 'off'; onOpen: () => void }) {
+  return (
+    <div data-testid="neighbour" data-path={path} style={{ boxSizing: 'border-box', width: '100%', height: '100%', borderRadius: 10, border: `1px dashed ${path === 'on' ? 'var(--color-accent)' : 'var(--color-line-strong)'}`, background: 'var(--color-canvas)', opacity: path === 'off' ? 0.18 : path === 'on' ? 1 : 0.7 }}>
+      <Handle type="target" position={Position.Left} isConnectable={false} style={{ opacity: 0 }} />
+      <button
+        type="button"
+        title={`Open ${name}`}
+        aria-label={`Open ${name}`}
+        onClick={onOpen}
+        style={{ display: 'block', width: '100%', height: '100%', padding: '7px 11px', border: 'none', borderRadius: 10, background: 'transparent', color: 'var(--color-foreground)', fontFamily: 'var(--font-sans)', textAlign: 'left', cursor: 'pointer', pointerEvents: 'all' }}
+      >
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12.5, fontWeight: 600, lineHeight: '20px' }}>
+          {name} <ArrowUpRight size={13} color="var(--color-accent)" />
+        </span>
+        {lines.map((l) => (
+          <span key={l} title={l} style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 10.5, lineHeight: '16px', color: 'var(--color-muted)' }}>{l}</span>
+        ))}
+      </button>
+      <Handle type="source" position={Position.Right} isConnectable={false} style={{ opacity: 0 }} />
     </div>
   )
 }

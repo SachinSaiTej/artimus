@@ -250,3 +250,15 @@ Uses the sample shop in `examples/from-code/retail-shop`: six services, one file
 3. Click `consume payment.failed`: Kafka lights up as the start of the path.
 4. Open `fulfillment-service` → **Jobs** → `dispatch_pending`.
 5. Open any template: no **APIs** or **Jobs** buttons.
+
+### Project view
+
+1. **Templates** → **Retail shop (whole project)**. Six services and nine Kafka topics appear.
+2. On the right, click `POST /api/orders`: the path lights up across services, step by step. Esc resets it.
+3. Click the topic `order.placed`: who publishes it, who consumes it, and where in the code.
+4. **None**, then tick order, inventory, and payment. Then tick **Show who else they talk to**.
+5. Open the arrow on a service box to see its databases. Move a box, reload: it stays. **Arrange** resets it.
+6. Under **Not connected**, link `carrier` to any service, then **Undo**.
+7. Click `order-service` → **Open this service**. The faded boxes are its neighbours; click one to open it.
+8. Back in **Projects**, import `order-service.aal.json` again: **Update it** or **Keep both**.
+9. A project with one hand-drawn design has no **Open project** button.

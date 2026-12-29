@@ -2,14 +2,17 @@
 import { LayoutTemplate } from 'lucide-react'
 import { GalleryDialog, galleryCardStyle } from './GalleryDialog'
 import type { TemplateInfo } from './templates'
+import { SAMPLE_PROJECT } from './sample-project'
 
 export function TemplateGallery({
   templates,
   onPick,
+  onPickProject,
   onClose,
 }: {
   templates: readonly TemplateInfo[]
   onPick: (template: TemplateInfo) => void
+  onPickProject: () => void
   onClose: () => void
 }) {
   return (
@@ -50,6 +53,11 @@ export function TemplateGallery({
           </span>
         </button>
       ))}
+      <button type="button" data-testid="sample-project" onClick={onPickProject} style={galleryCardStyle}>
+        <span style={{ fontSize: 14, fontWeight: 700 }}>{SAMPLE_PROJECT.name} (whole project)</span>
+        <span style={{ fontSize: 12, color: 'var(--color-muted)', lineHeight: 1.45 }}>{SAMPLE_PROJECT.description}</span>
+        <span style={{ fontSize: 11, color: 'var(--color-subtle)' }}>Creates a new project with {SAMPLE_PROJECT.serviceCount} architectures</span>
+      </button>
     </GalleryDialog>
   )
 }
