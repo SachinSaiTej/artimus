@@ -40,7 +40,7 @@ not array index, so an issue keeps its identity when other entities are added/re
 | `op` | Fields | Notes |
 |---|---|---|
 | `addComponent` | `component` | Build with `createComponent(type, position, id, existingNames)`. |
-| `updateComponent` | `id`, `patch: { name?, type?, config?, metadata? }` | |
+| `updateComponent` | `id`, `patch: { name?, type?, product?, config?, metadata? }` | `product: null` goes back to "not decided". |
 | `moveComponent` | `id`, `position` | The editor keeps live positions in the canvas and folds them in on save/undo/export; ingestion/AI use this. |
 | `removeComponent` | `id` | Cascades: its connections (from request types too) and group memberships. Rejected if a scenario enters traffic there. |
 | `duplicateComponents` | `items: [{ sourceId, newId }]` | Unique names (`Service 2`), offset by `DUPLICATE_OFFSET`; connections not copied. Copies are in the same region or zones. |
@@ -50,10 +50,11 @@ not array index, so an issue keeps its identity when other entities are added/re
 | `addScenario` / `updateScenario` / `removeScenario` | `scenario` / `id, patch` / `id` | |
 | `setRequestTypes` | `requestTypes: AalRequestType[]` | Replaces the whole list; empty removes it. |
 | `addGroup` | `group` | A region or zone has a `kind`. |
-| `updateGroup` | `id`, `patch: { name?, parentId?, position?, size?, metadata? }` | `parentId: null` takes a zone out of its region. |
-| `removeGroup` | `id` | Its components stay; the zones of a removed region stand on their own. |
+| `updateGroup` | `id`, `patch: { name?, parentId?, cloud?, position?, size?, metadata? }` | `parentId: null` takes a zone out of its region. `cloud: null` uses the design's cloud. |
+| `removeGroup` | `id` | Its components stay; the zones of a removed region stand on their own, and standby copies in it are removed. |
 | `placeComponent` | `id`, `groupIds` | Puts the component into exactly these regions and zones. Logical groups are untouched. |
 | `setNetwork` | `network: AalNetwork \| null` | `null` goes back to the defaults. |
+| `setCloud` | `cloud: 'aws' \| 'gcp' \| 'azure' \| null` | `null` goes back to "not decided". |
 | `updateMetadata` | `patch` | Notes on the whole design, such as dismissed design checks. `null` deletes a key. |
 | `updateSystem` | `patch: { name?, description? }` | |
 | `replaceDocument` | `document` | The whole design at once, for a design edited as text. Parse the text first. |

@@ -4,6 +4,7 @@ import { ArrowUpRight, NotebookPen, ZoomIn } from 'lucide-react'
 import { getComponentTypeDef } from '@artimus/aal-spec'
 import { getPresentation } from './presentation'
 import { PLACE_COLOR } from './PlaceNode'
+import { TypeIcon } from './technology'
 import { STATUS_COLOR, formatUtilization } from './sim-view'
 import type { ComponentNode as ComponentNodeType } from './aal-mapping'
 
@@ -63,39 +64,28 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
       }}
     >
       <Handle type="target" position={Position.Left} style={handleStyle} />
-      <span
-        style={{
-          display: 'grid',
-          placeItems: 'center',
-          width: 30,
-          height: 30,
-          borderRadius: 7,
-          background: `color-mix(in srgb, ${accent} 16%, transparent)`,
-          color: accent,
-          flexShrink: 0,
-        }}
-      >
-        <Icon size={17} strokeWidth={2} />
-      </span>
+      <TypeIcon logo={data.technology?.logo} icon={Icon} accent={accent} />
       <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.3 }}>{data.name}</span>
-        <span style={{ fontSize: 10.5, color: 'var(--color-subtle)', letterSpacing: 0.2 }}>
-          {categoryLabel}
+        <span style={{ fontSize: 10.5, color: 'var(--color-subtle)', letterSpacing: 0.2, ...(data.technology ? { maxWidth: 160 } : {}) }}>
+          <span title={data.technology?.label} style={{ display: 'inline-block', maxWidth: '100%', marginRight: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' }}>
+            {data.technology?.label ?? categoryLabel}
+          </span>
           {data.decision && (
-            <span role="img" aria-label="Has a decision note" title={data.decision} style={{ marginLeft: 6, color: 'var(--color-accent)' }}>
+            <span role="img" aria-label="Has a decision note" title={data.decision} style={{ marginRight: 6, color: 'var(--color-accent)' }}>
               <NotebookPen size={11} style={{ verticalAlign: -1 }} />
             </span>
           )}
-          {data.schedule && <span style={{ marginLeft: 6, fontWeight: 600, color: accent }}>{data.schedule}</span>}
+          {data.schedule && <span style={{ marginRight: 6, fontWeight: 600, color: accent }}>{data.schedule}</span>}
           {data.runsIn && (
-            <span title={`Runs in ${data.runsIn.names.join(', ')}`} style={{ marginLeft: 6, fontWeight: 600, color: PLACE_COLOR.zone }}>
+            <span title={`Runs in ${data.runsIn.names.join(', ')}`} style={{ marginRight: 6, whiteSpace: 'nowrap', fontWeight: 600, color: PLACE_COLOR.zone }}>
               {data.runsIn.label}
             </span>
           )}
           {data.spof && (
             <span
               title="Single point of failure: every request depends on it and it has one replica"
-              style={{ marginLeft: 6, fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#fb923c' }}
+              style={{ marginRight: 6, fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#fb923c' }}
             >
               SPOF
             </span>
@@ -103,7 +93,7 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
           {data.unused && (
             <span
               title="The code can call this, but no API or job was found that does."
-              style={{ marginLeft: 6, fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--color-muted)' }}
+              style={{ marginRight: 6, fontWeight: 800, fontFamily: 'var(--font-mono)', color: 'var(--color-muted)' }}
             >
               UNUSED?
             </span>
@@ -111,7 +101,7 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
           {data.stale && (
             <span
               title="Not found in the source on the last ingest. Delete it if it is gone."
-              style={{ marginLeft: 6, fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#fbbf24' }}
+              style={{ marginRight: 6, fontWeight: 800, fontFamily: 'var(--font-mono)', color: '#fbbf24' }}
             >
               STALE
             </span>

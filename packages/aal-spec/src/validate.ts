@@ -9,7 +9,7 @@
 import type { AalDocument } from './types'
 import { SUPPORTED_AAL_VERSIONS, isSupportedAalVersion } from './version'
 import { isKnownComponentType } from './catalogue'
-import { placements, placesOf } from './places'
+import { placements, placesOf, regionOf } from './places'
 
 export type IssueSeverity = 'error' | 'warning'
 
@@ -125,18 +125,33 @@ export function validateAalDocument(doc: AalDocument): ValidationIssue[] {
     }
   }
   const nameOf = new Map(doc.components.map((c) => [c.id, c]))
-  for (const [id, where] of placements(doc)) {
+  const where = placements(doc)
+  for (const [id, list] of where) {
     const component = nameOf.get(id)
-    if (!component || where.length < 2) continue
+    if (!component || list.length < 2) continue
     const copies = component.config.autoscaling?.minReplicas ?? component.config.replicas ?? 1
-    if (copies < where.length) {
+    if (copies < list.length) {
       issues.push({
         severity: 'warning',
         code: 'FEWER_COPIES_THAN_PLACES',
-        message: `"${component.name}" is in ${where.length} places but has ${copies === 1 ? 'only 1 copy' : `only ${copies} copies`}, so some of them have none.`,
+        message: `"${component.name}" is in ${list.length} places but has ${copies === 1 ? 'only 1 copy' : `only ${copies} copies`}, so some of them have none.`,
         entityIds: [id],
       })
     }
+  }
+
+  for (const c of doc.components) {
+    const target = c.config.standby?.regionId
+    if (target === undefined) continue
+    const region = places.find((p) => p.id === target && p.kind === 'region')
+    const own = (where.get(c.id) ?? []).map((p) => regionOf(p, places))
+    if (region && own.length > 0 && !own.includes(target)) continue
+    issues.push({
+      severity: 'warning',
+      code: 'STANDBY_BAD_REGION',
+      message: `The standby copy of "${c.name}" does nothing: ${!region ? `"${target}" is not a region` : own.length === 0 ? `"${c.name}" is not in a region itself` : `"${c.name}" already runs in "${region.name}"`}.`,
+      entityIds: [c.id],
+    })
   }
 
   // Isolated components (only meaningful once connections exist).

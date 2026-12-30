@@ -45,20 +45,22 @@ In this order. AI is last.
 | **7. Products and clouds** | Choose which product a component is, each with its logo and a line on when to use it, and which cloud it runs on. With the zones and regions of step 3: losing a whole region, and disaster recovery. [Details](#products-and-clouds) |
 | **Last. AI** | Generate, explain, review, and improve designs in plain language. The AI proposes changes, the same checks as for your own edits apply, and you approve them. Notes about the product, kept with the project, tell it what to design for. You bring your own API key. [What is planned](AI_INTEGRATION.md) |
 
-Steps 1 to 6 are built.
+Steps 1 to 7 are built.
 
 ### Products and clouds
 
 - **Choose while placing.** Adding a component offers its products: Kafka or RabbitMQ for messaging,
   MySQL or PostgreSQL for a relational database, and so on. "Not decided" is always possible, and the
   choice can be changed later.
-- **Logos.** The box shows the logo of the chosen product, so a diagram can be read at a glance. Without
-  a choice it keeps the neutral icon. Each logo is checked against its owner's usage rules first.
+- **Logos.** The box shows the logo of the cloud service the component runs as, such as Amazon RDS. AWS,
+  Google Cloud, and Azure allow that in architecture diagrams. Most product owners, such as those of
+  Kafka, PostgreSQL, and Redis, ask for permission first, so these appear by name with the neutral icon.
 - **When to choose which.** One or two lines per product, shown next to the choice. For example:
   - *Kafka:* many consumers read the same events, or events must be replayed later. High volume.
   - *RabbitMQ:* jobs handed to workers, with routing and per-message retries. Simpler to run.
 - **Clouds.** AWS, Google Cloud, and Azure, with the name of the matching service in each.
-- **Regions.** Several regions, losing a whole one, and how long recovery takes.
+- **Regions.** Several regions, losing a whole one, a standby copy in another, how long the switch takes,
+  and how much data is lost.
 - **From code.** Products that reading code already recognises are filled in.
 
 The type stays neutral and the product is a choice on top, so changing the product never breaks a design.

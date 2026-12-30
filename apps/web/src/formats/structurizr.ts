@@ -3,7 +3,7 @@
  * people, parts become containers of one software system, and what lies outside the
  * design becomes a software system of its own.
  */
-import { getComponentTypeDef, type AalComponent, type AalDocument } from '@artimus/aal-spec'
+import { getComponentTypeDef, technologies, type AalComponent, type AalDocument } from '@artimus/aal-spec'
 
 const OUTSIDE = /^(external_service|third_party_api)$/
 const TAG: Record<string, string> = { relational_database: 'Database', nosql_database: 'Database', search_index: 'Database', cache: 'Database', object_storage: 'Database', message_queue: 'Queue', event_stream: 'Queue' }
@@ -12,6 +12,7 @@ const text = (value: string): string => `"${value.replace(/\\/g, '\\\\').replace
 const isOutside = (c: AalComponent): boolean => OUTSIDE.test(c.type) || c.metadata.outside === true
 
 export function toStructurizr(doc: AalDocument): string {
+  const technology = technologies(doc)
   const idOf = new Map(doc.components.map((c, i) => [c.id, `c${i + 1}`]))
   // Names must be unique among their neighbours.
   const taken = new Set([doc.system.name.toLowerCase()])
@@ -42,7 +43,7 @@ export function toStructurizr(doc: AalDocument): string {
     ...people.map((c) => `        ${idOf.get(c.id)} = person ${text(nameOf.get(c.id)!)}`),
     ...outside.map((c) => `        ${idOf.get(c.id)} = softwareSystem ${text(nameOf.get(c.id)!)} "" "External"`),
     `        system = softwareSystem ${text(doc.system.name)} {`,
-    ...inside.map((c) => `            ${idOf.get(c.id)} = container ${text(nameOf.get(c.id)!)} "" ${text(getComponentTypeDef(c.type)?.label ?? c.type)}${TAG[c.type] ? ` "${TAG[c.type]}"` : ''}`),
+    ...inside.map((c) => `            ${idOf.get(c.id)} = container ${text(nameOf.get(c.id)!)} "" ${text(technology.get(c.id)?.label ?? getComponentTypeDef(c.type)?.label ?? c.type)}${TAG[c.type] ? ` "${TAG[c.type]}"` : ''}`),
     '        }',
     ...relations,
     '    }',

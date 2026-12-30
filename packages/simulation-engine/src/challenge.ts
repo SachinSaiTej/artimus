@@ -77,14 +77,14 @@ export function challengeEntry(doc: AalDocument): AalComponent | undefined {
   return doc.components.find((c) => c.type === 'client')
 }
 
-/** The document as it is graded: catalogue latency and availability, no entered prices, request types, autoscaling, regions, or zones. */
+/** The document as it is graded: catalogue latency and availability, no entered prices, request types, autoscaling, regions, zones, or standby copies. */
 export function applyChallengeRules(doc: AalDocument): AalDocument {
   const { requestTypes: _requestTypes, network: _network, ...rest } = doc
   return {
     ...rest,
     groups: doc.groups.filter((g) => !g.kind),
     components: doc.components.map((c) => {
-      const { availability: _availability, monthlyCostUsd: _price, autoscaling: _autoscaling, ...config } = c.config
+      const { availability: _availability, monthlyCostUsd: _price, autoscaling: _autoscaling, standby: _standby, ...config } = c.config
       return { ...c, config: { ...getComponentTypeDef(c.type)?.defaultConfig, ...config, ...lockedLatency(c.type) } }
     }),
   }

@@ -18,6 +18,7 @@ import { autoscalingOf } from './autoscaling'
 import { estimateCost } from './cost'
 import type { Fault } from './faults'
 import { copiesLeft, lostPlaces } from './placement'
+import { withoutCopies } from './standby'
 import { simulateWorkload } from './simulate'
 import type { StochasticResult } from './stochastic'
 import { trafficOf } from './traffic'
@@ -97,6 +98,7 @@ function hotComponents(doc: AalDocument, workload: AalWorkload, result: Simulati
   )
   const flagged = new Set(result.summary.bottleneckIds)
   const lost = lostPlaces(doc, faults)
+  const onStandby = new Set(withoutCopies(doc, lost).filter((g) => g.standby).map((g) => g.component.id))
   const where = placements(doc)
   return doc.components
     .flatMap((component): (HotComponent & { load: number })[] => {
@@ -106,7 +108,7 @@ function hotComponents(doc: AalDocument, workload: AalWorkload, result: Simulati
       const configured = typeof replicas === 'number' ? replicas : 1
       const copies = scaling ? scaling.max : configured
       const places = scaling ? [] : (where.get(component.id) ?? [])
-      const remaining = copiesLeft(configured, places, lost) / configured
+      const remaining = onStandby.has(component.id) ? 1 : copiesLeft(configured, places, lost) / configured
       if (remaining === 0) return []
       const left = remaining * faults.reduce((min, f) => (f.kind === 'capacity_degradation' && f.targetId === component.id ? Math.min(min, f.remainingFraction) : min), 1)
       const perCopyRps = capacityRps / configured

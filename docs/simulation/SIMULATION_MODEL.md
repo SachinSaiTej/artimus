@@ -253,7 +253,7 @@ the order of the document: 4 copies in 3 zones are 2, 1, and 1. In no zone or re
 **Losing one** (`zone_outage`, `region_outage`; a region takes its zones along):
 
 - `capacityRps` belongs to all replicas, so losing 1 of 3 copies leaves two thirds of it. The whole load goes to the copies that are left.
-- With no copy left, the component is down, as in a component outage.
+- With no copy left, the component is down, as in a component outage, unless it has a standby copy (below).
 - **Autoscaling** starts new copies in the places that are left: after `startupSeconds` in stochastic mode, already settled in analytical mode.
 - **Stochastic:** the failure can start and end during the run. Work that had started in a lost copy still finishes, waiting work moves to the other copies, and copies are back at once when the zone returns.
 
@@ -264,7 +264,18 @@ region `betweenRegionsMs` (default 60). Both are for the way there and back toge
 - A component placed directly in a region, or in none, adds no delay between zones. A component in no region at all, such as the client, adds none.
 - **Analytical** adds the average delay to the path, and counts it towards timeouts. **Stochastic** picks a copy per call; the call arrives later, and the target's own numbers do not include the travel time.
 
-**Not included:** the time to switch to another region, data that is lost in between, the price of traffic
+**Standby copies** (AAL 1.5, `config.standby`). A component can have a copy waiting in another region. It takes
+over when no copy is left at home, with the component's full capacity:
+
+- **Analytical** shows the state after the switch. Calls to and from it take the time between regions where that applies.
+- **Stochastic:** the component is down for `switchSeconds` (default 60), counted from the loss, and then runs in the standby region. When its own region returns, it moves back without another interruption.
+- **Disaster recovery** adds it up: the design is down for as long as the slowest switch on the path that requests wait for, because all of them switch at the same time. Data written in the last `lagSeconds` (default 5) is lost, for databases, caches, storage, queues, and streams.
+- A standby copy whose region is lost too does nothing. A component outage does not start one: a bug or a bad release is the same everywhere.
+- It costs as much again as what runs all the time. Prices per request do not double.
+
+Products and clouds change nothing here: they are names.
+
+**Not included:** the price of traffic
 between zones, and copies of a database that only take reads.
 
 ## Retries, circuit breakers, and optional dependencies (AAL 1.2)

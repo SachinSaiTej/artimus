@@ -11,12 +11,16 @@ import {
   NETWORK_DEFAULTS,
   placements,
   placesOf,
+  technologies,
   type AalComponent,
   type AalConnection,
   type AalDocument,
   type AalNetwork,
   type AalPlace,
   type AutoscalingConfig,
+  type Cloud,
+  CLOUD_NAMES,
+  CLOUDS,
   type ConnectionType,
   type DismissedCheck,
   type ValidationIssue,
@@ -28,10 +32,12 @@ import { DECISION_FIELDS, readDecision, withDecisionField } from './decision'
 import { readIngest, readSchedules } from './provenance'
 import { CheckField, NumberField, Row, SectionLabel, SelectField, TextAreaField, TextField } from './fields'
 import { togglePlace } from './places'
+import { ProductField, StandbyFields } from './ProductFields'
+import { logoOf, TypeIcon } from './technology'
 import { DesignChecks } from './DesignChecks'
 import { ImpactButton } from '../project/ImpactList'
 
-export type ComponentPatch = { name?: string; config?: Record<string, unknown>; metadata?: Record<string, unknown> }
+export type ComponentPatch = { name?: string; product?: string | null; config?: Record<string, unknown>; metadata?: Record<string, unknown> }
 export type ConnectionPatch = {
   type?: ConnectionType
   protocol?: string | undefined
@@ -42,6 +48,7 @@ export interface PlaceActions {
   onRename: (id: string, name: string) => void
   onMove: (id: string, regionId: string | null) => void
   onNetwork: (network: AalNetwork | null) => void
+  onCloud: (cloud: Cloud | null, regionId?: string) => void
   onPlace: (componentId: string, placeIds: string[]) => void
 }
 
@@ -99,10 +106,11 @@ export function Inspector({
       }}
     >
       <fieldset disabled={readOnly} style={{ flex: 1, minWidth: 0, margin: 0, border: 0, overflowY: 'auto', padding: 14 }}>
-        {selection === null && <SummaryView summary={summary} readOnly={readOnly} />}
+        {selection === null && <SummaryView summary={summary} readOnly={readOnly} cloud={doc.cloud} onCloud={places.onCloud} />}
         {selection?.kind === 'component' && (
-          <ComponentForm component={selection.component} onChange={onComponentChange} challenge={challenge}>
+          <ComponentForm component={selection.component} onChange={onComponentChange} challenge={challenge} logo={logoOf(technologies(doc).get(selection.component.id)?.services ?? [])} product={<ProductField key={selection.component.id} doc={doc} component={selection.component} readOnly={readOnly} onChange={(product) => onComponentChange(selection.component.id, { product })} />}>
             {!challenge && <RunsIn doc={doc} component={selection.component} onPlace={places.onPlace} />}
+            {!challenge && selection.component.type !== 'client' && <StandbyFields doc={doc} component={selection.component} onChange={(standby) => onComponentChange(selection.component.id, { config: { standby } })} />}
           </ComponentForm>
         )}
         {selection?.kind === 'place' && <PlaceForm key={selection.place.id} doc={doc} place={selection.place} actions={places} />}
@@ -140,9 +148,13 @@ export function Inspector({
 function SummaryView({
   summary,
   readOnly,
+  cloud,
+  onCloud,
 }: {
   summary: { systemName: string; componentCount: number; connectionCount: number }
   readOnly: boolean
+  cloud: Cloud | undefined
+  onCloud: PlaceActions['onCloud']
 }) {
   return (
     <div>
@@ -150,6 +162,9 @@ function SummaryView({
       <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 12 }}>{summary.systemName}</div>
       <Row label="Components" value={String(summary.componentCount)} />
       <Row label="Connections" value={String(summary.connectionCount)} />
+      <div style={{ height: 12 }} />
+      <SelectField label="Cloud" value={cloud ?? ''} options={['', ...CLOUDS]} labels={{ '': 'Not decided', ...CLOUD_NAMES }} onChange={(value) => onCloud((value || null) as Cloud | null)} />
+      <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: 'var(--color-subtle)' }}>Shows what each component is called there, such as Amazon RDS. A region can use another cloud.</p>
       <p style={{ marginTop: 16, fontSize: 12, color: 'var(--color-subtle)', lineHeight: 1.5 }}>
         {readOnly
           ? 'This is a shared design. Look around and simulate it, or save a copy to change it.'
@@ -163,11 +178,15 @@ function ComponentForm({
   component,
   onChange,
   challenge,
+  logo,
+  product,
   children,
 }: {
   component: AalComponent
   onChange: (id: string, patch: ComponentPatch) => void
   challenge: boolean
+  logo?: string
+  product: React.ReactNode
   children?: React.ReactNode
 }) {
   const schedules = readSchedules(component.metadata)
@@ -177,19 +196,7 @@ function ComponentForm({
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}>
-        <span
-          style={{
-            display: 'grid',
-            placeItems: 'center',
-            width: 30,
-            height: 30,
-            borderRadius: 7,
-            background: `color-mix(in srgb, ${accent} 16%, transparent)`,
-            color: accent,
-          }}
-        >
-          <Icon size={17} />
-        </span>
+        <TypeIcon logo={logo} icon={Icon} accent={accent} />
         <div>
           <SectionLabel>Component</SectionLabel>
           <div style={{ fontSize: 12.5, color: 'var(--color-muted)' }}>
@@ -216,6 +223,7 @@ function ComponentForm({
         value={component.name}
         onCommit={(v) => onChange(component.id, { name: v || component.name })}
       />
+      {product}
       <NumberField
         label="Capacity (req/s)"
         value={component.config.capacityRps}
@@ -375,6 +383,15 @@ function PlaceForm({ doc, place, actions }: { doc: AalDocument; place: AalPlace;
           options={['', ...regions.map((r) => r.id)]}
           labels={{ '': 'None', ...Object.fromEntries(regions.map((r) => [r.id, r.name])) }}
           onChange={(id) => actions.onMove(place.id, id || null)}
+        />
+      )}
+      {place.kind === 'region' && (
+        <SelectField
+          label="Cloud"
+          value={place.cloud ?? ''}
+          options={['', ...CLOUDS]}
+          labels={{ '': `Same as the design (${doc.cloud ? CLOUD_NAMES[doc.cloud] : 'not decided'})`, ...CLOUD_NAMES }}
+          onChange={(value) => actions.onCloud((value || null) as Cloud | null, place.id)}
         />
       )}
       <p style={{ margin: '0 0 16px', fontSize: 12, lineHeight: 1.5, color: 'var(--color-muted)' }}>

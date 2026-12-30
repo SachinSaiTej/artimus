@@ -43,6 +43,10 @@
             "type": "string",
             "minLength": 1
           },
+          "product": {
+            "type": "string",
+            "minLength": 1
+          },
           "name": {
             "type": "string",
             "minLength": 1
@@ -121,6 +125,27 @@
                     "minimum": 0
                   }
                 },
+                "additionalProperties": {}
+              },
+              "standby": {
+                "type": "object",
+                "properties": {
+                  "regionId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "switchSeconds": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "lagSeconds": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "regionId"
+                ],
                 "additionalProperties": {}
               }
             },
@@ -290,6 +315,14 @@
           "parentId": {
             "type": "string",
             "minLength": 1
+          },
+          "cloud": {
+            "type": "string",
+            "enum": [
+              "aws",
+              "gcp",
+              "azure"
+            ]
           },
           "position": {
             "type": "object",
@@ -510,6 +543,14 @@
         }
       },
       "additionalProperties": false
+    },
+    "cloud": {
+      "type": "string",
+      "enum": [
+        "aws",
+        "gcp",
+        "azure"
+      ]
     },
     "metadata": {
       "default": {},

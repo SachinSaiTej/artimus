@@ -4,7 +4,7 @@
  * make the design match the code. Nothing is applied here: the user accepts entries
  * one by one, and comparing again after each shows what is left.
  */
-import { applyCommand, getComponentTypeDef, readCodeMap, readFlows, type AalCommand, type AalComponent, type AalDocument } from '@artimus/aal-spec'
+import { applyCommand, getComponentTypeDef, productOf, readCodeMap, readFlows, type AalCommand, type AalComponent, type AalDocument } from '@artimus/aal-spec'
 import { codeMetadata } from './code-metadata'
 
 export type DriftKind = 'onlyCode' | 'onlyDesign' | 'different'
@@ -85,6 +85,8 @@ export function driftOf(design: AalDocument, fresh: AalDocument): Drift {
     const differ = (id: string, detail: string, patch: Extract<AalCommand, { op: 'updateComponent' }>['patch']): void =>
       void items.push({ id: `differs:${c.id}:${id}`, kind: 'different', title: c.name, detail, entityIds: [c.id], commands: [{ op: 'updateComponent', id: c.id, patch }] })
     if (f.type !== c.type) differ('type', `The design says ${label(c.type)}, the code says ${label(f.type)}.`, { type: f.type })
+    const [chosen, found] = [productOf(c), productOf(f)]
+    if (chosen && found && chosen.id !== found.id) differ('product', `The design says ${chosen.name}, the code says ${found.name}.`, { product: found.id })
     const assumed = ingestOf(f).assumedConfig
     for (const [key, value] of Object.entries(f.config)) {
       // Default numbers are not something the code says.

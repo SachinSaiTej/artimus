@@ -51,6 +51,8 @@ export interface ComponentNodeData extends Record<string, unknown> {
   place?: { kind: PlaceKind; lost?: boolean }
   /** View-only: where its copies run, when the box it is drawn in does not say so. */
   runsIn?: { label: string; names: string[] }
+  /** View-only: its product and cloud service, once decided. */
+  technology?: { label: string; logo?: string }
 }
 export type ComponentNode = Node<ComponentNodeData, 'component' | 'place'>
 

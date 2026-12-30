@@ -34,6 +34,7 @@ import type {
   AalRequestType,
   AalScenario,
   AalWorkload,
+  Cloud,
   Position,
   Size,
 } from './types'
@@ -44,6 +45,8 @@ export type RecordPatch = Record<string, unknown>
 export interface ComponentPatch {
   name?: string
   type?: string
+  /** `null` goes back to "not decided". */
+  product?: string | null
   config?: RecordPatch
   metadata?: RecordPatch
 }
@@ -71,6 +74,8 @@ export interface GroupPatch {
   name?: string
   /** `null` takes a zone out of its region. */
   parentId?: string | null
+  /** `null`: the same as the design. */
+  cloud?: Cloud | null
   position?: Position
   size?: Size
   metadata?: RecordPatch
@@ -98,12 +103,14 @@ export type AalCommand =
   | { op: 'removeScenario'; id: string }
   | { op: 'addGroup'; group: AalGroup }
   | { op: 'updateGroup'; id: string; patch: GroupPatch }
-  /** What is inside stays; the zones of a region stand on their own then. */
+  /** What is inside stays; the zones of a region stand on their own then, and standby copies there are gone. */
   | { op: 'removeGroup'; id: string }
   /** Puts a component into exactly these regions and zones. Logical groups are left alone. */
   | { op: 'placeComponent'; id: string; groupIds: string[] }
   /** `null` goes back to the defaults. */
   | { op: 'setNetwork'; network: AalNetwork | null }
+  /** `null` goes back to "not decided". */
+  | { op: 'setCloud'; cloud: Cloud | null }
   /** Replaces the whole list; an empty one removes it. */
   | { op: 'setRequestTypes'; requestTypes: AalRequestType[] }
   | { op: 'updateSystem'; patch: SystemPatch }
@@ -201,13 +208,18 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
       const { patch } = command
       return {
         ...doc,
-        components: replaceById(doc.components, command.id, 'component', (c) => ({
-          ...c,
-          ...(patch.name !== undefined && { name: patch.name }),
-          ...(patch.type !== undefined && { type: patch.type }),
-          config: patchRecord(c.config, patch.config),
-          metadata: patchRecord(c.metadata, patch.metadata),
-        })),
+        components: replaceById(doc.components, command.id, 'component', (c) => {
+          const next: AalComponent = {
+            ...c,
+            ...(patch.name !== undefined && { name: patch.name }),
+            ...(patch.type !== undefined && { type: patch.type }),
+            config: patchRecord(c.config, patch.config),
+            metadata: patchRecord(c.metadata, patch.metadata),
+          }
+          if (patch.product === null) delete next.product
+          else if (patch.product !== undefined) next.product = patch.product
+          return next
+        }),
       }
     }
 
@@ -328,6 +340,8 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
           }
           if (patch.parentId === null) delete next.parentId
           else if (patch.parentId !== undefined) next.parentId = patch.parentId
+          if (patch.cloud === null) delete next.cloud
+          else if (patch.cloud !== undefined) next.cloud = patch.cloud
           return next
         }),
       }
@@ -337,6 +351,7 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
       requireExists(doc.groups, command.id, 'group')
       return {
         ...doc,
+        components: doc.components.map((c) => (c.config.standby?.regionId === command.id ? { ...c, config: patchRecord(c.config, { standby: null }) } : c)),
         groups: doc.groups.flatMap((g) => {
           if (g.id === command.id) return []
           if (g.parentId !== command.id) return [g]
@@ -365,6 +380,12 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
       const { network: _previous, ...rest } = doc
       void _previous
       return command.network ? { ...rest, network: command.network } : rest
+    }
+
+    case 'setCloud': {
+      const { cloud: _previous, ...rest } = doc
+      void _previous
+      return command.cloud ? { ...rest, cloud: command.cloud } : rest
     }
 
     case 'setRequestTypes': {

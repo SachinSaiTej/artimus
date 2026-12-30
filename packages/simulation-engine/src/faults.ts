@@ -6,6 +6,7 @@
  */
 import { placements, type AalComponent, type AalDocument } from '@artimus/aal-spec'
 import { copiesLeft, copiesOf, lostPlaces } from './placement'
+import { movedTo, withoutCopies } from './standby'
 
 /**
  * Optional time window (AAL 1.1). Only the stochastic engine uses it: the fault is
@@ -55,27 +56,25 @@ function degradeComponent(component: AalComponent, faults: Fault[]): AalComponen
   return config === component.config ? component : { ...component, config }
 }
 
-/** The document without the lost places: components keep the copies they have elsewhere. */
+/** The document without the lost places: components keep the copies they have elsewhere, or run as their standby copy. */
 function withoutPlaces(doc: AalDocument, lost: ReadonlySet<string>): { doc: AalDocument; downIds: string[] } {
   const where = placements(doc)
-  const downIds: string[] = []
+  const gone = withoutCopies(doc, lost)
+  const downIds = gone.filter((g) => !g.standby).map((g) => g.component.id)
+  const goneIds = new Set(gone.map((g) => g.component.id))
   const components = doc.components.map((component) => {
     const places = where.get(component.id) ?? []
-    if (!places.some((p) => lost.has(p.id))) return component
-    if (places.every((p) => lost.has(p.id))) {
-      downIds.push(component.id)
-      return component
-    }
+    if (goneIds.has(component.id) || !places.some((p) => lost.has(p.id))) return component
     // Once it has settled, autoscaling has replaced the lost copies in the other places.
     if (component.config.autoscaling && typeof component.config.capacityRps === 'number') return component
     const copies = copiesOf(component)
     const left = copiesLeft(copies, places, lost)
-    if (left === 0) downIds.push(component.id)
-    if (left === 0 || left === copies) return component
+    if (left === copies) return component
     const { capacityRps } = component.config
     return { ...component, config: { ...component.config, replicas: left, ...(typeof capacityRps === 'number' ? { capacityRps: (capacityRps * left) / copies } : {}) } }
   })
-  return { doc: { ...doc, components, groups: doc.groups.filter((g) => !lost.has(g.id)) }, downIds }
+  const moved = movedTo(doc, new Map(gone.flatMap((g) => (g.standby ? [[g.component.id, g.standby.region.id] as const] : []))))
+  return { doc: { ...moved, components, groups: moved.groups.filter((g) => !lost.has(g.id)) }, downIds }
 }
 
 /** Return a new document with the faults applied (outages removed, others degraded). */

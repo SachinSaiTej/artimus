@@ -82,6 +82,8 @@ export function SimulatePanel({
   evidence,
   availability,
   cost,
+  otherClouds,
+  recovery,
   faults,
   labelFor,
   onEntryChange,
@@ -135,6 +137,9 @@ export function SimulatePanel({
   availability: AvailabilityReport | null
   /** Estimated monthly cost at the current rate. */
   cost: CostReport | null
+  otherClouds: string[]
+  /** What losing a zone or region means; empty without such a failure. */
+  recovery: React.ReactNode
   faults: Fault[]
   labelFor: (id: string) => string
   onEntryChange: (id: string) => void
@@ -339,6 +344,8 @@ export function SimulatePanel({
         onClear={onClearFaults}
       />
 
+      {recovery}
+
       {/* Results */}
       <div style={{ padding: 14, borderBottom: '1px solid var(--color-line)' }}>
         {isStochastic ? (
@@ -352,7 +359,7 @@ export function SimulatePanel({
               onFocusEntity={onFocusEntity}
               fixes={fixes}
             />
-            {stochastic.result && cost && <CostCard report={cost} onFocusEntity={onFocusEntity} />}
+            {stochastic.result && cost && <CostCard report={cost} otherClouds={otherClouds} onFocusEntity={onFocusEntity} />}
           </>
         ) : !result ? (
           <div style={{ fontSize: 12.5, color: 'var(--color-subtle)' }}>
@@ -365,7 +372,7 @@ export function SimulatePanel({
             {fixes && needsFix(result) && <FixCard key={resultKey(result)} {...fixes} latencyLabel="Slowest path" />}
             {result.requestTypes && <TypeResults types={result.requestTypes} />}
             {availability && <AvailabilityCard report={availability} onFocusEntity={onFocusEntity} />}
-            {cost && <CostCard report={cost} onFocusEntity={onFocusEntity} />}
+            {cost && <CostCard report={cost} otherClouds={otherClouds} onFocusEntity={onFocusEntity} />}
             {sweep && sweep.points.length > 1 && (
               <div style={{ margin: '14px 0' }}>
                 <SweepChart sweep={sweep} currentRate={rate} />

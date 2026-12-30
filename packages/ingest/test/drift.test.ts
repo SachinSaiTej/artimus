@@ -33,6 +33,11 @@ describe('design and code apart', () => {
     expect(items.map((i) => `${i.kind} ${i.title}: ${i.detail}`)).toEqual([`onlyDesign ${cache.name}: Cache. Added by hand.`, 'onlyDesign payments → orders-db: Connection. Added by hand.'])
     expect(brief(applyCommand(doc, { op: 'batch', commands: items.flatMap((i) => i.commands) }).doc)).toEqual([])
   })
+  it('names another product, but not one that nobody chose', () => {
+    const chosen = driftOf(changed({ op: 'updateComponent', id: 'orders-db', patch: { product: 'oracle' } }), fresh).items
+    expect(chosen.map((i) => i.detail)).toEqual([expect.stringMatching(/^The design says oracle, the code says (PostgreSQL|MySQL)\.$/)])
+    expect(chosen[0]!.commands).toMatchObject([{ patch: { product: expect.stringMatching(/sql/) } }])
+  })
   it('names what differs', () => {
     const link = fresh.connections.find((k) => k.from === 'orders' && k.to === 'payments')!
     const doc = changed({ op: 'updateComponent', id: 'orders-db', patch: { type: 'nosql_database' } }, { op: 'updateConnection', id: link.id, patch: { type: 'asynchronous' } })

@@ -28,7 +28,7 @@
  *    in a lost copy still finishes.
  *  - Metrics exclude a warm-up period; time series cover the whole run.
  */
-import { placements, type AalComponent, type AalDocument, type AalPlace, type AalScenario, type AalWorkload, type TrafficPattern } from '@artimus/aal-spec'
+import { placements, placesOf, type AalComponent, type AalDocument, type AalPlace, type AalScenario, type AalWorkload, type TrafficPattern } from '@artimus/aal-spec'
 import { autoscalingOf, SCALE_CHECK_SECONDS, SCALE_DOWN_WAIT_SECONDS, wantedCopies, type Autoscaling } from './autoscaling'
 import { CircuitBreaker } from './breaker'
 import { EventQueue, type TimedEvent } from './event-queue'
@@ -36,6 +36,7 @@ import { Fifo } from './fifo'
 import type { Fault } from './faults'
 import { buildGraph, type SimEdge } from './graph'
 import { copiesLeft, copiesOf, isPlaceFault, lostPlaces, networkDelays } from './placement'
+import { movedTo, standbyOf, type Standby } from './standby'
 import { createRng, type Rng } from './rng'
 import { buildRoutes, cycleWarnings, routeLoad, type Route } from './routes'
 import { trafficOf } from './traffic'
@@ -178,6 +179,11 @@ interface Station {
   places: AalPlace[]
   /** No copy is running, because its zones or regions are lost. */
   lost: boolean
+  /** Its copy in another region, used while no copy is left at home. */
+  standby: Standby | null
+  /** When the last copy at home was lost; null while there is one. */
+  goneSince: number | null
+  onStandby: boolean
   // stats (measured window only, except the queue samples)
   arrivals: number
   completed: number
@@ -375,6 +381,7 @@ export function simulateStochastic(
   const rate = workload.arrivalRatePerSec
 
   const where = placements(doc)
+  const places = placesOf(doc)
   const placeFaults = faults.filter(isPlaceFault)
   const stations = new Map<string, Station>()
   for (const component of doc.components) {
@@ -385,6 +392,9 @@ export function simulateStochastic(
       scaler,
       places: where.get(component.id) ?? [],
       lost: false,
+      standby: standbyOf(component, where.get(component.id) ?? [], places),
+      goneSince: null,
+      onStandby: false,
       busy: 0,
       queue: new Fifo(),
       arrivals: 0,
@@ -690,6 +700,7 @@ export function simulateStochastic(
     for (const station of exposed) {
       const { places, scaler, component } = station
       const alive = places.filter((p) => !lost.has(p.id))
+      if (switchToStandby(station, scaler ? alive.length === 0 : copiesLeft(copiesOf(component), places, lost) === 0)) continue
       if (scaler) {
         const wasAlive = places.filter((p) => !before.has(p.id))
         if (alive.length === 0) {
@@ -704,6 +715,31 @@ export function simulateStochastic(
       station.lost = left === 0
       if (left > 0 && station.workers !== null) resize(station, (component.config.capacityRps! * left) / copies)
     }
+    const moves = exposed.filter((s) => s.onStandby)
+    if (moves.length > 0) delays = networkDelays(movedTo(doc, new Map(moves.map((s) => [s.component.id, s.standby!.region.id]))), lost)
+  }
+
+  /** True while the standby copy does the work. It starts when the last copy at home is lost, and is ready after `switchSeconds`. */
+  const switchToStandby = (station: Station, gone: boolean): boolean => {
+    const { standby, scaler, component } = station
+    const wasOnStandby = station.onStandby
+    station.onStandby = false
+    if (!standby || !gone || lost.has(standby.region.id)) {
+      station.goneSince = null
+      return false
+    }
+    if (station.goneSince === null) {
+      station.goneSince = now
+      if (standby.switchSeconds > 0) schedule({ kind: 'places', time: now + standby.switchSeconds * 1000 })
+    }
+    if (now < station.goneSince + standby.switchSeconds * 1000) return false
+    station.onStandby = true
+    if (wasOnStandby) return true
+    touch(station)
+    station.lost = false
+    if (scaler) resize(station, scaler.rule.perCopyRps * scaler.copies)
+    else if (station.workers !== null) resize(station, component.config.capacityRps!)
+    return true
   }
 
   const setCopies = (station: Station, copies: number): void => {
@@ -714,7 +750,7 @@ export function simulateStochastic(
       scaler.min = Math.min(scaler.min, copies)
       scaler.max = Math.max(scaler.max, copies)
     }
-    station.lost = copies === 0 || (station.places.length > 0 && station.places.every((p) => lost.has(p.id)))
+    station.lost = copies === 0 || (!station.onStandby && station.places.length > 0 && station.places.every((p) => lost.has(p.id)))
     if (!station.lost) resize(station, scaler.rule.perCopyRps * copies)
   }
 

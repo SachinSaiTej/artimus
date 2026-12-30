@@ -19,7 +19,7 @@ project and click **Import JSON**.
 
 ```json
 {
-  "aalVersion": "1.4",
+  "aalVersion": "1.5",
   "system": { "id": "notes", "name": "Notes app" }
 }
 ```
@@ -30,7 +30,7 @@ That is a valid design, with nothing in it yet. Everything else is a list you ad
 
 ```json
 {
-  "aalVersion": "1.4",
+  "aalVersion": "1.5",
   "system": { "id": "notes", "name": "Notes app" },
   "components": [
     { "id": "users", "type": "client", "name": "Users", "position": { "x": 0, "y": 80 } },
@@ -53,13 +53,14 @@ That is a valid design, with nothing in it yet. Everything else is a list you ad
 | Messaging | `message_queue`, `event_stream` |
 | Boundaries | `replica_group` |
 
-Types never name a vendor: PostgreSQL is a `relational_database`, Kafka is an `event_stream`.
+Types never name a vendor: PostgreSQL is a `relational_database`, Kafka is an `event_stream`. To say which
+product it is, add `"product": "postgresql"`. That changes the name on the diagram, not the simulation.
 
 ## 3. Connections: the lines
 
 ```json
 {
-  "aalVersion": "1.4",
+  "aalVersion": "1.5",
   "system": { "id": "notes", "name": "Notes app" },
   "components": [
     { "id": "users", "type": "client", "name": "Users" },
@@ -121,7 +122,7 @@ Sending an email should not make the user wait, so the API puts it in a queue an
 
 ```json
 {
-  "aalVersion": "1.4",
+  "aalVersion": "1.5",
   "system": { "id": "notes", "name": "Notes app" },
   "components": [
     { "id": "users", "type": "client", "name": "Users", "position": { "x": 0, "y": 80 } },
@@ -195,7 +196,7 @@ A file with an **error** is not imported. A **warning** is shown, but the file s
 |---|---|
 | `INVALID_JSON` | The JSON itself is broken: look for a missing comma or bracket. Comments are not allowed |
 | `AAL_SCHEMA_INVALID` | A field is missing or has the wrong type. The message says where |
-| `AAL_UNSUPPORTED_VERSION` | Use `"aalVersion": "1.4"` (1.0 to 1.3 also work) |
+| `AAL_UNSUPPORTED_VERSION` | Use `"aalVersion": "1.5"` (1.0 to 1.4 also work) |
 | `DUPLICATE_COMPONENT_ID`, `DUPLICATE_CONNECTION_ID` | Two entries share an `id`. Rename one |
 | `DANGLING_CONNECTION_SOURCE`, `DANGLING_CONNECTION_TARGET` | `from` or `to` names a component that does not exist. Check for a typo |
 | `SCENARIO_BAD_ENTRY` | `entryComponentId` names a component that does not exist |

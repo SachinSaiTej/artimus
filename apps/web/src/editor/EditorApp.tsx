@@ -18,6 +18,9 @@ import {
   checkAalDocument,
   componentChangeSets,
   createComponent,
+  productsFor,
+  technologies,
+  type ComponentTechnology,
   getComponentTypeDef,
   diffDocuments,
   placesOf,
@@ -68,6 +71,8 @@ import {
   placeToNode,
   type ComponentNode,
 } from './aal-mapping'
+import { otherClouds, withRecovery, withTechnology } from './technology'
+import { RecoveryCard } from './RecoveryCard'
 import { contentsOf, layoutBoxes, newPlace, PLACE_ITEMS, PLACE_SIZE, placeCommands, placeKindOf, standsIn, withPlaceBadges } from './places'
 import {
   canRedo as histCanRedo,
@@ -80,6 +85,7 @@ import {
 } from './history'
 import {
   applyFaults,
+  recoveryOf,
   computeAvailability,
   estimateCost,
   explainComponent,
@@ -556,13 +562,17 @@ export function EditorApp({
   }, [code !== undefined || impactTarget !== null, siblings, projectGraph, architectureId, archName, docVersion])
   const impact = useMemo(() => (impactTarget && codeSources ? impactOf(codeSources.sources, codeSources.graph, impactTarget, architectureId) : null), [impactTarget, codeSources, architectureId])
   const lit = path ?? (mode === 'edit' ? impact : null)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const technology = useMemo(() => (docRef.current ? technologies(docRef.current) : new Map<string, ComponentTechnology>()), [docVersion, architectureId])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const recoveries = useMemo(() => (mode === 'simulate' && docRef.current ? recoveryOf(docRef.current, simFaults) : []), [mode, simFaults, docVersion])
   const { nodes: shownNodes, edges: shownEdges } = useMemo(() => {
-    const own = { nodes: highlightNodes(docRef.current ? withPlaceBadges(nodes, docRef.current) : nodes, lit).map((n) => (zooms.has(n.id) ? { ...n, data: { ...n.data, zoom: zooms.get(n.id) } } : n)), edges: highlightEdges(edges, lit) }
+    const own = { nodes: highlightNodes(docRef.current ? withTechnology(withRecovery(withPlaceBadges(nodes, docRef.current), recoveries), technology) : nodes, lit).map((n) => (zooms.has(n.id) ? { ...n, data: { ...n.data, zoom: zooms.get(n.id) } } : n)), edges: highlightEdges(edges, lit) }
     const doc = docRef.current
     if (!projectGraph || !doc || !showNeighbours || mode !== 'edit') return own
     return withNeighbours(own, { graph: projectGraph, service: architectureId, doc, flow: flows.find((f) => f.id === flowId) ?? null, ...(!path && impact ? { affected: impact.services } : {}), open: (id) => openNeighbourRef.current(id) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, edges, path, lit, impact, projectGraph, showNeighbours, mode, architectureId, flows, flowId, zooms, docVersion])
+  }, [nodes, edges, path, lit, impact, projectGraph, showNeighbours, mode, architectureId, flows, flowId, zooms, docVersion, technology, recoveries])
   const neighbourKey = shownNodes.filter((n) => n.data.neighbour?.lines).map((n) => n.id).join('|')
   const hasNeighbours = projectGraph !== null && mode === 'edit' && (!showNeighbours || shownNodes.some((n) => n.data.neighbour))
   const clearFlow = useCallback(() => {
@@ -810,7 +820,7 @@ export function EditorApp({
   )
 
   const handleAddComponent = useCallback(
-    (type: string, position: { x: number; y: number }) => {
+    (type: string, position: { x: number; y: number }, product?: string) => {
       const doc = docRef.current
       if (!doc) return
       const kind = placeKindOf(type)
@@ -821,7 +831,7 @@ export function EditorApp({
         if (dispatch({ op: 'batch', commands: [{ op: 'addGroup', group }, ...inside] })) setNodes((ns: ComponentNode[]) => [...ns, node])
         return
       }
-      const component = createComponent(type, position, newId('comp'), doc.components.map((c) => c.name))
+      const component = { ...createComponent(type, position, newId('comp'), doc.components.map((c) => c.name)), ...(product ? { product } : {}) }
       const box = standsIn(componentToNode(component), nodesRef.current)
       const commands: AalCommand[] = [{ op: 'addComponent', component }]
       if (box) commands.push({ op: 'placeComponent', id: component.id, groupIds: [box] })
@@ -977,6 +987,7 @@ export function EditorApp({
       if (dispatch({ op: 'updateGroup', id, patch: { name } })) setNodes((ns: ComponentNode[]) => ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, name } } : n)))
     },
     onMove: (id, regionId) => void dispatch({ op: 'updateGroup', id, patch: { parentId: regionId } }),
+    onCloud: (cloud, regionId) => void dispatch(regionId ? { op: 'updateGroup', id: regionId, patch: { cloud } } : { op: 'setCloud', cloud }),
     onNetwork: (network) => void dispatch({ op: 'setNetwork', network }),
     onPlace: (id, groupIds) => void dispatch({ op: 'placeComponent', id, groupIds }),
   }
@@ -1313,6 +1324,7 @@ export function EditorApp({
             ...PALETTE_GROUPS.flatMap((group) =>
             group.items.map((item): Command => ({ id: `add:${item.type}`, group: 'Add', label: item.label, hint: group.label, keywords: 'new component', run: () => addInTheMiddle(item.type) })),
             ),
+            ...PALETTE_GROUPS.flatMap((group) => group.items.flatMap((item) => productsFor(item.type).map((p): Command => ({ id: `add:${item.type}:${p.id}`, group: 'Add', label: p.name, hint: item.label, keywords: 'new component product', run: () => addInTheMiddle(item.type, p.id) })))),
           ]),
     ]
   }
@@ -1323,7 +1335,7 @@ export function EditorApp({
     setTextOpen(false)
     setComparingCode(true)
   }
-  const addInTheMiddle = (type: string) => {
+  const addInTheMiddle = (type: string, product?: string) => {
     const middle = canvasRef.current?.center() ?? { x: 0, y: 0 }
     const kind = placeKindOf(type)
     const { width, height } = kind ? PLACE_SIZE[kind] : { width: 180, height: 56 }
@@ -1333,7 +1345,7 @@ export function EditorApp({
       position.x += 28
       position.y += 28
     }
-    handleAddComponent(type, position)
+    handleAddComponent(type, position, product)
   }
   const destinations = {
     openArchitecture: (id: string) => void leaveFor(() => onOpenArchitecture(id)),
@@ -1496,6 +1508,8 @@ export function EditorApp({
             evidence={evidence}
             availability={availability}
             cost={cost}
+            otherClouds={docRef.current ? otherClouds(docRef.current) : []}
+            recovery={<RecoveryCard recoveries={recoveries} criticalIds={availability?.criticalIds ?? []} stochastic={simEngine === 'stochastic'} onFocusEntity={focusEntity} />}
             faults={simFaults}
             labelFor={labelFor}
             onEntryChange={setSimEntry}

@@ -66,8 +66,8 @@ export function diffDocuments(before: AalDocument, after: AalDocument, options: 
   const changed: DiffEntityChange[] = []
 
   const docFields = fieldChanges(
-    { aalVersion: before.aalVersion, metadata: before.metadata, ...(before.network ? { network: before.network } : {}) },
-    { aalVersion: after.aalVersion, metadata: after.metadata, ...(after.network ? { network: after.network } : {}) },
+    { aalVersion: before.aalVersion, metadata: before.metadata, ...(before.network ? { network: before.network } : {}), ...(before.cloud ? { cloud: before.cloud } : {}) },
+    { aalVersion: after.aalVersion, metadata: after.metadata, ...(after.network ? { network: after.network } : {}), ...(after.cloud ? { cloud: after.cloud } : {}) },
   )
   if (docFields.length) changed.push({ kind: 'document', id: '$document', fieldPaths: docFields })
 

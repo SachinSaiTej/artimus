@@ -61,7 +61,7 @@ A snapshot of what the application does today. All features are **local-first**
 ## Architecture language (AAL)
 
 - Canonical vendor-neutral JSON: `system`, `components`, `connections`,
-  `groups`, `scenarios`, `metadata`, `requestTypes`, `network`, `aalVersion` (1.4; older 1.x files still open).
+  `groups`, `scenarios`, `metadata`, `requestTypes`, `network`, `cloud`, `aalVersion` (1.5; older 1.x files still open).
 - 19-type **component catalogue** with `defaultConfig` (capacity/latency) and a
   `simulationBehavior` (source / router / compute / datastore / queue / stream /
   group).
@@ -166,6 +166,24 @@ A snapshot of what the application does today. All features are **local-first**
 - **Distance**: calls between zones and between regions take longer, 1 ms and 60 ms unless you change it.
 - Auto-layout keeps components in their boxes. Images, share links, snapshots, and backups include them.
 - Designs without regions or zones give the same numbers as before. Challenges do not use them.
+
+## Products and clouds
+
+- **Products**: 42 of them, each with a line on when to choose it. Open a component's arrow in the palette
+  and drag the product, search for its name, or choose it later in the component's settings. "Not decided"
+  is always possible.
+- A product changes the **name, the logo, and the advice**, never capacity, speed, or price.
+- **From code**: products that reading code recognises, such as `postgres:16`, are filled in. Your own
+  choice counts first. **Compare with the code** says when the two differ.
+- **Cloud**: AWS, Google Cloud, or Azure for the whole design (click an empty spot on the canvas), and
+  another one per region. Components then show the service's name and official icon, such as Amazon MSK for
+  Kafka. It says so when a cloud has no such service. The icons' terms are in
+  [`public/clouds/NOTICE.md`](../apps/web/public/clouds/NOTICE.md).
+- **Standby copy**: a component in one region can have a copy waiting in another, with the time switching
+  takes and how far its data is behind. After losing the region, **Disaster recovery** shows how long the
+  design is down and how many seconds of data are lost. Stochastic mode shows the switch as it happens.
+- Cost estimates stay AWS prices and say so. A standby copy costs as much again.
+- Share links keep the product you chose, but not one read from code. C4 export names products too.
 
 ## Failure injection
 

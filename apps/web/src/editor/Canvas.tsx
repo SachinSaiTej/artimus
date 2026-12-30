@@ -88,7 +88,7 @@ export function Canvas({
   onSelectionChange: (selection: { nodes: string[]; edges: string[] }) => void
   onNodeDragStart: (dragged: string[]) => void
   onNodeDragStop: () => void
-  onAddComponent: (type: string, position: { x: number; y: number }) => void
+  onAddComponent: (type: string, position: { x: number; y: number }, product?: string) => void
   onDuplicateNodes: (ids: string[]) => void
   /** Re-arrange every component; resolves true when positions changed. */
   onAutoLayout?: () => Promise<boolean>
@@ -164,7 +164,7 @@ export function Canvas({
       event.preventDefault()
       const raw = event.dataTransfer.getData(EDITOR_DND_MIME)
       if (!raw) return
-      let payload: { type?: string }
+      let payload: { type?: string; product?: string }
       try {
         payload = JSON.parse(raw)
       } catch {
@@ -172,7 +172,7 @@ export function Canvas({
       }
       if (!payload.type) return
       const position = screenToFlowPosition({ x: event.clientX, y: event.clientY })
-      onAddComponent(payload.type, position)
+      onAddComponent(payload.type, position, payload.product)
     },
     [screenToFlowPosition, onAddComponent],
   )

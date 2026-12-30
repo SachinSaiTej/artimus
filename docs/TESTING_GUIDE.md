@@ -428,3 +428,30 @@ Start with a new, empty design.
 **Walkthroughs**
 
 9. On the dashboard, click **Walkthroughs** and do all three. Each step ticks itself off when you have done it.
+
+## Products and clouds
+
+**Products**
+
+1. In a new design, click the arrow next to **Message Queue** in the list: each product has a line on when to choose it. Drag **Kafka** onto the canvas: the box says Kafka.
+2. Search the list for "postgre" and drag **PostgreSQL** onto the canvas.
+3. Select the queue and click **Change** under **Product**: choose RabbitMQ, then "Not decided". Capacity and latency stay the same. ⌘Z works.
+
+**Clouds**
+
+4. Click an empty spot and set **Cloud** to AWS: the boxes show names such as Amazon RDS for PostgreSQL, with logos. Try Google Cloud and Azure.
+5. With Google Cloud chosen, give the queue the product RabbitMQ and select it: it says that Google Cloud has no service of its own for it.
+6. Click **Simulate**: the cost says that these are AWS prices.
+7. Export a PNG: the logos are in it.
+
+**Disaster recovery**
+
+8. Draw two regions and put a service and a database in the first. Connect a client to the service, and the service to the database. Give the second region another cloud: what you put there gets the names of that cloud.
+9. Select the database, tick **Standby copy in another region**, and enter 90 s for switching and 10 s for its data. Do the same for the service, with 30 s.
+10. Click **Simulate** and lose the first region. **Disaster recovery** says it is down for about 90 s and that the last 10 s of data are lost. The boxes say where they run now.
+11. Untick the standby copy of the database and lose the region again: requests fail until it is back.
+12. With both standby copies, switch to **Stochastic**, set the duration to 300 s, and lose the region from second 60 on: errors appear for about 90 s and then stop.
+
+**From code**
+
+13. Import a design read from code, such as `examples/from-code/`: databases and queues already show their products.
