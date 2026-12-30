@@ -2,12 +2,14 @@
 import { useState } from 'react'
 import { Plus, X, Bug } from 'lucide-react'
 import { FAULT_KINDS, type Fault, type FaultKind } from '@artimus/simulation-engine'
+import type { PlaceKind } from '@artimus/aal-spec'
 import { FAULT_KIND_LABELS, defaultFault, describeFault } from './fault-view'
 
 export function FaultsEditor({
   faults,
   components,
   connections,
+  places,
   labelFor,
   onAdd,
   onRemove,
@@ -17,6 +19,7 @@ export function FaultsEditor({
   faults: Fault[]
   components: { id: string; name: string }[]
   connections: { id: string; label: string }[]
+  places: { id: string; name: string; kind: PlaceKind }[]
   labelFor: (id: string) => string
   onAdd: (fault: Fault) => void
   onRemove: (index: number) => void
@@ -30,10 +33,12 @@ export function FaultsEditor({
   const [startAt, setStartAt] = useState('')
   const [lasts, setLasts] = useState('')
 
-  const targetsAreConnections = kind === 'connection_outage'
-  const targetOptions = targetsAreConnections
-    ? connections.map((c) => ({ id: c.id, name: c.label }))
-    : components
+  const placeKind = kind === 'zone_outage' ? 'zone' : kind === 'region_outage' ? 'region' : null
+  const targetOptions = placeKind
+    ? places.filter((p) => p.kind === placeKind)
+    : kind === 'connection_outage'
+      ? connections.map((c) => ({ id: c.id, name: c.label }))
+      : components
 
   const add = () => {
     const t = target || targetOptions[0]?.id
@@ -104,6 +109,7 @@ export function FaultsEditor({
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <select
+          aria-label="What fails"
           value={kind}
           onChange={(e) => {
             setKind(e.target.value as FaultKind)
@@ -117,8 +123,8 @@ export function FaultsEditor({
             </option>
           ))}
         </select>
-        <select value={target} onChange={(e) => setTarget(e.target.value)} style={inputStyle}>
-          {targetOptions.length === 0 && <option value="">(none)</option>}
+        <select aria-label="Where" value={target} onChange={(e) => setTarget(e.target.value)} style={inputStyle}>
+          {targetOptions.length === 0 && <option value="">{placeKind ? `(this design has no ${placeKind}s yet)` : '(none)'}</option>}
           {targetOptions.map((o) => (
             <option key={o.id} value={o.id}>
               {o.name}

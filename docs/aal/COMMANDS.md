@@ -43,16 +43,19 @@ not array index, so an issue keeps its identity when other entities are added/re
 | `updateComponent` | `id`, `patch: { name?, type?, config?, metadata? }` | |
 | `moveComponent` | `id`, `position` | The editor keeps live positions in the canvas and folds them in on save/undo/export; ingestion/AI use this. |
 | `removeComponent` | `id` | Cascades: its connections (from request types too) and group memberships. Rejected if a scenario enters traffic there. |
-| `duplicateComponents` | `items: [{ sourceId, newId }]` | Unique names (`Service 2`), offset by `DUPLICATE_OFFSET`; connections not copied. |
+| `duplicateComponents` | `items: [{ sourceId, newId }]` | Unique names (`Service 2`), offset by `DUPLICATE_OFFSET`; connections not copied. Copies are in the same region or zones. |
 | `connect` | `connection` | Endpoints must exist. |
 | `updateConnection` | `id`, `patch: { type?, protocol?, config?, metadata? }` | |
 | `disconnect` | `id` | |
 | `addScenario` / `updateScenario` / `removeScenario` | `scenario` / `id, patch` / `id` | |
 | `setRequestTypes` | `requestTypes: AalRequestType[]` | Replaces the whole list; empty removes it. |
+| `addGroup` | `group` | A region or zone has a `kind`. |
+| `updateGroup` | `id`, `patch: { name?, parentId?, position?, size?, metadata? }` | `parentId: null` takes a zone out of its region. |
+| `removeGroup` | `id` | Its components stay; the zones of a removed region stand on their own. |
+| `placeComponent` | `id`, `groupIds` | Puts the component into exactly these regions and zones. Logical groups are untouched. |
+| `setNetwork` | `network: AalNetwork \| null` | `null` goes back to the defaults. |
 | `updateSystem` | `patch: { name?, description? }` | |
 | `batch` | `commands: AalCommand[]` | Applied in order; only the **final** state is checked, so intermediate inconsistency (connect-before-add) is fine. Nestable. |
-
-Group operations arrive with the Groups editor feature.
 
 ## In the editor
 

@@ -11,7 +11,7 @@
  */
 import { z } from 'zod'
 import { CONNECTION_TYPES } from './catalogue'
-import { TRAFFIC_SHAPES } from './types'
+import { PLACE_KINDS, TRAFFIC_SHAPES } from './types'
 
 const metadataSchema = z.record(z.string(), z.unknown()).default({})
 
@@ -106,6 +106,11 @@ const groupSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   componentIds: z.array(z.string()).default([]),
+  /** AAL 1.4 — region or zone; absent = a logical group. */
+  kind: z.enum(PLACE_KINDS).optional(),
+  parentId: z.string().min(1).optional(),
+  position: z.object({ x: z.number(), y: z.number() }).optional(),
+  size: z.object({ width: z.number().positive(), height: z.number().positive() }).optional(),
   metadata: metadataSchema,
 })
 
@@ -159,5 +164,7 @@ export const aalDocumentSchema = z.object({
   groups: z.array(groupSchema).default([]),
   scenarios: z.array(scenarioSchema).default([]),
   requestTypes: z.array(requestTypeSchema).optional(),
+  /** AAL 1.4 — round trip added between places, ms. */
+  network: z.object({ betweenZonesMs: z.number().nonnegative().optional(), betweenRegionsMs: z.number().nonnegative().optional() }).optional(),
   metadata: metadataSchema,
 })

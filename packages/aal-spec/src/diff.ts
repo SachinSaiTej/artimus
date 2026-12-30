@@ -46,7 +46,7 @@ export interface AalDiff {
 }
 
 export interface DiffOptions {
-  /** Report component `position` changes. Default false. */
+  /** Report `position` changes, and the size of regions and zones. Default false. */
   includeLayout?: boolean
 }
 
@@ -66,8 +66,8 @@ export function diffDocuments(before: AalDocument, after: AalDocument, options: 
   const changed: DiffEntityChange[] = []
 
   const docFields = fieldChanges(
-    { aalVersion: before.aalVersion, metadata: before.metadata },
-    { aalVersion: after.aalVersion, metadata: after.metadata },
+    { aalVersion: before.aalVersion, metadata: before.metadata, ...(before.network ? { network: before.network } : {}) },
+    { aalVersion: after.aalVersion, metadata: after.metadata, ...(after.network ? { network: after.network } : {}) },
   )
   if (docFields.length) changed.push({ kind: 'document', id: '$document', fieldPaths: docFields })
 
@@ -88,7 +88,7 @@ export function diffDocuments(before: AalDocument, after: AalDocument, options: 
         added.push(ref(kind, entity))
         continue
       }
-      const ignore = kind === 'component' && !options.includeLayout ? ['position'] : []
+      const ignore = options.includeLayout ? [] : kind === 'component' ? ['position'] : kind === 'group' ? ['position', 'size'] : []
       const fields = fieldChanges(previous, entity, ignore)
       if (fields.length) changed.push({ ...ref(kind, entity), fieldPaths: fields })
     }

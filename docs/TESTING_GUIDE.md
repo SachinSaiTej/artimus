@@ -344,3 +344,34 @@ Use the sample design (**Load sample**) and open **Simulate**.
 **Unchanged**
 
 12. A design without any of this gives the same numbers as before. Challenges have neither request types nor suggested fixes.
+
+## Regions and zones
+
+Start with a new, empty design.
+
+**Drawing**
+
+1. Drag a **Region** onto the canvas, then two **Zones** into it. Drag a **Service** into the first zone: on the right, **Runs in** has that zone ticked.
+2. Drag the service into the other zone, then out of the region: the tick follows. ⌘Z takes back one move at a time.
+3. Drag the region by its name: everything in it moves along. Select a zone by its name and pull a corner to resize it.
+4. Rename a zone on the right. Delete a zone: what was in it stays, and now runs in the region.
+
+**Several zones**
+
+5. Put a service in a zone and tick the second zone too: it warns that there is only 1 replica. Enter 2 replicas: it says how many copies are in each, and the box shows **2 zones**.
+6. Click **Auto-layout**: components stay in their boxes. Save, reload, and export a PNG: the boxes are there.
+
+**Losing one**
+
+7. Connect a client to the service. Open **Simulate** with a rate that loads the service to about 40%. Under **Failures**, choose **Lose a zone** and add it: the zone turns red, and the load on the service doubles.
+8. Choose **Lose a region**: the service is **DOWN**.
+9. Choose **Stochastic**, remove the failures, and add **Lose a zone** starting at 20 for 15 seconds, with a rate that needs both zones. Run: the queue grows while the zone is gone and empties afterwards.
+10. Turn on **Autoscaling** for the service and run again: new copies start in the zone that is left.
+
+**Distance**
+
+11. Put a service in one region and its database in another. The end-to-end latency is 60 ms higher. Select a region by its name and change **Between regions**: the latency follows.
+
+**Unchanged**
+
+12. The sample design gives the same numbers as before. Challenges do not offer regions or zones.

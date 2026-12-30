@@ -19,7 +19,7 @@ project and click **Import JSON**.
 
 ```json
 {
-  "aalVersion": "1.3",
+  "aalVersion": "1.4",
   "system": { "id": "notes", "name": "Notes app" }
 }
 ```
@@ -30,7 +30,7 @@ That is a valid design, with nothing in it yet. Everything else is a list you ad
 
 ```json
 {
-  "aalVersion": "1.3",
+  "aalVersion": "1.4",
   "system": { "id": "notes", "name": "Notes app" },
   "components": [
     { "id": "users", "type": "client", "name": "Users", "position": { "x": 0, "y": 80 } },
@@ -51,7 +51,7 @@ That is a valid design, with nothing in it yet. Everything else is a list you ad
 | Application | `service`, `worker`, `scheduler`, `serverless_function` |
 | Data | `relational_database`, `nosql_database`, `cache`, `object_storage`, `search_index` |
 | Messaging | `message_queue`, `event_stream` |
-| Boundaries | `replica_group`, `availability_zone` |
+| Boundaries | `replica_group` |
 
 Types never name a vendor: PostgreSQL is a `relational_database`, Kafka is an `event_stream`.
 
@@ -59,7 +59,7 @@ Types never name a vendor: PostgreSQL is a `relational_database`, Kafka is an `e
 
 ```json
 {
-  "aalVersion": "1.3",
+  "aalVersion": "1.4",
   "system": { "id": "notes", "name": "Notes app" },
   "components": [
     { "id": "users", "type": "client", "name": "Users" },
@@ -121,7 +121,7 @@ Sending an email should not make the user wait, so the API puts it in a queue an
 
 ```json
 {
-  "aalVersion": "1.3",
+  "aalVersion": "1.4",
   "system": { "id": "notes", "name": "Notes app" },
   "components": [
     { "id": "users", "type": "client", "name": "Users", "position": { "x": 0, "y": 80 } },
@@ -173,6 +173,20 @@ These go in the `config` of a **connection**. All are optional.
 Retries are not free: when a part is overloaded, they add more load to it. Import
 [`examples/retry-storm.aal.json`](examples/retry-storm.aal.json) to watch that happen.
 
+**Regions and zones** are groups with a `kind`. List a component in several zones and its `replicas` are
+spread over them, so losing one zone leaves the others running:
+
+```jsonc
+"groups": [
+  { "id": "eu", "name": "Europe", "kind": "region" },
+  { "id": "eu-a", "name": "Zone A", "kind": "zone", "parentId": "eu", "componentIds": ["api"] },
+  { "id": "eu-b", "name": "Zone B", "kind": "zone", "parentId": "eu", "componentIds": ["api"] }
+]
+```
+
+A scenario can take one away with `{ "kind": "zone_outage", "targetId": "eu-a" }`, or the whole region with
+`region_outage`.
+
 ## 8. Fixing errors
 
 A file with an **error** is not imported. A **warning** is shown, but the file still opens.
@@ -181,7 +195,7 @@ A file with an **error** is not imported. A **warning** is shown, but the file s
 |---|---|
 | `INVALID_JSON` | The JSON itself is broken: look for a missing comma or bracket. Comments are not allowed |
 | `AAL_SCHEMA_INVALID` | A field is missing or has the wrong type. The message says where |
-| `AAL_UNSUPPORTED_VERSION` | Use `"aalVersion": "1.3"` (1.0 to 1.2 also work) |
+| `AAL_UNSUPPORTED_VERSION` | Use `"aalVersion": "1.4"` (1.0 to 1.3 also work) |
 | `DUPLICATE_COMPONENT_ID`, `DUPLICATE_CONNECTION_ID` | Two entries share an `id`. Rename one |
 | `DANGLING_CONNECTION_SOURCE`, `DANGLING_CONNECTION_TARGET` | `from` or `to` names a component that does not exist. Check for a typo |
 | `SCENARIO_BAD_ENTRY` | `entryComponentId` names a component that does not exist |
@@ -215,11 +229,12 @@ Start from the finished file each time.
 
 | Part | Must have | Often used |
 |---|---|---|
-| Document | `aalVersion`, `system.id`, `system.name` | `components`, `connections`, `scenarios`, `groups`, `requestTypes` |
+| Document | `aalVersion`, `system.id`, `system.name` | `components`, `connections`, `scenarios`, `groups`, `requestTypes`, `network` |
 | Component | `id`, `type`, `name` | `position`, `config`, `metadata` |
 | Component `config` | | `capacityRps`, `processingLatencyMs`, `replicas`, `availability` (0 to 1), `queueCapacity`, `monthlyCostUsd`, `autoscaling` |
 | Connection | `id`, `from`, `to` | `type` (default `synchronous`), `protocol`, `config`, `metadata` |
 | Connection `config` | | `callsPerRequest`, `latencyMs`, `timeoutMs`, `retries`, `retryBackoffMs`, `circuitBreaker`, `optional` |
+| Region or zone (in `groups`) | `id`, `name`, `kind` (`region` or `zone`) | `componentIds`, `parentId` (a zone's region), `position`, `size` |
 | Scenario | `id`, `name` | `workload`, `durationSeconds`, `seed`, `faults` |
 
 `metadata` is free space for your own notes, such as `{ "team": "checkout" }`. The editor shows a

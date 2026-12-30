@@ -280,6 +280,51 @@
               "type": "string"
             }
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "region",
+              "zone"
+            ]
+          },
+          "parentId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "position": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "additionalProperties": false
+          },
+          "size": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "height": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "width",
+              "height"
+            ],
+            "additionalProperties": false
+          },
           "metadata": {
             "default": {},
             "type": "object",
@@ -451,6 +496,20 @@
         ],
         "additionalProperties": false
       }
+    },
+    "network": {
+      "type": "object",
+      "properties": {
+        "betweenZonesMs": {
+          "type": "number",
+          "minimum": 0
+        },
+        "betweenRegionsMs": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
     },
     "metadata": {
       "default": {},

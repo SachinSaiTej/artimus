@@ -55,7 +55,8 @@ export function estimateRetries(
       let success = over && bounded ? 1 / m.utilization! : 1
       let slowest = 0
       for (const edge of forward(id)) {
-        const target = answer.get(edge.to)!
+        const own = answer.get(edge.to)!
+        const target = edge.networkMs ? { ...own, timeMs: own.timeMs + edge.networkMs } : own
         // A queue that keeps growing makes every call late; without a timeout the caller just waits.
         const late = edge.timeoutMs === undefined ? 0 : target.timeMs === Infinity ? 1 : target.timeMs === 0 ? 0 : Math.exp(-edge.timeoutMs / target.timeMs)
         const failureChance = 1 - (1 - late) * (1 - target.failure)

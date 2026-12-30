@@ -22,10 +22,13 @@ import {
 import '@xyflow/react/dist/style.css'
 import { Trash2, Copy, Network, Waypoints } from 'lucide-react'
 import { ComponentNode } from './ComponentNode'
+import { PLACE_COLOR, PlaceNode } from './PlaceNode'
 import { EDITOR_DND_MIME } from './presentation'
 import type { ComponentNode as ComponentNodeType } from './aal-mapping'
 
-const nodeTypes = { component: ComponentNode }
+const nodeTypes = { component: ComponentNode, place: PlaceNode }
+
+const miniColor = (n: ComponentNodeType) => (n.data.place ? `color-mix(in srgb, ${PLACE_COLOR[n.data.place.kind]} 16%, transparent)` : '#4b5563')
 
 const toolbarButtonStyle: React.CSSProperties = {
   display: 'flex',
@@ -65,6 +68,7 @@ export function Canvas({
   onBeforeDelete,
   onSelectionChange: onSelectionChangeProp,
   onNodeDragStart,
+  onNodeDragStop,
   onAddComponent,
   onDuplicateNodes,
   onAutoLayout,
@@ -82,7 +86,8 @@ export function Canvas({
   /** Applies the deletion as a validated command; resolves false to veto it. */
   onBeforeDelete: (params: { nodes: ComponentNodeType[]; edges: Edge[] }) => Promise<boolean>
   onSelectionChange: (selection: { nodes: string[]; edges: string[] }) => void
-  onNodeDragStart: () => void
+  onNodeDragStart: (dragged: string[]) => void
+  onNodeDragStop: () => void
   onAddComponent: (type: string, position: { x: number; y: number }) => void
   onDuplicateNodes: (ids: string[]) => void
   /** Re-arrange every component; resolves true when positions changed. */
@@ -132,6 +137,7 @@ export function Canvas({
     nodes: [],
     edges: [],
   })
+  const duplicable = selection.nodes.filter((id) => !nodes.find((n) => n.id === id)?.data.place)
   const selectedCount = selection.nodes.length + selection.edges.length
 
   const onSelectionChange = useCallback(
@@ -190,7 +196,11 @@ export function Canvas({
         onConnect={onConnect}
         onBeforeDelete={onBeforeDelete}
         onSelectionChange={onSelectionChange}
-        onNodeDragStart={onNodeDragStart}
+        onNodeDragStart={(_, __, dragged) => onNodeDragStart(dragged.map((n) => n.id))}
+        onNodeDragStop={onNodeDragStop}
+        onSelectionDragStart={(_, dragged) => onNodeDragStart(dragged.map((n) => n.id))}
+        onSelectionDragStop={onNodeDragStop}
+        elevateNodesOnSelect={false}
         onPaneClick={onPaneClick}
         onNodeDoubleClick={(_, node) => node.data.zoom?.()}
         nodeTypes={nodeTypes}
@@ -206,7 +216,7 @@ export function Canvas({
       >
         <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
         <Controls showInteractive={false} />
-        <MiniMap pannable zoomable style={{ background: 'var(--color-surface)' }} />
+        <MiniMap pannable zoomable nodeColor={miniColor} style={{ background: 'var(--color-surface)' }} />
       </ReactFlow>
 
       {neighbours && (
@@ -255,15 +265,15 @@ export function Canvas({
             zIndex: 5,
           }}
         >
-          {selection.nodes.length > 0 && (
+          {duplicable.length > 0 && (
             <button
               type="button"
-              onClick={() => onDuplicateNodes(selection.nodes)}
+              onClick={() => onDuplicateNodes(duplicable)}
               title="Duplicate selected components (⌘D)"
               style={{ ...toolbarButtonStyle, color: 'var(--color-foreground)' }}
             >
               <Copy size={15} />
-              Duplicate {selection.nodes.length}
+              Duplicate {duplicable.length}
             </button>
           )}
           <button

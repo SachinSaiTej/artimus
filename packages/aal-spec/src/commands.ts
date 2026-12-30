@@ -29,10 +29,13 @@ import type {
   AalConnection,
   AalDocument,
   AalFault,
+  AalGroup,
+  AalNetwork,
   AalRequestType,
   AalScenario,
   AalWorkload,
   Position,
+  Size,
 } from './types'
 import type { ValidationIssue } from './validate'
 
@@ -64,6 +67,15 @@ export interface ScenarioPatch {
   metadata?: RecordPatch
 }
 
+export interface GroupPatch {
+  name?: string
+  /** `null` takes a zone out of its region. */
+  parentId?: string | null
+  position?: Position
+  size?: Size
+  metadata?: RecordPatch
+}
+
 export interface SystemPatch {
   name?: string
   /** `null` removes the description. */
@@ -84,6 +96,14 @@ export type AalCommand =
   | { op: 'addScenario'; scenario: AalScenario }
   | { op: 'updateScenario'; id: string; patch: ScenarioPatch }
   | { op: 'removeScenario'; id: string }
+  | { op: 'addGroup'; group: AalGroup }
+  | { op: 'updateGroup'; id: string; patch: GroupPatch }
+  /** What is inside stays; the zones of a region stand on their own then. */
+  | { op: 'removeGroup'; id: string }
+  /** Puts a component into exactly these regions and zones. Logical groups are left alone. */
+  | { op: 'placeComponent'; id: string; groupIds: string[] }
+  /** `null` goes back to the defaults. */
+  | { op: 'setNetwork'; network: AalNetwork | null }
   /** Replaces the whole list; an empty one removes it. */
   | { op: 'setRequestTypes'; requestTypes: AalRequestType[] }
   | { op: 'updateSystem'; patch: SystemPatch }
@@ -222,7 +242,13 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
         taken.add(copy.name)
         return copy
       })
-      return { ...doc, components: [...doc.components, ...copies] }
+      const copiesOf = (ids: string[]) => command.items.filter((i) => ids.includes(i.sourceId)).map((i) => i.newId)
+      return {
+        ...doc,
+        components: [...doc.components, ...copies],
+        // A copy stands next to its original, so it is in the same region or zone.
+        groups: doc.groups.map((g) => (g.kind && copiesOf(g.componentIds).length > 0 ? { ...g, componentIds: [...g.componentIds, ...copiesOf(g.componentIds)] } : g)),
+      }
     }
 
     case 'connect':
@@ -280,6 +306,62 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
     case 'removeScenario':
       requireExists(doc.scenarios, command.id, 'scenario')
       return { ...doc, scenarios: doc.scenarios.filter((s) => s.id !== command.id) }
+
+    case 'addGroup':
+      return { ...doc, groups: [...doc.groups, command.group] }
+
+    case 'updateGroup': {
+      const { patch } = command
+      return {
+        ...doc,
+        groups: replaceById(doc.groups, command.id, 'group', (g) => {
+          const next: AalGroup = {
+            ...g,
+            ...(patch.name !== undefined && { name: patch.name }),
+            ...(patch.position && { position: { ...patch.position } }),
+            ...(patch.size && { size: { ...patch.size } }),
+            metadata: patchRecord(g.metadata, patch.metadata),
+          }
+          if (patch.parentId === null) delete next.parentId
+          else if (patch.parentId !== undefined) next.parentId = patch.parentId
+          return next
+        }),
+      }
+    }
+
+    case 'removeGroup': {
+      requireExists(doc.groups, command.id, 'group')
+      return {
+        ...doc,
+        groups: doc.groups.flatMap((g) => {
+          if (g.id === command.id) return []
+          if (g.parentId !== command.id) return [g]
+          const { parentId: _parentId, ...alone } = g
+          void _parentId
+          return [alone]
+        }),
+      }
+    }
+
+    case 'placeComponent': {
+      const { id, groupIds } = command
+      requireExists(doc.components, id, 'component')
+      for (const groupId of groupIds) requireExists(doc.groups.filter((g) => g.kind), groupId, 'region or zone')
+      return {
+        ...doc,
+        groups: doc.groups.map((g) => {
+          const wanted = groupIds.includes(g.id)
+          if (!g.kind || g.componentIds.includes(id) === wanted) return g
+          return { ...g, componentIds: wanted ? [...g.componentIds, id] : g.componentIds.filter((c) => c !== id) }
+        }),
+      }
+    }
+
+    case 'setNetwork': {
+      const { network: _previous, ...rest } = doc
+      void _previous
+      return command.network ? { ...rest, network: command.network } : rest
+    }
 
     case 'setRequestTypes': {
       const { requestTypes: _previous, ...rest } = doc

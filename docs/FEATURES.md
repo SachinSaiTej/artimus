@@ -52,6 +52,8 @@ A snapshot of what the application does today. All features are **local-first**
   badge (powered by the AAL Zod schema + semantic rules).
 - **Decision notes**: why a component is there, what else you considered, and what it costs you. A mark on
   the box shows which components have one.
+- **Regions and zones**: boxes that components are dragged into, with zones inside regions. Dragging a box
+  by its name moves everything in it. See [Regions and zones](#regions-and-zones).
 - **Undo / redo** (100-step history), one user action per step.
 - **Explicit Save** with `idle → dirty → saving → saved` status; deep-linkable
   via hash route so refresh restores the open architecture.
@@ -59,7 +61,7 @@ A snapshot of what the application does today. All features are **local-first**
 ## Architecture language (AAL)
 
 - Canonical vendor-neutral JSON: `system`, `components`, `connections`,
-  `groups`, `scenarios`, `metadata`, `requestTypes`, `aalVersion` (1.3; older 1.x files still open).
+  `groups`, `scenarios`, `metadata`, `requestTypes`, `network`, `aalVersion` (1.4; older 1.x files still open).
 - 19-type **component catalogue** with `defaultConfig` (capacity/latency) and a
   `simulationBehavior` (source / router / compute / datastore / queue / stream /
   group).
@@ -155,12 +157,22 @@ A snapshot of what the application does today. All features are **local-first**
 - From users per day to average and peak requests, reads and writes, storage, outgoing traffic, and servers,
   with every sum shown. One click simulates the peak. Your numbers stay until you leave the design.
 
+## Regions and zones
+
+- **Several zones at once**: a component is drawn once. Tick the zones it runs in, and its replicas are
+  spread over them; the box says "3 zones".
+- **Lose a zone** or **lose a region**: the copies there are gone, and the rest take the load. In Stochastic
+  mode with a start and an end, to see it recover.
+- **Distance**: calls between zones and between regions take longer, 1 ms and 60 ms unless you change it.
+- Auto-layout keeps components in their boxes. Images, share links, snapshots, and backups include them.
+- Designs without regions or zones give the same numbers as before. Challenges do not use them.
+
 ## Failure injection
 
 - Faults modeled as **AAL document transformations**, then the unchanged engine
   runs on the degraded document.
 - Kinds: **component outage**, **connection outage**, **capacity degradation**
-  (`remainingFraction`), **latency increase** (`factor` ×, `addMs` +).
+  (`remainingFraction`), **latency increase** (`factor` ×, `addMs` +), **lose a zone**, **lose a region**.
 - Canvas overlay: outaged = dimmed + red dashed + **DOWN**; **impacted** nodes
   (diffed healthy-vs-degraded) get an amber border.
 - Panel compares **degraded vs healthy**.

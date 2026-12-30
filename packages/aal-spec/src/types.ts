@@ -97,7 +97,29 @@ export interface AalGroup {
   id: string
   name: string
   componentIds: string[]
+  /** AAL 1.4 — a place where copies run. Absent: a logical group, which nothing is drawn or simulated for. */
+  kind?: PlaceKind
+  /** AAL 1.4 — the region a zone is in. */
+  parentId?: string
+  /** AAL 1.4 — top-left corner and size on the canvas. */
+  position?: Position
+  size?: Size
   metadata: Record<string, unknown>
+}
+
+/** AAL 1.4 */
+export const PLACE_KINDS = ['region', 'zone'] as const
+export type PlaceKind = (typeof PLACE_KINDS)[number]
+
+export interface Size {
+  width: number
+  height: number
+}
+
+/** AAL 1.4 — extra time a call takes there and back when it leaves its zone or region. */
+export interface AalNetwork {
+  betweenZonesMs?: number
+  betweenRegionsMs?: number
 }
 
 export interface AalWorkload {
@@ -163,5 +185,7 @@ export interface AalDocument {
   scenarios: AalScenario[]
   /** AAL 1.3 — absent or empty: every request uses every connection. */
   requestTypes?: AalRequestType[]
+  /** AAL 1.4 — absent: `NETWORK_DEFAULTS`. Only matters between regions and zones. */
+  network?: AalNetwork
   metadata: Record<string, unknown>
 }

@@ -54,6 +54,7 @@ one is clamped to what its bottleneck admits.
   bursts, or closed-loop feedback. Changing traffic needs stochastic mode.
 - **M/M/1 per station.** Poisson arrivals + exponential service, single server.
   Real components with parallelism or different service distributions will differ.
+- **Regions and zones** (below) add the only network time there is; `latencyMs` on a connection is not used.
 - **One call per edge per request** unless `callsPerRequest` says otherwise. Request types
   (below) limit which edges a request follows at all.
 - **Independent stations.** No shared resources or contention across components.
@@ -103,7 +104,7 @@ Select a component in Simulate mode to see its **Why / Load comes from / Calcula
   (the user's device) and group/boundary components.
 - **SPOF** = a component in that set with one replica. Report includes nines
   (−log10(1 − A)), downtime/year, and the weakest link.
-- Limits: assumes independent failures (no correlated AZ/region outages), instant
+- Limits: assumes independent failures (losing a zone or region is a failure you add, not part of this number), instant
   failover, and no partial degradation. Shown in the Simulate panel's **Availability** card;
   SPOFs are tagged on the canvas.
 
@@ -137,8 +138,8 @@ six challenges are data in `apps/web/src/challenges/challenges.ts`.
   seconds (shorter for very busy designs) with fixed seeds. The worst run counts.
 - **Calculated:** no overloaded component, availability, and cost, as described above.
 - **Fixed:** processing latency, availability, and prices come from the catalogue;
-  values in the document are ignored, and a cleared capacity means the default. Request types
-  and autoscaling are left out.
+  values in the document are ignored, and a cleared capacity means the default. Request types,
+  autoscaling, regions, and zones are left out.
 - **Hit rate:** at most 90% for a cache or CDN, read from `callsPerRequest` behind it.
 - **Required parts** must be reached by a minimum share of the incoming requests. Where
   the user's answer depends on the part, only synchronous, non-optional calls count.
@@ -241,6 +242,30 @@ answered, or latency at least 10% lower.
 
 They change what the simulator knows about, which is not everything: a cache may serve old data, and
 copies of a database do not help writes. That is why each one says what it assumes.
+
+## Regions and zones (AAL 1.4)
+
+A design without them gives exactly the results it gave before they existed.
+
+**Where copies run.** A component's `replicas` are spread evenly over the zones and regions it is in, in
+the order of the document: 4 copies in 3 zones are 2, 1, and 1. In no zone or region, it is never lost.
+
+**Losing one** (`zone_outage`, `region_outage`; a region takes its zones along):
+
+- `capacityRps` belongs to all replicas, so losing 1 of 3 copies leaves two thirds of it. The whole load goes to the copies that are left.
+- With no copy left, the component is down, as in a component outage.
+- **Autoscaling** starts new copies in the places that are left: after `startupSeconds` in stochastic mode, already settled in analytical mode.
+- **Stochastic:** the failure can start and end during the run. Work that had started in a lost copy still finishes, waiting work moves to the other copies, and copies are back at once when the zone returns.
+
+**Distance.** A call that leaves its zone takes `betweenZonesMs` longer (default 1), and one that leaves its
+region `betweenRegionsMs` (default 60). Both are for the way there and back together.
+
+- A call stays in the caller's region when the target has a copy there. Within the region it goes to any copy, so between two components in the same 3 zones, 2 of 3 calls change zone.
+- A component placed directly in a region, or in none, adds no delay between zones. A component in no region at all, such as the client, adds none.
+- **Analytical** adds the average delay to the path, and counts it towards timeouts. **Stochastic** picks a copy per call; the call arrives later, and the target's own numbers do not include the travel time.
+
+**Not included:** the time to switch to another region, data that is lost in between, the price of traffic
+between zones, and copies of a database that only take reads.
 
 ## Retries, circuit breakers, and optional dependencies (AAL 1.2)
 

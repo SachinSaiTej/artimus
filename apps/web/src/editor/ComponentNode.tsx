@@ -3,6 +3,7 @@ import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { ArrowUpRight, NotebookPen, ZoomIn } from 'lucide-react'
 import { getComponentTypeDef } from '@artimus/aal-spec'
 import { getPresentation } from './presentation'
+import { PLACE_COLOR } from './PlaceNode'
 import { STATUS_COLOR, formatUtilization } from './sim-view'
 import type { ComponentNode as ComponentNodeType } from './aal-mapping'
 
@@ -86,6 +87,11 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
             </span>
           )}
           {data.schedule && <span style={{ marginLeft: 6, fontWeight: 600, color: accent }}>{data.schedule}</span>}
+          {data.runsIn && (
+            <span title={`Runs in ${data.runsIn.names.join(', ')}`} style={{ marginLeft: 6, fontWeight: 600, color: PLACE_COLOR.zone }}>
+              {data.runsIn.label}
+            </span>
+          )}
           {data.spof && (
             <span
               title="Single point of failure: every request depends on it and it has one replica"

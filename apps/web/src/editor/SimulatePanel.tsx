@@ -34,7 +34,7 @@ import { ScenarioRunsPanel } from './ScenarioRunsPanel'
 import type { LoadSweep } from './sweep'
 import { FixCard } from './FixCard'
 import type { FixSearchRun } from './try-fixes'
-import type { TrafficPattern, TrafficShape } from '@artimus/aal-spec'
+import type { PlaceKind, TrafficPattern, TrafficShape } from '@artimus/aal-spec'
 import type { SimulationRun } from '../persistence/repository'
 
 export type SimEngine = 'analytical' | 'stochastic'
@@ -73,6 +73,7 @@ export function SimulatePanel({
   rate,
   components,
   connections,
+  places,
   result,
   baseline,
   comparisonLabel,
@@ -122,6 +123,7 @@ export function SimulatePanel({
   rate: number
   components: { id: string; name: string }[]
   connections: { id: string; label: string }[]
+  places: { id: string; name: string; kind: PlaceKind }[]
   result: SimulationResult | null
   baseline: SimulationResult | null
   comparisonLabel: string
@@ -329,6 +331,7 @@ export function SimulatePanel({
         faults={faults}
         components={components}
         connections={connections}
+        places={places}
         labelFor={labelFor}
         timed={isStochastic}
         onAdd={onAddFault}

@@ -9,6 +9,7 @@
 import type { AalDocument } from './types'
 import { SUPPORTED_AAL_VERSIONS, isSupportedAalVersion } from './version'
 import { isKnownComponentType } from './catalogue'
+import { placements, placesOf } from './places'
 
 export type IssueSeverity = 'error' | 'warning'
 
@@ -108,6 +109,33 @@ export function validateAalDocument(doc: AalDocument): ValidationIssue[] {
           entityIds: [g.id, cid],
         })
       }
+    }
+  }
+
+  // Regions and zones are referred to by id, by zones and by failures.
+  const places = placesOf(doc)
+  const placeIds = new Set<string>()
+  for (const p of places) {
+    if (placeIds.has(p.id) || componentIds.has(p.id)) {
+      issues.push({ severity: 'error', code: 'DUPLICATE_PLACE_ID', message: `The id "${p.id}" of ${p.kind} "${p.name}" is already used.`, entityIds: [p.id] })
+    }
+    placeIds.add(p.id)
+    if (p.parentId !== undefined && (p.kind !== 'zone' || !places.some((r) => r.id === p.parentId && r.kind === 'region'))) {
+      issues.push({ severity: 'warning', code: 'PLACE_BAD_PARENT', message: `"${p.name}" is not in a region: "${p.parentId}" ${p.kind === 'zone' ? 'is not one' : 'is ignored, because only zones can be inside a region'}.`, entityIds: [p.id] })
+    }
+  }
+  const nameOf = new Map(doc.components.map((c) => [c.id, c]))
+  for (const [id, where] of placements(doc)) {
+    const component = nameOf.get(id)
+    if (!component || where.length < 2) continue
+    const copies = component.config.autoscaling?.minReplicas ?? component.config.replicas ?? 1
+    if (copies < where.length) {
+      issues.push({
+        severity: 'warning',
+        code: 'FEWER_COPIES_THAN_PLACES',
+        message: `"${component.name}" is in ${where.length} places but has ${copies === 1 ? 'only 1 copy' : `only ${copies} copies`}, so some of them have none.`,
+        entityIds: [id],
+      })
     }
   }
 

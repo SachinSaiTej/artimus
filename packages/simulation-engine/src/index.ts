@@ -5,6 +5,7 @@ export { buildGraph, topologicalOrder, CIRCUIT_BREAKER_DEFAULTS, DEFAULT_RETRY_B
 export type { EdgeRetryEstimate } from './retry-load'
 export { applyFaults, FAULT_KINDS, type Fault, type FaultKind, type FaultWindow } from './faults'
 export * from './autoscaling'
+export * from './placement'
 export * from './traffic'
 export * from './fixes'
 export { simulateWorkload, simulateScenario } from './simulate'

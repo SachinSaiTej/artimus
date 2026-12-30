@@ -9,11 +9,16 @@ import {
   type AalComponent,
   type AalConnection,
   type AalDocument,
+  type AalPlace,
+  placesOf,
+  type PlaceKind,
   type ConnectionType,
 } from '@artimus/aal-spec'
 import { MarkerType, type Edge, type Node } from '@xyflow/react'
 import { decisionSummary } from './decision'
 import { readIngest, readSchedules } from './provenance'
+import { PLACE_SIZE } from './places'
+import { PLACE_HANDLE } from './PlaceNode'
 
 export interface ComponentNodeData extends Record<string, unknown> {
   name: string
@@ -42,8 +47,12 @@ export interface ComponentNodeData extends Record<string, unknown> {
   schedule?: string
   /** The author's note on why it is there. */
   decision?: string
+  /** Set on the box of a region or zone; the node is not a component then. */
+  place?: { kind: PlaceKind; lost?: boolean }
+  /** View-only: where its copies run, when the box it is drawn in does not say so. */
+  runsIn?: { label: string; names: string[] }
 }
-export type ComponentNode = Node<ComponentNodeData, 'component'>
+export type ComponentNode = Node<ComponentNodeData, 'component' | 'place'>
 
 export function componentToNode(component: AalComponent): ComponentNode {
   const schedules = readSchedules(component.metadata)
@@ -60,6 +69,21 @@ export function componentToNode(component: AalComponent): ComponentNode {
       ...(schedules.length ? { schedule: schedules.length === 1 ? schedules[0]!.timing : `${schedules.length} jobs` } : {}),
       ...(decision ? { decision } : {}),
     },
+  }
+}
+
+/** Boxes lie behind the lines and components; zones in front of regions. */
+export function placeToNode(place: AalPlace): ComponentNode {
+  return {
+    id: place.id,
+    type: 'place',
+    position: place.position ?? { x: 0, y: 0 },
+    ...(place.size ?? PLACE_SIZE[place.kind]),
+    zIndex: place.kind === 'region' ? -2 : -1,
+    dragHandle: `.${PLACE_HANDLE}`,
+    connectable: false,
+    style: { pointerEvents: 'none' },
+    data: { name: place.name, type: place.kind, invalid: false, place: { kind: place.kind } },
   }
 }
 
@@ -93,27 +117,35 @@ export function documentToGraph(doc: AalDocument): { nodes: ComponentNode[]; edg
   const unusedIds = new Set(doc.connections.filter((k) => readIngest(k.metadata)?.unreached).map((k) => k.to))
   for (const k of doc.connections) if (!readIngest(k.metadata)?.unreached) unusedIds.delete(k.to)
   return {
-    nodes: doc.components.map((c) => {
-      const node = componentToNode(c)
-      return unusedIds.has(c.id) ? { ...node, data: { ...node.data, unused: true } } : node
-    }),
+    nodes: [
+      ...placesOf(doc).map(placeToNode),
+      ...doc.components.map((c) => {
+        const node = componentToNode(c)
+        return unusedIds.has(c.id) ? { ...node, data: { ...node.data, unused: true } } : node
+      }),
+    ],
     edges: doc.connections.map(connectionToEdge),
   }
 }
 
 /**
- * Fold the current React Flow node positions back into a base AAL document,
+ * Fold the current React Flow node positions, and the sizes of boxes, back into a base AAL document,
  * preserving every component field the canvas doesn't own (config, metadata,
  * name). Nodes with no matching component are ignored — the component list is
  * mutated through the AAL layer, not invented here.
  */
 export function applyNodePositions(doc: AalDocument, nodes: ComponentNode[]): AalDocument {
   const positionById = new Map(nodes.map((n) => [n.id, n.position]))
+  const boxes = new Map(nodes.filter((n) => n.data.place).map((n) => [n.id, n]))
   return {
     ...doc,
     components: doc.components.map((component) => {
       const position = positionById.get(component.id)
       return position ? { ...component, position } : component
+    }),
+    groups: doc.groups.map((group) => {
+      const box = group.kind && boxes.get(group.id)
+      return box ? { ...group, position: box.position, size: { width: box.width!, height: box.height! } } : group
     }),
   }
 }

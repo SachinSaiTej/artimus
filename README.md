@@ -89,7 +89,7 @@ makes a design something you can test before building it, and keeps it connected
 afterwards.
 
 Today you can design and simulate systems, turn repositories into diagrams, and zoom from a whole
-company's services down to one method. More realistic simulation, regions, and insight into code come
+company's services down to one method. Insight into code, whole-project simulation, and a choice of products and clouds come
 next. **AI integration** comes last, with every change checked and approved by you.
 
 [The full vision](docs/VISION.md) · [What is planned for AI](docs/AI_INTEGRATION.md)
