@@ -3,7 +3,7 @@
  * detections; they never execute anything and never copy secret-bearing values
  * (environment variable *values* are only inspected for hostnames, never stored).
  */
-import type { ConnectionType } from '@artimus/aal-spec'
+import type { CodeService, ConnectionType } from '@artimus/aal-spec'
 
 export type DetectorName = 'compose' | 'kubernetes' | 'terraform' | 'source'
 
@@ -88,6 +88,8 @@ export interface DetectedFlow {
   /** First sentence of the documentation of the function it runs. */
   description?: string
   entryKey: string
+  /** Method of the code map that handles it. */
+  handler?: { key: string; method: string }
   file: string
   line: number
   steps: FlowStep[]
@@ -101,6 +103,8 @@ export interface Detections {
   /** Things the detector saw but could not map (shown in the CLI report). */
   notes: string[]
   flows?: DetectedFlow[]
+  /** Classes and methods per service, with component keys in place of ids. */
+  code?: CodeService[]
 }
 
 export interface SourceFile {

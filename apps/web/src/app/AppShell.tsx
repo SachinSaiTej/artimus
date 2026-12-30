@@ -33,6 +33,8 @@ export function AppShell() {
           onBack={() => navigate(toDashboard())}
           onOpenArchitecture={(id) => navigate(toEditor(id))}
           onOpenProject={(id) => navigate(toProject(id))}
+          code={route.code}
+          onCode={(code) => navigate(toEditor(route.architectureId, code))}
         />
       </Suspense>
     )
@@ -45,6 +47,8 @@ export function AppShell() {
           key={route.projectId}
           repo={repo}
           projectId={route.projectId}
+          code={route.code}
+          onCode={(code) => navigate(toProject(route.projectId, code))}
           onBack={() => navigate(toDashboard())}
           onOpenArchitecture={(id) => navigate(toEditor(id))}
         />

@@ -423,6 +423,10 @@
         "line": 25,
         "gaps": [],
         "entry": "fulfillment-service",
+        "handler": {
+          "component": "fulfillment-service",
+          "method": "app/events.py.consume_paid_orders"
+        },
         "steps": [
           {
             "from": "fulfillment-service",
@@ -456,6 +460,10 @@
         "line": 32,
         "gaps": [],
         "entry": "fulfillment-service",
+        "handler": {
+          "component": "fulfillment-service",
+          "method": "app/main.py.get_shipment"
+        },
         "steps": [
           {
             "from": "fulfillment-service",
@@ -481,6 +489,10 @@
         "gaps": [],
         "description": "Book a carrier for every shipment that is still waiting.",
         "entry": "fulfillment-service-timers",
+        "handler": {
+          "component": "fulfillment-service",
+          "method": "app/shipments.py.dispatch_pending"
+        },
         "steps": [
           {
             "from": "fulfillment-service-timers",
@@ -533,6 +545,331 @@
           }
         ]
       }
-    ]
+    ],
+    "codeMap": {
+      "version": 1,
+      "services": [
+        {
+          "components": [
+            "fulfillment-service",
+            "fulfillment-service-timers"
+          ],
+          "language": "python",
+          "units": [
+            {
+              "id": "app/clients.py",
+              "name": "clients.py",
+              "kind": "file",
+              "role": "outside",
+              "file": "app/clients.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/clients.py.get_order",
+                  "name": "get_order",
+                  "params": [
+                    {
+                      "name": "order_id",
+                      "type": "str"
+                    }
+                  ],
+                  "returns": "dict",
+                  "line": 10,
+                  "calls": [
+                    {
+                      "line": 13,
+                      "reach": {
+                        "component": "order-service",
+                        "label": "GET /api/orders/{}"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "app/clients.py.book_carrier",
+                  "name": "book_carrier",
+                  "params": [
+                    {
+                      "name": "order_id",
+                      "type": "str"
+                    },
+                    {
+                      "name": "address",
+                      "type": "str"
+                    }
+                  ],
+                  "returns": "str",
+                  "line": 18,
+                  "calls": [
+                    {
+                      "line": 21,
+                      "reach": {
+                        "component": "carrier",
+                        "label": "POST /v1/labels"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "app/db.py",
+              "name": "db.py",
+              "kind": "file",
+              "role": "data",
+              "file": "app/db.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/db.py.open_pool",
+                  "name": "open_pool",
+                  "params": [],
+                  "returns": "asyncpg.Pool",
+                  "line": 19,
+                  "calls": [
+                    {
+                      "line": 21,
+                      "reach": {
+                        "component": "fulfillment-db",
+                        "label": "create_pool"
+                      }
+                    },
+                    {
+                      "line": 23,
+                      "reach": {
+                        "component": "fulfillment-db",
+                        "label": "execute"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "app/events.py",
+              "name": "events.py",
+              "kind": "file",
+              "role": "entry",
+              "file": "app/events.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/events.py.start_producer",
+                  "name": "start_producer",
+                  "params": [],
+                  "returns": "AIOKafkaProducer",
+                  "line": 12,
+                  "calls": []
+                },
+                {
+                  "id": "app/events.py.announce_dispatch",
+                  "name": "announce_dispatch",
+                  "params": [
+                    {
+                      "name": "order_id",
+                      "type": "str"
+                    },
+                    {
+                      "name": "email",
+                      "type": "str"
+                    },
+                    {
+                      "name": "tracking_number",
+                      "type": "str"
+                    }
+                  ],
+                  "line": 19,
+                  "calls": [
+                    {
+                      "line": 21,
+                      "reach": {
+                        "component": "kafka",
+                        "label": "publish shipment.dispatched",
+                        "async": true
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "app/events.py.consume_paid_orders",
+                  "name": "consume_paid_orders",
+                  "params": [],
+                  "line": 24,
+                  "entry": [
+                    "consume order.paid"
+                  ],
+                  "calls": [
+                    {
+                      "line": 35,
+                      "to": [
+                        "app/shipments.py.create"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "app/main.py",
+              "name": "main.py",
+              "kind": "file",
+              "role": "entry",
+              "file": "app/main.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/main.py.lifespan",
+                  "name": "lifespan",
+                  "params": [
+                    {
+                      "name": "_",
+                      "type": "FastAPI"
+                    }
+                  ],
+                  "line": 17,
+                  "calls": [
+                    {
+                      "line": 18,
+                      "to": [
+                        "app/db.py.open_pool"
+                      ]
+                    },
+                    {
+                      "line": 19,
+                      "to": [
+                        "app/events.py.start_producer"
+                      ]
+                    },
+                    {
+                      "line": 20,
+                      "to": [
+                        "app/events.py.consume_paid_orders"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "app/main.py.get_shipment",
+                  "name": "get_shipment",
+                  "params": [
+                    {
+                      "name": "order_id",
+                      "type": "str"
+                    }
+                  ],
+                  "returns": "dict",
+                  "line": 33,
+                  "entry": [
+                    "GET /api/shipments/{order_id}"
+                  ],
+                  "calls": [
+                    {
+                      "line": 34,
+                      "to": [
+                        "app/shipments.py.find"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "app/shipments.py",
+              "name": "shipments.py",
+              "kind": "file",
+              "role": "entry",
+              "file": "app/shipments.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/shipments.py.find",
+                  "name": "find",
+                  "params": [
+                    {
+                      "name": "order_id",
+                      "type": "str"
+                    }
+                  ],
+                  "returns": "dict | None",
+                  "line": 9,
+                  "calls": [
+                    {
+                      "line": 11,
+                      "reach": {
+                        "component": "fulfillment-db",
+                        "label": "fetchrow"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "app/shipments.py.create",
+                  "name": "create",
+                  "params": [
+                    {
+                      "name": "order_id",
+                      "type": "str"
+                    }
+                  ],
+                  "line": 15,
+                  "calls": [
+                    {
+                      "line": 16,
+                      "to": [
+                        "app/clients.py.get_order"
+                      ]
+                    },
+                    {
+                      "line": 18,
+                      "reach": {
+                        "component": "fulfillment-db",
+                        "label": "execute"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "app/shipments.py.dispatch_pending",
+                  "name": "dispatch_pending",
+                  "params": [],
+                  "line": 26,
+                  "entry": [
+                    "dispatch_pending"
+                  ],
+                  "calls": [
+                    {
+                      "line": 29,
+                      "reach": {
+                        "component": "fulfillment-db",
+                        "label": "fetch"
+                      }
+                    },
+                    {
+                      "line": 32,
+                      "to": [
+                        "app/clients.py.book_carrier"
+                      ]
+                    },
+                    {
+                      "line": 37,
+                      "to": [
+                        "app/events.py.announce_dispatch"
+                      ]
+                    },
+                    {
+                      "line": 39,
+                      "reach": {
+                        "component": "fulfillment-db",
+                        "label": "execute"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
   }
 }

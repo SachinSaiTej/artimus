@@ -150,6 +150,7 @@ export function Canvas({
 
   return (
     <div
+      data-stage="diagram"
       style={{ position: 'relative', flex: 1, minWidth: 0, background: 'var(--color-canvas)' }}
       onDrop={onDrop}
       onDragOver={(e) => {
@@ -167,6 +168,7 @@ export function Canvas({
         onSelectionChange={onSelectionChange}
         onNodeDragStart={onNodeDragStart}
         onPaneClick={onPaneClick}
+        onNodeDoubleClick={(_, node) => node.data.zoom?.()}
         nodeTypes={nodeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
         colorMode="dark"

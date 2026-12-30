@@ -34,7 +34,7 @@ describe('Python', () => {
     )
     const handler = 'create_order@2'
     expect(facts.annotations).toEqual([{ name: 'router.post', strings: ['/orders'], references: [], line: 1, on: handler }])
-    expect(facts.symbols).toEqual([{ id: handler, name: 'create_order', kind: 'function', line: 2, endLine: 5 }])
+    expect(facts.symbols).toEqual([{ id: handler, name: 'create_order', kind: 'function', line: 2, endLine: 5, params: [{ name: 'body', type: 'OrderIn' }, { name: 'repo', type: 'OrderRepo' }] }])
     expect(facts.bindings).toContainEqual({ name: 'repo', from: 'get_repo', type: 'OrderRepo', line: 2, in: handler })
     expect(facts.bindings).toContainEqual({ name: 'client', from: 'httpx.AsyncClient', line: 3, in: handler })
     expect(facts.calls.filter((c) => /post|save/.test(c.callee)).map((c) => [c.callee, c.line, c.in])).toEqual([

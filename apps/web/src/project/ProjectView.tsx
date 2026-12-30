@@ -27,11 +27,14 @@ import { boxColors, NEUTRAL } from './colors'
 import { ProjectNodeView, type ProjectNode } from './ProjectNodes'
 import { ServicesPanel } from './ServicesPanel'
 import { DetailsPanel, type ProjectSelection } from './DetailsPanel'
+import { CodeView, entryComponent } from '../code/CodeView'
+import type { CodeLocation } from '../code/location'
+import { SourceLinksProvider } from '../code/SourceLinks'
 
 const nodeTypes = { project: ProjectNodeView }
 type Positions = Record<string, { x: number; y: number }>
 
-export function ProjectView(props: { repo: ArtimusRepository; projectId: string; onBack: () => void; onOpenArchitecture: (id: string) => void }) {
+export function ProjectView(props: { repo: ArtimusRepository; projectId: string; code?: CodeLocation; onCode: (to: CodeLocation | null) => void; onBack: () => void; onOpenArchitecture: (id: string) => void }) {
   return (
     <ReactFlowProvider>
       <ProjectCanvas {...props} />
@@ -39,7 +42,7 @@ export function ProjectView(props: { repo: ArtimusRepository; projectId: string;
   )
 }
 
-function ProjectCanvas({ repo, projectId, onBack, onOpenArchitecture }: Parameters<typeof ProjectView>[0]) {
+function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitecture }: Parameters<typeof ProjectView>[0]) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
   const [name, setName] = useState('')
   const [architectures, setArchitectures] = useState<Architecture[]>([])
@@ -208,7 +211,14 @@ function ProjectCanvas({ repo, projectId, onBack, onOpenArchitecture }: Paramete
   }
 
   const select = (next: ProjectSelection | null) => setSelection(next)
+  const zoomOf = (id: string): (() => void) | undefined => {
+    const service = architectures.find((a) => a.id === id)
+    const component = service && entryComponent(service)
+    return component ? () => onCode({ view: 'code', architecture: id, component }) : undefined
+  }
   return (
+    <SourceLinksProvider architecture={code?.architecture ?? ''} nameOf={(id) => architectures.find((a) => a.id === id)?.name ?? 'this service'}>
+    <div inert={code !== undefined} style={{ display: 'contents' }}>
     <Page
       name={name}
       onBack={onBack}
@@ -230,7 +240,7 @@ function ProjectCanvas({ repo, projectId, onBack, onOpenArchitecture }: Paramete
         onLink={(key, service) => changeView({ links: { ...view.links, [key]: service } })}
         onUnlink={(key) => changeView({ links: Object.fromEntries(Object.entries(view.links ?? {}).filter(([k]) => k !== key)) })}
       />
-      <div style={{ position: 'relative', flex: 1, minWidth: 0, background: 'var(--color-canvas)' }}>
+      <div data-stage="diagram" style={{ position: 'relative', flex: 1, minWidth: 0, background: 'var(--color-canvas)' }}>
         <ReactFlow
           colorMode="dark"
           nodes={shownNodes}
@@ -239,6 +249,11 @@ function ProjectCanvas({ repo, projectId, onBack, onOpenArchitecture }: Paramete
           onNodesChange={(changes: NodeChange<ProjectNode>[]) => setNodes((ns) => applyNodeChanges(changes.filter((c) => c.type !== 'remove' && c.type !== 'select'), ns))}
           onNodeDragStop={(_, moved) => changeView({ [positionsKey]: { ...saved, ...Object.fromEntries(nodes.map((n) => [n.id, n.position])), [moved.id]: moved.position } })}
           onNodeClick={(_, node) => select({ kind: 'node', node: node.id })}
+          onNodeDoubleClick={(_, node) => {
+            const { view: box } = node.data
+            if (box.kind === 'service') zoomOf(box.service.id)?.()
+          }}
+          zoomOnDoubleClick={false}
           onPaneClick={() => select(null)}
           nodesConnectable={false}
           edgesFocusable={false}
@@ -265,8 +280,13 @@ function ProjectCanvas({ repo, projectId, onBack, onOpenArchitecture }: Paramete
         onSelect={select}
         onSelectTopic={(topic) => select({ kind: 'node', node: topicNode(topic) })}
         onOpenArchitecture={onOpenArchitecture}
+        zoomOf={zoomOf}
+        onSequence={(architecture, flow) => onCode({ view: 'sequence', architecture, flow: flow.id })}
       />
     </Page>
+    </div>
+    {code && <CodeView at={code} sources={architectures} graph={graph} root={name} onGo={onCode} />}
+    </SourceLinksProvider>
   )
 }
 

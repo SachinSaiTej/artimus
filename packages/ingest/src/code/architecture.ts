@@ -10,6 +10,7 @@ import type { CallFact, FileFacts, UrlFact } from './facts'
 import { findEndpoints, joinPath, type Endpoint } from './endpoints'
 import { EffectReader, type Destination, type Effect } from './effects'
 import { LIBRARIES, libraryById, libraryOfArtifact, libraryOfModule, libraryOfScheme, sameKindOfStore, type Library } from './libraries'
+import { buildCodeMap, CodeNames, type Reached } from './code-map'
 import { normalizeName, type Project } from './projects'
 import { refKey, Resolver, type Ref } from './resolver'
 
@@ -31,6 +32,8 @@ interface Service {
   effects: EffectReader
   endpoints: Endpoint[]
   libraries: Map<Library, { evidence: string; file: string; line: number; confidence: number }>
+  /** Ids of its classes and methods. */
+  names: CodeNames
 }
 
 /** The queued task a scheduled job starts, when it runs in a worker process. */
@@ -460,6 +463,9 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
     if (endpoint.shared) flow.gaps.push(`One function handles ${endpoint.shared.join(', ')}: the steps of all of them are listed`)
     const purpose = (task ?? endpoint).handler?.symbol.purpose
     if (purpose) flow.description = purpose
+    const handler = (task ?? endpoint).handler
+    const method = handler && service.names.methodOf(handler)
+    if (method) flow.handler = { key: service.key, method }
     trace(flow, service, task ?? endpoint)
     flows.push(flow)
   }
@@ -522,7 +528,36 @@ export function buildArchitecture(projects: readonly Project[], manifests: Detec
       c.public = entries.has(c.key) || Boolean(frontend)
     }
   }
-  return { components: [...components.values()], connections: [...connections.values()], notes, flows }
+
+  // ---- Inside each service ---------------------------------------------------
+
+  const drawn = new Set(components.keys())
+  const code = services.map((service) => buildCodeMap({
+    components: [...new Set([service.key, service.workerKey, service.timersKey])],
+    language: service.project.language,
+    resolver: service.resolver,
+    endpoints: service.endpoints,
+    names: service.names,
+    read: (file, calls) => service.effects.read(file, calls),
+    bodyOf,
+    injected: (ref) => injected(service, ref),
+    reach: (effect): Reached => {
+      const { component, async, next, gap } = reach(service, effect)
+      if (component && !drawn.has(component.key)) {
+        // Only shared code that nothing here runs gets there: it is not on the diagram.
+        components.delete(component.key)
+        return {}
+      }
+      return {
+        ...(component ? { component: component.key } : {}), ...(async ? { async } : {}), ...(gap ? { gap: true } : {}),
+        next: (next ?? []).flatMap((n) => {
+          const method = n.endpoint.handler && n.service.names.methodOf(n.endpoint.handler)
+          return method ? [{ component: n.service.key, method }] : []
+        }),
+      }
+    },
+  }))
+  return { components: [...components.values()], connections: [...connections.values()], notes, flows, code }
 }
 
 /** Says something about a function without making a framework call it. */
@@ -608,7 +643,7 @@ function findServices(projects: readonly Project[], components: Map<string, Dete
     }
     // Memory-only databases and unspecific mappers are represented by the real product.
     if ([...libraries.keys()].some((l) => l.anyDatabase)) for (const l of [...libraries.keys()]) if (l.embedded || (l.type === 'relational_database' && !l.anyDatabase)) if ([...libraries.keys()].some((o) => o.anyDatabase === 'sql')) libraries.delete(l)
-    services.push({ project, key: component.key, component, workerKey: component.key, timersKey: component.key, resolver, effects: new EffectReader(project, resolver), endpoints, libraries })
+    services.push({ project, key: component.key, component, workerKey: component.key, timersKey: component.key, resolver, effects: new EffectReader(project, resolver), endpoints, libraries, names: new CodeNames(resolver) })
   }
   if (skipped.length > 0) notes.push(`not shown as services (nothing starts or serves requests): ${skipped.join(', ')}`)
   return services

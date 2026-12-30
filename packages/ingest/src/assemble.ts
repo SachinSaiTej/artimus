@@ -8,12 +8,14 @@ import {
   checkAalDocument,
   createComponent,
   createEmptyAalDocument,
+  CODE_MAP_VERSION,
   getComponentTypeDef,
   type AalCommand,
   type AalComponent,
   type AalDocument,
   type ValidationIssue,
 } from '@artimus/aal-spec'
+import { mapCodeComponents } from './code-components'
 import type { DetectedComponent, DetectedFlow, Detections, Provenance } from './types'
 
 export const USERS_KEY = 'synthetic:users'
@@ -141,7 +143,8 @@ export function assemble(detections: Detections, options: AssembleOptions): { do
   const errors = checkAalDocument(result.doc).filter((i) => i.severity === 'error')
   if (errors.length > 0) throw new IngestError('Ingested architecture failed validation.', errors)
   const flows = (detections.flows ?? []).map((f) => toFlow(f, idByKey))
-  return { doc: { ...result.doc, metadata: { ...result.doc.metadata, createdWith: 'artimus ingest', ...(flows.length ? { flows } : {}) } }, idByKey }
+  const services = mapCodeComponents(detections.code ?? [], (key) => idByKey.get(key))
+  return { doc: { ...result.doc, metadata: { ...result.doc.metadata, createdWith: 'artimus ingest', ...(flows.length ? { flows } : {}), ...(services.length ? { codeMap: { version: CODE_MAP_VERSION, services } } : {}) } }, idByKey }
 }
 
 /**
@@ -153,10 +156,11 @@ function provenanceOf({ file, line, detector, confidence, evidence }: Provenance
 }
 
 /** Flows as stored in `metadata.flows`: component keys become component ids. */
-function toFlow({ entryKey, steps, ...flow }: DetectedFlow, idByKey: Map<string, string>): Record<string, unknown> {
+function toFlow({ entryKey, steps, handler, ...flow }: DetectedFlow, idByKey: Map<string, string>): Record<string, unknown> {
   return {
     ...flow,
     entry: idByKey.get(entryKey)!,
+    ...(handler ? { handler: { component: idByKey.get(handler.key)!, method: handler.method } } : {}),
     steps: steps.map(({ fromKey, toKey, ...step }) => ({ from: idByKey.get(fromKey)!, to: idByKey.get(toKey)!, ...step })),
   }
 }

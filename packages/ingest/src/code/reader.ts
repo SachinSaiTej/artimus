@@ -6,7 +6,7 @@
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { Language as Grammar, Parser, type Node } from 'web-tree-sitter'
-import { isSettingName, normalizeCallee, simpleType, urlsIn, type FileFacts, type SymbolFact } from './facts'
+import { isSettingName, normalizeCallee, simpleType, typeText, urlsIn, type FileFacts, type SymbolFact } from './facts'
 import type { Language } from './languages'
 import { readCallCode, readNamedStatement, readPurpose, readStatement, type QueryFact } from './queries'
 import { readTimers } from './timers'
@@ -176,6 +176,37 @@ function readBinding(node: Node): Binding | undefined {
   return { names, ...(from ? { from } : {}), ...(query ? { query } : {}), ...(type ? { type } : {}), ...(typeRoot ? { typeRoot } : {}), ...(itemOf ? { itemOf } : {}), ...(path ? { path } : {}), ...(configKey ? { configKey } : {}) }
 }
 
+const ACCESSOR = /^(get|set|is)(?=[A-Z_])/
+const CLASS_FORM: Record<string, SymbolFact['form']> = { interface_declaration: 'interface', enum_declaration: 'enum', record_declaration: 'record' }
+
+/** Parameters without default values: those can be secrets. */
+function readParameters(node: Node, method: boolean): NonNullable<SymbolFact['params']> {
+  const list = node.childForFieldName('parameters')
+  const found = (list ? children(list) : []).flatMap((p): NonNullable<SymbolFact['params']> => {
+    if (/comment|separator|receiver_parameter/.test(p.type)) return []
+    // `String... names`, `**options: Any`: the name sits one level down.
+    const declarator = children(p).find((c) => c.type === 'variable_declarator')
+    const nameNode = /^identifier$|_splat_pattern$/.test(p.type) ? p : (p.childForFieldName('name') ?? declarator?.childForFieldName('name') ?? p.namedChild(0))
+    const name = /^\*{0,2}[A-Za-z_$][\w$]*$/.exec(nameNode?.text ?? '')?.[0]
+    if (!name) return []
+    const typeNode = p.childForFieldName('type') ?? (p.type === 'spread_parameter' ? children(p).find((c) => /type|identifier/.test(c.type)) : null)
+    const type = typeNode ? typeText(typeNode.text) : undefined
+    return [{ name: p.type === 'spread_parameter' ? `...${name}` : name, ...(type ? { type } : {}) }]
+  })
+  return method && /^(self|cls)$/.test(found[0]?.name ?? '') ? found.slice(1) : found
+}
+
+const callsSomething = (node: Node): boolean => NODE_KINDS[node.type] === 'call' || children(node).some(callsSomething)
+
+function readShape(node: Node, name: string, language: Language, method: boolean): Partial<SymbolFact> {
+  const body = node.childForFieldName('body')
+  const params = readParameters(node, method)
+  const returned = node.childForFieldName('return_type') ?? (language === 'java' ? node.childForFieldName('type') : null)
+  const returnType = returned ? typeText(returned.text) : undefined
+  const accessor = method && body !== null && ACCESSOR.test(name) && children(body).filter((c) => !/comment/.test(c.type)).length <= 1 && !callsSomething(body)
+  return { ...(params.length ? { params } : {}), ...(returnType && !/^(void|None)$/.test(returnType) ? { returnType } : {}), ...(accessor ? { accessor } : {}), ...(language === 'java' && !body ? { abstract: true } : {}) }
+}
+
 function readImports(node: Node, language: Language): Omit<FileFacts['imports'][number], 'line'>[] {
   if (language === 'java') {
     // `import static a.b.C.method;` binds `method`; `import a.b.*;` binds nothing visible.
@@ -253,6 +284,8 @@ export async function readSource(file: { path: string; text: string }, language:
       const name = node.childForFieldName('name')?.text
       if (name) {
         const symbol = declare(node, kind, name, scope.symbol)
+        const nameLine = lineOf(node.childForFieldName('name')!)
+        if (nameLine !== symbol.line) symbol.nameLine = nameLine
         const heritage = language === 'python' ? [node.childForFieldName('superclasses')] : children(node).filter((c) => HERITAGE.has(c.type))
         const written = heritage.flatMap((h) => (h ? h.text.replace(/<[^<>]*(?:<[^<>]*>[^<>]*)*>/g, '').replace(/\[[^[\]]*(?:\[[^[\]]*\][^[\]]*)*\]/g, '').replace(/\b(extends|implements)\b|[()]/g, ' ').split(',') : []))
           .filter((b) => !b.includes('=')).map((b) => b.trim())
@@ -263,6 +296,8 @@ export async function readSource(file: { path: string; text: string }, language:
         const returned = kind === 'function' ? (node.childForFieldName('return_type') ?? (language === 'java' ? node.childForFieldName('type') : null)) : null
         const returns = returned ? simpleType(returned.text) : undefined
         if (returns && returns !== 'void' && returns !== 'None') symbol.returns = returns
+        if (kind === 'function') Object.assign(symbol, readShape(node, name, language, scope.symbol?.kind === 'class'))
+        else if (CLASS_FORM[node.type]) symbol.form = CLASS_FORM[node.type]!
         const purpose = kind === 'function' ? readPurpose(node) : undefined
         if (purpose) symbol.purpose = purpose
         next = { symbol, bodyStart: node.childForFieldName('body')?.startIndex ?? node.endIndex }
@@ -303,7 +338,7 @@ export async function readSource(file: { path: string; text: string }, language:
       const code = readCallCode(node)
       const subjects = CONSUMER.test(call.callee.slice(call.callee.lastIndexOf('.') + 1)) ? readSubjects(call.args) : []
       facts.calls.push({
-        callee: call.callee, strings, references, closures: ids, ports, line, ...inside,
+        callee: call.callee, strings, references, closures: ids, ports, line, ...inside, ...(call.args ? { args: children(call.args).filter((c) => !/comment/.test(c.type)).length } : {}),
         ...(subjects.length ? { subjects } : {}), ...(statement.query ? { sql: statement.query } : {}), ...(statement.names.length ? { statementNames: statement.names } : {}), ...(code ? { code } : {}),
       })
     }

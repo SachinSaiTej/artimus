@@ -19,6 +19,13 @@ function entityMetadata(metadata: Metadata): Metadata {
   }
 }
 
+/** Classes and methods never go into a link, even when code locations do: every name in the code is too much to give away by accident. */
+export function withoutCodeMap(doc: AalDocument): AalDocument {
+  const { codeMap: _codeMap, ...metadata } = doc.metadata
+  void _codeMap
+  return { ...doc, metadata }
+}
+
 export function withoutCodeDetails(doc: AalDocument): AalDocument {
   const { challenge } = doc.metadata
   const flows = readFlows(doc).map(({ kind, name, method, path, timing, entry, gaps, steps }, index) => ({

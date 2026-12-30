@@ -12,7 +12,9 @@
  */
 import {
   applyCommand,
+  CODE_MAP_VERSION,
   diffDocuments,
+  readCodeMap,
   readFlows,
   type AalCommand,
   type AalComponent,
@@ -21,6 +23,7 @@ import {
   type AalDocument,
 } from '@artimus/aal-spec'
 import { computeLayout } from '@artimus/layout'
+import { mapCodeComponents } from './code-components'
 import { IngestError } from './assemble'
 
 type Ingest = { key?: string; stale?: boolean; synthetic?: boolean; [k: string]: unknown }
@@ -164,10 +167,11 @@ export async function mergeIngest(previous: AalDocument, fresh: AalDocument): Pr
   return { doc: merged, summary: { ...summary, diff: diffDocuments(previous, merged) } }
 }
 
-/** API paths always come from the latest read of the code; only the ids are translated to the kept components. */
+/** API paths and the code map always come from the latest read of the code; only the ids are translated to the kept components. */
 function withFlows(doc: AalDocument, fresh: AalDocument, translate: (id: string) => string | undefined): AalDocument {
-  const { flows: _previous, ...metadata } = doc.metadata
-  void _previous
+  const { flows: _flows, codeMap: _codeMap, ...metadata } = doc.metadata
+  void _flows
+  void _codeMap
   const flows = readFlows(fresh).flatMap((flow) => {
     const entry = translate(flow.entry)
     if (!entry) return []
@@ -176,9 +180,12 @@ function withFlows(doc: AalDocument, fresh: AalDocument, translate: (id: string)
       const to = translate(s.to)
       return from && to ? [{ ...s, from, to }] : []
     })
-    return [{ ...flow, entry, steps }]
+    const { handler, ...rest } = flow
+    const component = handler && translate(handler.component)
+    return [{ ...rest, entry, steps, ...(component ? { handler: { ...handler, component } } : {}) }]
   })
-  return { ...doc, metadata: { ...metadata, ...(flows.length ? { flows } : {}) } }
+  const services = mapCodeComponents(readCodeMap(fresh), translate)
+  return { ...doc, metadata: { ...metadata, ...(flows.length ? { flows } : {}), ...(services.length ? { codeMap: { version: CODE_MAP_VERSION, services } } : {}) } }
 }
 
 /** Keep every existing position; put new components in ELK order to the right of the diagram. */

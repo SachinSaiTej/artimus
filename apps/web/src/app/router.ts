@@ -4,24 +4,27 @@
  * routing keeps deep links + refresh working on a static Vite SPA with no server
  * rewrite rules. A real router can replace this behind the same `Route` type.
  */
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { codePath, parseCodePath, type CodeLocation } from '../code/location'
+import { travel } from './camera'
 
 export type Route =
   | { name: 'dashboard' }
-  | { name: 'editor'; architectureId: string }
-  | { name: 'project'; projectId: string }
+  | { name: 'editor'; architectureId: string; code?: CodeLocation }
+  | { name: 'project'; projectId: string; code?: CodeLocation }
   | { name: 'shared'; payload: string }
 
 export function toDashboard(): string {
   return '#/'
 }
 
-export function toEditor(architectureId: string): string {
-  return `#/architectures/${architectureId}`
+/** `code`: a place inside the code, shown on top of the diagram. */
+export function toEditor(architectureId: string, code?: CodeLocation | null): string {
+  return `#/architectures/${architectureId}${code ? codePath(code) : ''}`
 }
 
-export function toProject(projectId: string): string {
-  return `#/projects/${projectId}`
+export function toProject(projectId: string, code?: CodeLocation | null): string {
+  return `#/projects/${projectId}${code ? codePath(code) : ''}`
 }
 
 /** The payload is a whole design: see share/link.ts. */
@@ -31,10 +34,12 @@ export function toShared(payload: string): string {
 
 export function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, '')
-  const match = /^\/architectures\/([^/]+)$/.exec(path)
-  if (match) return { name: 'editor', architectureId: decodeURIComponent(match[1]!) }
-  const project = /^\/projects\/([^/]+)$/.exec(path)
-  if (project) return { name: 'project', projectId: decodeURIComponent(project[1]!) }
+  const match = /^\/(architectures|projects)\/([^/]+)((?:\/.*)?)$/.exec(path)
+  const code = match?.[3] ? parseCodePath(match[3]) : undefined
+  if (match && (code || !match[3])) {
+    const id = decodeURIComponent(match[2]!)
+    return match[1] === 'architectures' ? { name: 'editor', architectureId: id, ...(code ? { code } : {}) } : { name: 'project', projectId: id, ...(code ? { code } : {}) }
+  }
   const shared = /^\/share\/([^/]+)$/.exec(path)
   if (shared) return { name: 'shared', payload: shared[1]! }
   return { name: 'dashboard' }
@@ -45,16 +50,21 @@ export function navigate(href: string): void {
   window.location.hash = href
 }
 
-function subscribe(onChange: () => void): () => void {
-  window.addEventListener('hashchange', onChange)
-  return () => window.removeEventListener('hashchange', onChange)
-}
-
+/** The current route. Levels inside the code are reached with the camera, also by the browser's Back. */
 export function useRoute(): Route {
-  const hash = useSyncExternalStore(
-    subscribe,
-    () => window.location.hash,
-    () => '',
-  )
+  const [hash, setHash] = useState(() => window.location.hash)
+  const shown = useRef(hash)
+  useEffect(() => {
+    const onChange = () => {
+      const next = window.location.hash
+      if (next === shown.current) return
+      const from = parseHash(shown.current)
+      shown.current = next
+      travel(from, parseHash(next), () => setHash(next))
+    }
+    window.addEventListener('hashchange', onChange)
+    onChange()
+    return () => window.removeEventListener('hashchange', onChange)
+  }, [])
   return parseHash(hash)
 }

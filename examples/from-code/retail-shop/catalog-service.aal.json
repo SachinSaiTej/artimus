@@ -307,6 +307,10 @@
         "line": 23,
         "gaps": [],
         "entry": "catalog-service",
+        "handler": {
+          "component": "catalog-service",
+          "method": "app/events.py.consume_stock_changes"
+        },
         "steps": []
       },
       {
@@ -319,6 +323,10 @@
         "line": 35,
         "gaps": [],
         "entry": "catalog-service",
+        "handler": {
+          "component": "catalog-service",
+          "method": "app/main.py.list_products"
+        },
         "steps": [
           {
             "from": "catalog-service",
@@ -344,6 +352,10 @@
         "line": 41,
         "gaps": [],
         "entry": "catalog-service",
+        "handler": {
+          "component": "catalog-service",
+          "method": "app/main.py.get_product"
+        },
         "steps": [
           {
             "from": "catalog-service",
@@ -393,6 +405,10 @@
         "line": 55,
         "gaps": [],
         "entry": "catalog-service",
+        "handler": {
+          "component": "catalog-service",
+          "method": "app/main.py.change_price"
+        },
         "steps": [
           {
             "from": "catalog-service",
@@ -420,6 +436,391 @@
           }
         ]
       }
-    ]
+    ],
+    "codeMap": {
+      "version": 1,
+      "services": [
+        {
+          "components": [
+            "catalog-service"
+          ],
+          "language": "python",
+          "units": [
+            {
+              "id": "app/cache.py",
+              "name": "cache.py",
+              "kind": "file",
+              "role": "data",
+              "file": "app/cache.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/cache.py.read_product",
+                  "name": "read_product",
+                  "params": [
+                    {
+                      "name": "sku",
+                      "type": "str"
+                    }
+                  ],
+                  "returns": "dict | None",
+                  "line": 11,
+                  "calls": [
+                    {
+                      "line": 12,
+                      "reach": {
+                        "component": "catalog-cache",
+                        "label": "get"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "app/cache.py.write_product",
+                  "name": "write_product",
+                  "params": [
+                    {
+                      "name": "product",
+                      "type": "dict"
+                    }
+                  ],
+                  "line": 16,
+                  "calls": [
+                    {
+                      "line": 17,
+                      "reach": {
+                        "component": "catalog-cache",
+                        "label": "setex"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "app/cache.py.forget_product",
+                  "name": "forget_product",
+                  "params": [
+                    {
+                      "name": "sku",
+                      "type": "str"
+                    }
+                  ],
+                  "line": 20,
+                  "calls": [
+                    {
+                      "line": 21,
+                      "reach": {
+                        "component": "catalog-cache",
+                        "label": "delete"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "app/cache.py.(file level)",
+                  "name": "(file level)",
+                  "params": [],
+                  "line": 7,
+                  "calls": [
+                    {
+                      "line": 7,
+                      "reach": {
+                        "component": "catalog-cache",
+                        "label": "from_url"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "app/db.py",
+              "name": "db.py",
+              "kind": "file",
+              "role": "data",
+              "file": "app/db.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/db.py.prepare_database",
+                  "name": "prepare_database",
+                  "params": [],
+                  "line": 17,
+                  "calls": [
+                    {
+                      "line": 18,
+                      "reach": {
+                        "component": "catalog-db",
+                        "label": "create_all"
+                      }
+                    },
+                    {
+                      "line": 21,
+                      "reach": {
+                        "component": "catalog-db",
+                        "label": "get"
+                      }
+                    },
+                    {
+                      "line": 22,
+                      "reach": {
+                        "component": "catalog-db",
+                        "label": "add"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "app/events.py",
+              "name": "events.py",
+              "kind": "file",
+              "role": "entry",
+              "file": "app/events.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/events.py.update_availability",
+                  "name": "update_availability",
+                  "params": [
+                    {
+                      "name": "event",
+                      "type": "dict"
+                    }
+                  ],
+                  "line": 15,
+                  "calls": [
+                    {
+                      "line": 17,
+                      "reach": {
+                        "component": "catalog-db",
+                        "label": "execute"
+                      }
+                    },
+                    {
+                      "line": 19,
+                      "to": [
+                        "app/cache.py.forget_product"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "app/events.py.consume_stock_changes",
+                  "name": "consume_stock_changes",
+                  "params": [],
+                  "line": 22,
+                  "entry": [
+                    "consume stock.changed"
+                  ],
+                  "calls": []
+                }
+              ]
+            },
+            {
+              "id": "app/main.py",
+              "name": "main.py",
+              "kind": "file",
+              "role": "entry",
+              "file": "app/main.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "app/main.py.lifespan",
+                  "name": "lifespan",
+                  "params": [
+                    {
+                      "name": "_",
+                      "type": "FastAPI"
+                    }
+                  ],
+                  "line": 17,
+                  "calls": [
+                    {
+                      "line": 18,
+                      "to": [
+                        "app/db.py.prepare_database"
+                      ]
+                    },
+                    {
+                      "line": 19,
+                      "to": [
+                        "app/events.py.consume_stock_changes"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "app/main.py.as_dict",
+                  "name": "as_dict",
+                  "params": [
+                    {
+                      "name": "product",
+                      "type": "Product"
+                    }
+                  ],
+                  "returns": "dict",
+                  "line": 31,
+                  "calls": []
+                },
+                {
+                  "id": "app/main.py.list_products",
+                  "name": "list_products",
+                  "params": [],
+                  "returns": "list[dict]",
+                  "line": 36,
+                  "entry": [
+                    "GET /api/products"
+                  ],
+                  "calls": [
+                    {
+                      "line": 38,
+                      "reach": {
+                        "component": "catalog-db",
+                        "label": "scalars"
+                      }
+                    },
+                    {
+                      "line": 38,
+                      "to": [
+                        "app/main.py.as_dict"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "app/main.py.get_product",
+                  "name": "get_product",
+                  "params": [
+                    {
+                      "name": "sku",
+                      "type": "str"
+                    }
+                  ],
+                  "returns": "dict",
+                  "line": 42,
+                  "entry": [
+                    "GET /api/products/{sku}"
+                  ],
+                  "calls": [
+                    {
+                      "line": 43,
+                      "to": [
+                        "app/cache.py.read_product"
+                      ]
+                    },
+                    {
+                      "line": 47,
+                      "reach": {
+                        "component": "catalog-db",
+                        "label": "get"
+                      }
+                    },
+                    {
+                      "line": 50,
+                      "to": [
+                        "app/main.py.as_dict"
+                      ]
+                    },
+                    {
+                      "line": 51,
+                      "to": [
+                        "app/cache.py.write_product"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "app/main.py.change_price",
+                  "name": "change_price",
+                  "params": [
+                    {
+                      "name": "sku",
+                      "type": "str"
+                    },
+                    {
+                      "name": "change",
+                      "type": "PriceChange"
+                    }
+                  ],
+                  "returns": "dict",
+                  "line": 56,
+                  "entry": [
+                    "PUT /api/products/{sku}/price"
+                  ],
+                  "calls": [
+                    {
+                      "line": 58,
+                      "reach": {
+                        "component": "catalog-db",
+                        "label": "get"
+                      }
+                    },
+                    {
+                      "line": 63,
+                      "to": [
+                        "app/main.py.as_dict"
+                      ]
+                    },
+                    {
+                      "line": 64,
+                      "to": [
+                        "app/cache.py.forget_product"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "PriceChange",
+              "name": "PriceChange",
+              "kind": "class",
+              "role": "other",
+              "file": "app/main.py",
+              "line": 27,
+              "bases": [
+                {
+                  "name": "BaseModel"
+                }
+              ],
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "Base",
+              "name": "Base",
+              "kind": "class",
+              "role": "data",
+              "file": "app/models.py",
+              "line": 4,
+              "bases": [
+                {
+                  "name": "DeclarativeBase"
+                }
+              ],
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "Product",
+              "name": "Product",
+              "kind": "class",
+              "role": "data",
+              "file": "app/models.py",
+              "line": 8,
+              "bases": [
+                {
+                  "name": "Base",
+                  "unit": "Base"
+                }
+              ],
+              "methods": [],
+              "minor": "data"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

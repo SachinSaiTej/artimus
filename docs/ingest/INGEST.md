@@ -208,6 +208,21 @@ service that runs it, or to the queue for Celery beat. Each job keeps its timing
 - Not covered: Airflow DAGs, schedules created from data at run time, and one-off background tasks (they belong to the API that starts them).
 - Job traffic is tiny next to user traffic, so timers do not add load in the simulation.
 
+### Code map
+
+`ingest` also saves the classes, methods, and calls of each service in `metadata.codeMap`. The app
+uses it to zoom into a service and to show calls in order.
+
+- **Saved:** names, parameter names and types, return types, file and line, and which method calls which.
+- **Not saved:** source code, comments, and the values passed to a call.
+- **Roles** (entry point, business logic, data access, outside call) come from annotations and from
+  what a class does. If neither is clear, it is "Other".
+- **Several implementations** of an interface are all kept as possible targets.
+- **Test code** is left out.
+
+Exported files contain the code map. Share links never do. Designs made before this existed have
+none: run `ingest` again and import the file with **Update it**.
+
 ### Limits
 
 - **Only Python and Java.** Other languages are counted and reported; calls made

@@ -532,6 +532,10 @@
         "line": 16,
         "gaps": [],
         "entry": "reports",
+        "handler": {
+          "component": "reports",
+          "method": "reports/main.py.list_reports"
+        },
         "steps": [
           {
             "from": "reports",
@@ -557,6 +561,10 @@
         "line": 22,
         "gaps": [],
         "entry": "reports",
+        "handler": {
+          "component": "reports",
+          "method": "reports/main.py.request_digest"
+        },
         "steps": [
           {
             "from": "reports",
@@ -593,6 +601,10 @@
         "line": 11,
         "gaps": [],
         "entry": "reports-worker",
+        "handler": {
+          "component": "reports",
+          "method": "reports/tasks.py.send_digest"
+        },
         "steps": [
           {
             "from": "reports-worker",
@@ -614,6 +626,10 @@
         "gaps": [],
         "description": "Keep the exchange rates used in reports up to date.",
         "entry": "reports-timers",
+        "handler": {
+          "component": "reports",
+          "method": "reports/main.py.refresh_rates"
+        },
         "steps": [
           {
             "from": "reports-timers",
@@ -655,6 +671,10 @@
         "gaps": [],
         "description": "Remove reports older than 90 days.",
         "entry": "reports-timers",
+        "handler": {
+          "component": "reports",
+          "method": "reports/main.py.delete_old_reports"
+        },
         "steps": [
           {
             "from": "reports-timers",
@@ -687,6 +707,10 @@
         "line": 51,
         "gaps": [],
         "entry": "reports-timers",
+        "handler": {
+          "component": "reports",
+          "method": "reports/main.py.watch_status"
+        },
         "steps": [
           {
             "from": "reports-timers",
@@ -715,6 +739,10 @@
         "line": 7,
         "gaps": [],
         "entry": "reports-timers",
+        "handler": {
+          "component": "reports",
+          "method": "reports/tasks.py.send_digest"
+        },
         "steps": [
           {
             "from": "reports-timers",
@@ -742,6 +770,182 @@
           }
         ]
       }
-    ]
+    ],
+    "codeMap": {
+      "version": 1,
+      "services": [
+        {
+          "components": [
+            "reports",
+            "reports-worker",
+            "reports-timers"
+          ],
+          "language": "python",
+          "units": [
+            {
+              "id": "reports/main.py",
+              "name": "main.py",
+              "kind": "file",
+              "role": "entry",
+              "file": "reports/main.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "reports/main.py.list_reports",
+                  "name": "list_reports",
+                  "params": [],
+                  "line": 17,
+                  "entry": [
+                    "GET /reports"
+                  ],
+                  "calls": [
+                    {
+                      "line": 19,
+                      "reach": {
+                        "component": "postgresql",
+                        "label": "execute"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "reports/main.py.request_digest",
+                  "name": "request_digest",
+                  "params": [],
+                  "line": 23,
+                  "entry": [
+                    "POST /digest"
+                  ],
+                  "calls": [
+                    {
+                      "line": 24,
+                      "reach": {
+                        "component": "celery-queue",
+                        "label": "queue send_digest",
+                        "async": true,
+                        "next": [
+                          {
+                            "component": "reports",
+                            "method": "reports/tasks.py.send_digest"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "reports/main.py.refresh_rates",
+                  "name": "refresh_rates",
+                  "params": [],
+                  "line": 28,
+                  "entry": [
+                    "refresh_rates"
+                  ],
+                  "calls": [
+                    {
+                      "line": 30,
+                      "reach": {
+                        "component": "api-exchange-rates-io",
+                        "label": "GET /latest"
+                      }
+                    },
+                    {
+                      "line": 32,
+                      "reach": {
+                        "component": "postgresql",
+                        "label": "execute"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "reports/main.py.delete_old_reports",
+                  "name": "delete_old_reports",
+                  "params": [],
+                  "line": 35,
+                  "entry": [
+                    "delete_old_reports"
+                  ],
+                  "calls": [
+                    {
+                      "line": 38,
+                      "reach": {
+                        "component": "postgresql",
+                        "label": "execute"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "reports/main.py.start",
+                  "name": "start",
+                  "params": [],
+                  "line": 45,
+                  "calls": [
+                    {
+                      "line": 46,
+                      "gap": "scheduler.start()"
+                    },
+                    {
+                      "line": 47,
+                      "to": [
+                        "reports/main.py.watch_status"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "reports/main.py.watch_status",
+                  "name": "watch_status",
+                  "params": [],
+                  "line": 50,
+                  "entry": [
+                    "watch_status"
+                  ],
+                  "calls": [
+                    {
+                      "line": 52,
+                      "reach": {
+                        "component": "status-partner-io",
+                        "label": "GET /health"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "reports/tasks.py",
+              "name": "tasks.py",
+              "kind": "file",
+              "role": "entry",
+              "file": "reports/tasks.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "reports/tasks.py.send_digest",
+                  "name": "send_digest",
+                  "params": [],
+                  "line": 12,
+                  "entry": [
+                    "task send_digest",
+                    "send_digest"
+                  ],
+                  "calls": [
+                    {
+                      "line": 13,
+                      "reach": {
+                        "component": "api-mail-vendor-io",
+                        "label": "POST /send"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
   }
 }

@@ -449,6 +449,10 @@
         "line": 16,
         "gaps": [],
         "entry": "notifications",
+        "handler": {
+          "component": "notifications",
+          "method": "OrderListener.onOrder"
+        },
         "steps": [
           {
             "from": "notifications",
@@ -470,6 +474,10 @@
         "line": 10,
         "gaps": [],
         "entry": "orders",
+        "handler": {
+          "component": "orders",
+          "method": "orders/app/routes.py.read_order"
+        },
         "steps": [
           {
             "from": "orders",
@@ -495,6 +503,10 @@
         "line": 15,
         "gaps": [],
         "entry": "orders",
+        "handler": {
+          "component": "orders",
+          "method": "orders/app/routes.py.place_order"
+        },
         "steps": [
           {
             "from": "orders",
@@ -577,6 +589,10 @@
         "line": 20,
         "gaps": [],
         "entry": "orders",
+        "handler": {
+          "component": "orders",
+          "method": "orders/app/routes.py.live"
+        },
         "steps": []
       },
       {
@@ -589,6 +605,10 @@
         "line": 17,
         "gaps": [],
         "entry": "payments",
+        "handler": {
+          "component": "payments",
+          "method": "PaymentController.charge"
+        },
         "steps": [
           {
             "from": "payments",
@@ -616,6 +636,592 @@
           }
         ]
       }
-    ]
+    ],
+    "codeMap": {
+      "version": 1,
+      "services": [
+        {
+          "components": [
+            "notifications"
+          ],
+          "language": "java",
+          "units": [
+            {
+              "id": "OrderListener",
+              "name": "OrderListener",
+              "kind": "class",
+              "role": "entry",
+              "file": "notifications/src/main/java/shop/notifications/OrderListener.java",
+              "line": 9,
+              "methods": [
+                {
+                  "id": "OrderListener.OrderListener",
+                  "name": "OrderListener",
+                  "params": [
+                    {
+                      "name": "mail",
+                      "type": "JavaMailSender"
+                    }
+                  ],
+                  "line": 12,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "OrderListener.onOrder",
+                  "name": "onOrder",
+                  "params": [
+                    {
+                      "name": "order",
+                      "type": "String"
+                    }
+                  ],
+                  "line": 17,
+                  "entry": [
+                    "consume order-placed"
+                  ],
+                  "calls": [
+                    {
+                      "line": 20,
+                      "reach": {
+                        "component": "mail-server",
+                        "label": "send"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "components": [
+            "orders"
+          ],
+          "language": "python",
+          "units": [
+            {
+              "id": "orders/app/clients.py",
+              "name": "clients.py",
+              "kind": "file",
+              "role": "outside",
+              "file": "orders/app/clients.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "orders/app/clients.py.charge",
+                  "name": "charge",
+                  "params": [
+                    {
+                      "name": "order",
+                      "type": "dict"
+                    }
+                  ],
+                  "line": 8,
+                  "calls": [
+                    {
+                      "line": 9,
+                      "reach": {
+                        "component": "payments",
+                        "label": "POST /payments",
+                        "next": [
+                          {
+                            "component": "payments",
+                            "method": "PaymentController.charge"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "orders/app/db.py",
+              "name": "db.py",
+              "kind": "file",
+              "role": "logic",
+              "file": "orders/app/db.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "orders/app/db.py.get_session",
+                  "name": "get_session",
+                  "params": [],
+                  "line": 10,
+                  "calls": []
+                }
+              ]
+            },
+            {
+              "id": "orders/app/events.py",
+              "name": "events.py",
+              "kind": "file",
+              "role": "outside",
+              "file": "orders/app/events.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "orders/app/events.py.publish_placed",
+                  "name": "publish_placed",
+                  "params": [
+                    {
+                      "name": "order",
+                      "type": "dict"
+                    }
+                  ],
+                  "line": 8,
+                  "calls": [
+                    {
+                      "line": 9,
+                      "reach": {
+                        "component": "kafka",
+                        "label": "publish order-placed",
+                        "async": true,
+                        "next": [
+                          {
+                            "component": "notifications",
+                            "method": "OrderListener.onOrder"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "Base",
+              "name": "Base",
+              "kind": "class",
+              "role": "data",
+              "file": "orders/app/models.py",
+              "line": 4,
+              "bases": [
+                {
+                  "name": "DeclarativeBase"
+                }
+              ],
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "Order",
+              "name": "Order",
+              "kind": "class",
+              "role": "data",
+              "file": "orders/app/models.py",
+              "line": 8,
+              "bases": [
+                {
+                  "name": "Base",
+                  "unit": "Base"
+                }
+              ],
+              "methods": [],
+              "minor": "data"
+            },
+            {
+              "id": "orders/app/routes.py",
+              "name": "routes.py",
+              "kind": "file",
+              "role": "entry",
+              "file": "orders/app/routes.py",
+              "line": 1,
+              "methods": [
+                {
+                  "id": "orders/app/routes.py.read_order",
+                  "name": "read_order",
+                  "params": [
+                    {
+                      "name": "order_id",
+                      "type": "int"
+                    },
+                    {
+                      "name": "session",
+                      "type": "Session"
+                    }
+                  ],
+                  "line": 11,
+                  "entry": [
+                    "GET /api/orders/{order_id}"
+                  ],
+                  "calls": [
+                    {
+                      "line": 11,
+                      "to": [
+                        "orders/app/db.py.get_session"
+                      ]
+                    },
+                    {
+                      "line": 12,
+                      "to": [
+                        "OrderService.__init__"
+                      ]
+                    },
+                    {
+                      "line": 12,
+                      "to": [
+                        "OrderService.find"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "orders/app/routes.py.place_order",
+                  "name": "place_order",
+                  "params": [
+                    {
+                      "name": "order",
+                      "type": "dict"
+                    },
+                    {
+                      "name": "session",
+                      "type": "Session"
+                    }
+                  ],
+                  "line": 16,
+                  "entry": [
+                    "POST /api/orders"
+                  ],
+                  "calls": [
+                    {
+                      "line": 16,
+                      "to": [
+                        "orders/app/db.py.get_session"
+                      ]
+                    },
+                    {
+                      "line": 17,
+                      "to": [
+                        "OrderService.__init__"
+                      ]
+                    },
+                    {
+                      "line": 17,
+                      "to": [
+                        "OrderService.place"
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "orders/app/routes.py.live",
+                  "name": "live",
+                  "params": [],
+                  "line": 21,
+                  "entry": [
+                    "GET /api/orders/health/live"
+                  ],
+                  "calls": []
+                }
+              ]
+            },
+            {
+              "id": "OrderService",
+              "name": "OrderService",
+              "kind": "class",
+              "role": "data",
+              "file": "orders/app/service.py",
+              "line": 9,
+              "methods": [
+                {
+                  "id": "OrderService.__init__",
+                  "name": "__init__",
+                  "params": [
+                    {
+                      "name": "session",
+                      "type": "Session"
+                    }
+                  ],
+                  "line": 10,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "OrderService.find",
+                  "name": "find",
+                  "params": [
+                    {
+                      "name": "order_id",
+                      "type": "int"
+                    }
+                  ],
+                  "line": 13,
+                  "calls": [
+                    {
+                      "line": 14,
+                      "reach": {
+                        "component": "orders-db",
+                        "label": "execute"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "OrderService.place",
+                  "name": "place",
+                  "params": [
+                    {
+                      "name": "order",
+                      "type": "dict"
+                    }
+                  ],
+                  "line": 16,
+                  "calls": [
+                    {
+                      "line": 17,
+                      "to": [
+                        "orders/app/clients.py.charge"
+                      ]
+                    },
+                    {
+                      "line": 18,
+                      "reach": {
+                        "component": "orders-db",
+                        "label": "add"
+                      }
+                    },
+                    {
+                      "line": 20,
+                      "to": [
+                        "orders/app/events.py.publish_placed"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "components": [
+            "payments"
+          ],
+          "language": "java",
+          "units": [
+            {
+              "id": "Payment",
+              "name": "Payment",
+              "kind": "class",
+              "role": "logic",
+              "file": "payments/src/main/java/shop/payments/Payment.java",
+              "line": 6,
+              "methods": [
+                {
+                  "id": "Payment.id",
+                  "name": "id",
+                  "params": [],
+                  "returns": "Long",
+                  "line": 9,
+                  "calls": []
+                }
+              ]
+            },
+            {
+              "id": "PaymentController",
+              "name": "PaymentController",
+              "kind": "class",
+              "role": "entry",
+              "file": "payments/src/main/java/shop/payments/PaymentController.java",
+              "line": 10,
+              "methods": [
+                {
+                  "id": "PaymentController.PaymentController",
+                  "name": "PaymentController",
+                  "params": [
+                    {
+                      "name": "service",
+                      "type": "PaymentService"
+                    }
+                  ],
+                  "line": 13,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "PaymentController.charge",
+                  "name": "charge",
+                  "params": [
+                    {
+                      "name": "payment",
+                      "type": "Payment"
+                    }
+                  ],
+                  "returns": "Payment",
+                  "line": 18,
+                  "entry": [
+                    "POST /payments"
+                  ],
+                  "calls": [
+                    {
+                      "line": 19,
+                      "to": [
+                        "DefaultPaymentService.charge"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "PaymentRepository",
+              "name": "PaymentRepository",
+              "kind": "interface",
+              "role": "data",
+              "file": "payments/src/main/java/shop/payments/PaymentRepository.java",
+              "line": 5,
+              "bases": [
+                {
+                  "name": "JpaRepository"
+                }
+              ],
+              "methods": [
+                {
+                  "id": "PaymentRepository.findById",
+                  "name": "findById",
+                  "params": [],
+                  "line": 5,
+                  "inherited": true,
+                  "calls": [
+                    {
+                      "line": 5,
+                      "reach": {
+                        "component": "payments-mysql",
+                        "label": "findById"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "PaymentRepository.save",
+                  "name": "save",
+                  "params": [],
+                  "line": 5,
+                  "inherited": true,
+                  "calls": [
+                    {
+                      "line": 5,
+                      "reach": {
+                        "component": "payments-mysql",
+                        "label": "save"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "PaymentService",
+              "name": "PaymentService",
+              "kind": "interface",
+              "role": "logic",
+              "file": "payments/src/main/java/shop/payments/PaymentService.java",
+              "line": 5,
+              "methods": [
+                {
+                  "id": "PaymentService.charge",
+                  "name": "charge",
+                  "params": [
+                    {
+                      "name": "payment",
+                      "type": "Payment"
+                    }
+                  ],
+                  "returns": "Payment",
+                  "line": 6,
+                  "abstract": true,
+                  "calls": []
+                }
+              ]
+            },
+            {
+              "id": "DefaultPaymentService",
+              "name": "DefaultPaymentService",
+              "kind": "class",
+              "role": "logic",
+              "file": "payments/src/main/java/shop/payments/PaymentService.java",
+              "line": 10,
+              "bases": [
+                {
+                  "name": "PaymentService",
+                  "unit": "PaymentService"
+                }
+              ],
+              "methods": [
+                {
+                  "id": "DefaultPaymentService.DefaultPaymentService",
+                  "name": "DefaultPaymentService",
+                  "params": [
+                    {
+                      "name": "payments",
+                      "type": "PaymentRepository"
+                    }
+                  ],
+                  "line": 13,
+                  "minor": true,
+                  "calls": []
+                },
+                {
+                  "id": "DefaultPaymentService.charge",
+                  "name": "charge",
+                  "params": [
+                    {
+                      "name": "payment",
+                      "type": "Payment"
+                    }
+                  ],
+                  "returns": "Payment",
+                  "line": 18,
+                  "calls": [
+                    {
+                      "line": 19,
+                      "to": [
+                        "PaymentRepository.findById"
+                      ]
+                    },
+                    {
+                      "line": 19,
+                      "to": [
+                        "Payment.id"
+                      ]
+                    },
+                    {
+                      "line": 20,
+                      "to": [
+                        "PaymentRepository.save"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "PaymentsApplication",
+              "name": "PaymentsApplication",
+              "kind": "class",
+              "role": "other",
+              "file": "payments/src/main/java/shop/payments/PaymentsApplication.java",
+              "line": 7,
+              "methods": [
+                {
+                  "id": "PaymentsApplication.main",
+                  "name": "main",
+                  "params": [
+                    {
+                      "name": "args",
+                      "type": "String[]"
+                    }
+                  ],
+                  "line": 8,
+                  "calls": []
+                }
+              ],
+              "minor": "config"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

@@ -35,6 +35,9 @@ Open <http://127.0.0.1:5173>. Use this address, not `localhost`, which may not c
 3. Click the topic `order.placed` to see who publishes it and who consumes it.
 4. On the left, click **None**, then tick order, inventory, and payment to see only those three.
 5. Click `order-service`, then **Open this service**. The faded boxes are its neighbours; click one to go there.
+6. Go back to the project and double-click `order-service`. You see its classes; double-click one to
+   see its methods. Esc takes you back out.
+7. Click `POST /api/orders` again, then **Show calls in order**, for every call across all services.
 
 ### 2. Import the files yourself
 

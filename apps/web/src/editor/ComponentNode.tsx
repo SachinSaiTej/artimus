@@ -1,6 +1,6 @@
 /** React Flow custom node: an AAL component rendered with its type icon + name. */
 import { Handle, Position, type NodeProps } from '@xyflow/react'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, ZoomIn } from 'lucide-react'
 import { getComponentTypeDef } from '@artimus/aal-spec'
 import { getPresentation } from './presentation'
 import { STATUS_COLOR, formatUtilization } from './sim-view'
@@ -108,6 +108,7 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
         </span>
       </span>
       {data.neighbour && <OpenButton name={data.neighbour.name} onOpen={data.neighbour.open} />}
+      {data.zoom && !data.neighbour && <OpenButton name={data.name} onOpen={data.zoom} zoom />}
       {outage ? (
         <span
           style={{
@@ -151,20 +152,21 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
   )
 }
 
-function OpenButton({ name, onOpen }: { name: string; onOpen: () => void }) {
+function OpenButton({ name, onOpen, zoom }: { name: string; onOpen: () => void; zoom?: boolean }) {
+  const label = zoom ? `Zoom into ${name}` : `Open ${name}`
   return (
     <button
       type="button"
       className="nodrag"
-      title={`Open ${name}`}
-      aria-label={`Open ${name}`}
+      title={zoom ? `${label}: its classes and methods` : label}
+      aria-label={label}
       onClick={(e) => {
         e.stopPropagation()
         onOpen()
       }}
       style={{ display: 'grid', placeItems: 'center', width: 24, height: 24, marginLeft: 'auto', flexShrink: 0, border: 'none', borderRadius: 6, background: 'transparent', color: 'var(--color-accent)', cursor: 'pointer' }}
     >
-      <ArrowUpRight size={15} />
+      {zoom ? <ZoomIn size={14} /> : <ArrowUpRight size={15} />}
     </button>
   )
 }

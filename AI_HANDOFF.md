@@ -129,7 +129,7 @@ Explicitly **deferred** (not bugs, not TODOs to silently pick up):
 
 > **Superseded (2026-12-23):** the decided plan is `ARTIMUS_MASTER_CHECKLIST.md`
 > PART M (M8–M13). M8–M11 are owner-verified and on `main`
-> (2026-12-30). M13 (§40, HLD→LLD zoom) is next; M12 (§39, AI)
+> (2026-12-30). M13 (§40, HLD→LLD zoom) is owner-verified and on `main` too; M12 (§39, AI)
 > comes after it. The
 > list below is kept for context.
 
