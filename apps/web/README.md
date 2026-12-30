@@ -12,5 +12,6 @@ npm run dev       # from repo root → http://127.0.0.1:5173
 npm run verify    # boundaries + typecheck + tests
 ```
 
-`src/app/` shell, dashboard, router · `src/editor/` editor + simulation UI ·
+`src/app/` shell, dashboard, router, camera between levels · `src/editor/` editor + simulation UI ·
+`src/project/` all services of a project · `src/code/` classes, methods, calls in order ·
 `src/persistence/` repository seam · `src/assets/` bundled sample AAL.

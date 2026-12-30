@@ -5,7 +5,8 @@
 > **A flight simulator for system design: Design it. Load it. Break it. Explain it.**
 
 Artimus lets you draw a system, send traffic through it, break parts of it, and see what happens
-and why. It can also read an existing Python or Java codebase and draw the system for you.
+and why. It can also read an existing Python or Java codebase, draw the system for you, and let you
+zoom from the whole system down to a single method.
 
 Everything runs on your computer. There is no account and no server, and no AI is used. Your
 designs are stored in your browser.
@@ -39,6 +40,8 @@ Open <http://127.0.0.1:5173>. Use this address, not `localhost`, which may not c
    see its methods. Esc takes you back out.
 7. Click `POST /api/orders` again, then **Show calls in order**, for every call across all services.
 
+![Inside order-service: its classes by role, and what they call](docs/images/code-view.png)
+
 ### 2. Import the files yourself
 
 1. Go back to **Projects** and create a new project with **+**.
@@ -71,6 +74,9 @@ Then use **Import JSON**. For several services, run it once per repository and i
 files into one project. Files saved directly in the `artimus` folder like this are ignored by git.
 [More about reading code](docs/ingest/INGEST.md)
 
+Double-click a service to look inside it. To open line numbers in VS Code, click **Set the folder**
+at the bottom right and enter the folder you ran `ingest` on.
+
 ## Learn AAL
 
 Every design is a readable JSON file in **AAL**, the Artimus Architecture Language.
@@ -86,8 +92,8 @@ afterwards.
 |---|---|---|
 | 1. Design and simulate | Draw a system, load it, break it, understand the result | Done |
 | 2. Understand code | Turn repositories into diagrams, and trace APIs and events across services | Done |
-| 4. Deep code view | Zoom from the whole system down to classes and methods | Next |
-| 3. AI assistance | Generate, explain, and review designs, with every change checked and approved by you | Later |
+| 4. Deep code view | Zoom from the whole system down to classes and methods | Done; showing what a change affects comes later |
+| 3. AI assistance | Generate, explain, and review designs, with every change checked and approved by you | Next |
 
 [The full vision and roadmap](docs/VISION_AND_ROADMAP.md)
 
@@ -107,6 +113,7 @@ clicked, what you expected, and what happened. If a diagram made from code is wr
 | The page does not open | Use `http://127.0.0.1:5173`, not `localhost` |
 | Install or build fails | Check that `node --version` shows 22.12 or a newer 22 |
 | Import is refused | The message names the problem; see [Fixing errors](LEARNME.md#8-fixing-errors) |
+| A service has no zoom button | Only designs made from Python or Java have one. If yours was made before zooming existed, run `ingest` again, import the file, and choose **Update it** |
 | `ingest` finds nothing | It reads Python, Java, docker-compose, Kubernetes, and Terraform only |
 
 ## All documents

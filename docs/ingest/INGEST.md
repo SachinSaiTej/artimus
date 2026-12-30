@@ -213,6 +213,18 @@ service that runs it, or to the queue for Celery beat. Each job keeps its timing
 `ingest` also saves the classes, methods, and calls of each service in `metadata.codeMap`. The app
 uses it to zoom into a service and to show calls in order.
 
+```
+metadata.codeMap
+  version    1
+  services[]   components  the diagram components this code runs as
+    units[]    name, kind (class, interface, enum, record, file), role, file, line, bases
+      methods[]  name, params, returns, line, entry (APIs, topics, jobs it handles)
+        calls[]    line, and one of: to (methods), reach (another component), gap (not followed)
+```
+
+The exact fields are in `packages/aal-spec/src/code-map.ts`. A part that is malformed is ignored when
+the file is opened; the rest still works.
+
 - **Saved:** names, parameter names and types, return types, file and line, and which method calls which.
 - **Not saved:** source code, comments, and the values passed to a call.
 - **Roles** (entry point, business logic, data access, outside call) come from annotations and from
