@@ -20,12 +20,20 @@ import {
   LayoutTemplate,
   Target,
   Workflow,
+  Download,
+  RotateCcw,
 } from 'lucide-react'
 import { parseAalText } from '../persistence/io'
 import sampleAal from '../assets/ecommerce-checkout.aal.json'
 import { TEMPLATES, type TemplateInfo } from './templates'
 import { loadSampleProject, SAMPLE_PROJECT } from './sample-project'
 import { ReimportDialog } from './ReimportDialog'
+import { count, RestoreDialog } from './RestoreDialog'
+import { pickJsonFile } from './pick-file'
+import { CommandButton, CommandPalette } from '../commands/CommandPalette'
+import { openCommands, type Command } from '../commands/commands'
+import { backupFileName, planRestore, readBackup, workspaceToAdd, writeBackup, type Backup, type RestorePlan } from '../persistence/backup'
+import { downloadTextFile } from '../editor/download'
 import { existingFor, updateFromImport } from '../persistence/reimport'
 import type { AalDocument } from '@artimus/aal-spec'
 import { TemplateGallery } from './TemplateGallery'
@@ -56,6 +64,9 @@ export function Dashboard({
   const [showChallenges, setShowChallenges] = useState(false)
   /** Imported documents that wait for an answer, because some are already in the project. */
   const [waiting, setWaiting] = useState<{ projectId: string; imported: Imported[]; names: string[] } | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  /** A backup file that was read and waits for an answer. */
+  const [restoring, setRestoring] = useState<{ backup: Backup; plan: RestorePlan } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const selected = projects.find((p) => p.id === selectedId) ?? null
@@ -195,6 +206,52 @@ export function Dashboard({
       .finally(() => setWaiting(null))
   }
 
+  // --- Backup and restore ---
+  const backUp = async () => {
+    setError(null)
+    setNotice(null)
+    const workspace = await repo.readWorkspace()
+    downloadTextFile(backupFileName(), writeBackup(workspace))
+    setNotice(`Backed up ${count(workspace.projects.length, 'project')} and ${count(workspace.architectures.length, 'design')}. Keep the file somewhere safe: it holds everything, including code details.`)
+  }
+  const openBackup = async (file: File) => {
+    setError(null)
+    setNotice(null)
+    const result = readBackup(await file.text())
+    if (!result.ok) {
+      setError(`Restore failed, nothing was added. ${result.error}`)
+      return
+    }
+    setRestoring({ backup: result.backup, plan: planRestore(await repo.readWorkspace(), result.backup.workspace) })
+  }
+  const restore = async (includeCopies: boolean) => {
+    if (!restoring) return
+    try {
+      const added = workspaceToAdd(restoring.backup.workspace, restoring.plan, includeCopies)
+      await repo.addToWorkspace(added)
+      const archived = added.projects.filter((p) => p.archived).length
+      setNotice(`Restored ${count(added.projects.length, 'project')} and ${count(added.architectures.length, 'design')}.${archived > 0 ? ` ${archived} archived: use Show archived to see them.` : ''}`)
+      await loadProjects(added.projects.find((p) => !p.archived)?.id)
+    } catch (e) {
+      setError(`Restore failed, nothing was added. ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setRestoring(null)
+    }
+  }
+  const backUpFailed = (e: unknown) => setError(`Backup failed. ${String(e)}`)
+  const commands = (): Command[] => [
+    ...(selected
+      ? [
+          { id: 'template', group: 'Do', label: 'Start from a template', hint: selected.name, run: () => setShowTemplates(true) },
+          { id: 'challenge', group: 'Do', label: 'Start a challenge', hint: selected.name, run: () => setShowChallenges(true) },
+          { id: 'import', group: 'Do', label: 'Import JSON', hint: selected.name, keywords: 'aal file', run: () => fileInputRef.current?.click() },
+        ]
+      : []),
+    { id: 'backup', group: 'Do', label: 'Back up everything', keywords: 'download save export', run: () => void backUp().catch(backUpFailed) },
+    { id: 'restore', group: 'Do', label: 'Restore a backup', run: pickBackup },
+  ]
+  const pickBackup = () => pickJsonFile((file) => void openBackup(file).catch((e) => setError(String(e))))
+
   return (
     <div
       style={{
@@ -221,6 +278,14 @@ export function Dashboard({
         <Boxes size={19} color="var(--color-accent)" />
         <span style={{ fontSize: 15, fontWeight: 700 }}>Artimus</span>
         <span style={{ fontSize: 12, color: 'var(--color-subtle)' }}>System Design Studio</span>
+        <div style={{ flex: 1 }} />
+        <CommandButton />
+        <button type="button" onClick={() => void backUp().catch(backUpFailed)} title="Download everything in this browser as one file" style={headerButton}>
+          <Download size={14} /> Back up
+        </button>
+        <button type="button" onClick={pickBackup} title="Add the projects from a backup file" style={headerButton}>
+          <RotateCcw size={14} /> Restore
+        </button>
       </header>
 
       {error && (
@@ -234,6 +299,12 @@ export function Dashboard({
           }}
         >
           {error}
+        </div>
+      )}
+
+      {notice && (
+        <div role="status" style={{ padding: '8px 18px', background: 'rgba(52,211,153,.1)', color: '#34d399', fontSize: 12.5, borderBottom: '1px solid var(--color-line)' }}>
+          {notice}
         </div>
       )}
 
@@ -299,6 +370,8 @@ export function Dashboard({
           onCancel={() => setWaiting(null)}
         />
       )}
+      <CommandPalette commands={commands} more={() => openCommands(repo, { openArchitecture: onOpenArchitecture, openProject: onOpenProject })} />
+      {restoring && <RestoreDialog backup={restoring.backup} plan={restoring.plan} onRestore={restore} onCancel={() => setRestoring(null)} />}
       {showChallenges && (
         <ChallengeGallery
           challenges={CHALLENGES}
@@ -310,6 +383,21 @@ export function Dashboard({
       )}
     </div>
   )
+}
+
+const headerButton: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+  padding: '6px 11px',
+  borderRadius: 8,
+  border: '1px solid var(--color-line)',
+  background: 'var(--color-surface)',
+  color: 'var(--color-muted)',
+  fontFamily: 'var(--font-sans)',
+  fontSize: 12.5,
+  fontWeight: 600,
+  cursor: 'pointer',
 }
 
 /* --------------------------------- Projects -------------------------------- */

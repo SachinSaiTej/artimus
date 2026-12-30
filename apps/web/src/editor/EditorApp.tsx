@@ -17,6 +17,7 @@ import {
   checkAalDocument,
   componentChangeSets,
   createComponent,
+  getComponentTypeDef,
   diffDocuments,
   readFlows,
   type AalCommand,
@@ -37,8 +38,14 @@ import type {
   ArtimusRepository,
   SimulationRun,
 } from '../persistence/repository'
-import { Canvas } from './Canvas'
+import { Canvas, type CanvasHandle } from './Canvas'
 import { Palette } from './Palette'
+import { PALETTE_GROUPS } from './presentation'
+import { CalculatorDialog } from './CalculatorDialog'
+import { DEFAULT_ESTIMATE } from './estimate'
+import { decisionSummary } from './decision'
+import { CommandPalette } from '../commands/CommandPalette'
+import { openCommands, type Command } from '../commands/commands'
 import { EditorTopBar, type SaveState } from './TopBar'
 import {
   Inspector,
@@ -156,6 +163,10 @@ export function EditorApp({
   const [stochDuration, setStochDuration] = useState(60)
   const [stochRunKey, setStochRunKey] = useState<string | null>(null)
   const stochRunRef = useRef<StochasticRun | null>(null)
+
+  const [calculating, setCalculating] = useState(false)
+  const [estimateInput, setEstimateInput] = useState(DEFAULT_ESTIMATE)
+  const canvasRef = useRef<CanvasHandle>(null)
 
   // Snapshots (version history).
   const [showVersions, setShowVersions] = useState(false)
@@ -764,7 +775,12 @@ export function EditorApp({
   // --- Inspector edits ---
   const handleComponentChange = useCallback(
     (id: string, patch: ComponentPatch) => {
-      if (!dispatch({ op: 'updateComponent', id, patch })) return
+      const next = dispatch({ op: 'updateComponent', id, patch })
+      if (!next) return
+      if (patch.metadata) {
+        const decision = decisionSummary(next.components.find((c) => c.id === id)?.metadata ?? {})
+        setNodes((ns: ComponentNode[]) => ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, decision } } : n)))
+      }
       if (patch.name !== undefined) {
         setNodes((ns: ComponentNode[]) =>
           ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, name: patch.name! } } : n)),
@@ -1026,6 +1042,78 @@ export function EditorApp({
   const canUndo = useMemo(() => histCanUndo(historyRef.current), [historyVersion])
   const canRedo = useMemo(() => histCanRedo(historyRef.current), [historyVersion])
 
+  /** Built when the palette opens, so it always fits the design as it is now. */
+  const commands = (): Command[] => {
+    const doc = docRef.current
+    if (!doc) return []
+    const action = (label: string, run: () => void, hint?: string, keywords?: string): Command => ({ id: `do:${label}`, group: 'Do', label, hint, keywords, run })
+    const away = shared
+      ? []
+      : [
+          action('All projects', () => void leaveFor(onBack), undefined, 'dashboard home back'),
+          ...(siblings && onOpenProject ? [action('Show the whole project', () => void leaveFor(() => onOpenProject(projectIdRef.current)))] : []),
+        ]
+    if (code) return [action('Back to the diagram', () => onCode?.(null)), ...away]
+
+    const edits: Command[] = readOnly
+      ? []
+      : [
+          ...(saveState === 'dirty' || saveState === 'error' ? [action('Save', () => void handleSave())] : []),
+          ...(canUndo ? [action('Undo', doUndo, '⌘Z')] : []),
+          ...(canRedo ? [action('Redo', doRedo, '⇧⌘Z')] : []),
+          action('Auto-layout', () => canvasRef.current?.autoLayout(), undefined, 'arrange tidy'),
+          action(showVersions ? 'Hide snapshots' : 'Show snapshots', toggleSnapshots, undefined, 'version history'),
+        ]
+    return [
+      mode === 'simulate' ? action(readOnly ? 'View the design' : 'Edit the design', () => setMode('edit')) : action('Simulate', () => setMode('simulate'), undefined, 'run load test break'),
+      action('Calculator', () => setCalculating(true), undefined, 'estimate back of the envelope qps storage bandwidth'),
+      ...edits,
+      action('Export AAL JSON', () => void handleExport('json'), undefined, 'download file'),
+      action('Export PNG image', () => void handleExport('png'), undefined, 'download picture'),
+      action('Export SVG image', () => void handleExport('svg'), undefined, 'download picture'),
+      ...away,
+      ...doc.components.map((c): Command => ({
+        id: `go:${c.id}`,
+        group: 'Go to',
+        label: c.name,
+        hint: getComponentTypeDef(c.type)?.label ?? c.type,
+        run: () => {
+          focusEntity(c.id)
+          canvasRef.current?.show(c.id)
+        },
+      })),
+      ...flows.map((f): Command => ({
+        id: `path:${f.id}`,
+        group: 'Path',
+        label: f.name,
+        hint: inView('jobs')(f) ? 'Job' : 'API',
+        run: () => {
+          setFlowView(inView('jobs')(f) ? 'jobs' : 'apis')
+          setFlowId(f.id)
+        },
+      })),
+      ...(readOnly
+        ? []
+        : PALETTE_GROUPS.flatMap((group) =>
+            group.items.map((item): Command => ({ id: `add:${item.type}`, group: 'Add', label: item.label, hint: group.label, keywords: 'new component', run: () => addInTheMiddle(item.type) })),
+          )),
+    ]
+  }
+  const addInTheMiddle = (type: string) => {
+    const middle = canvasRef.current?.center() ?? { x: 0, y: 0 }
+    const position = { x: Math.round(middle.x) - 90, y: Math.round(middle.y) - 28 }
+    // Several in a row must not hide each other.
+    while (nodesRef.current.some((n) => Math.abs(n.position.x - position.x) < 20 && Math.abs(n.position.y - position.y) < 20)) {
+      position.x += 28
+      position.y += 28
+    }
+    handleAddComponent(type, position)
+  }
+  const destinations = {
+    openArchitecture: (id: string) => void leaveFor(() => onOpenArchitecture(id)),
+    openProject: (id: string) => void leaveFor(() => onOpenProject?.(id)),
+  }
+
   if (status !== 'ready') {
     return (
       <Frame
@@ -1114,6 +1202,7 @@ export function EditorApp({
         )}
         <ReactFlowProvider>
           <Canvas
+            handle={canvasRef}
             nodes={shownNodes}
             edges={shownEdges}
             onNodesChange={handleNodesChange}
@@ -1149,6 +1238,7 @@ export function EditorApp({
             labelFor={labelFor}
             onEntryChange={setSimEntry}
             onRateChange={setSimRate}
+            onOpenCalculator={() => setCalculating(true)}
             onRun={simEngine === 'stochastic' ? runStochasticNow : runSimulation}
             engine={simEngine}
             onEngineChange={setSimEngine}
@@ -1179,6 +1269,7 @@ export function EditorApp({
             onComponentChange={handleComponentChange}
             onConnectionChange={handleConnectionChange}
             onFocusEntity={focusEntity}
+            onOpenCalculator={() => setCalculating(true)}
             challenge={challenge !== undefined}
             readOnly={readOnly}
           />
@@ -1200,11 +1291,29 @@ export function EditorApp({
       </div>
     </Frame>
   )
-  if (readOnly || !onCode) return page
+  const overlays = (
+    <>
+      <CommandPalette commands={commands} more={shared ? undefined : () => openCommands(repo, destinations, architectureId)} />
+      {calculating && (
+        <CalculatorDialog
+          input={estimateInput}
+          onChange={setEstimateInput}
+          onSimulate={(rate) => {
+            setSimRate(rate)
+            setMode('simulate')
+            setCalculating(false)
+          }}
+          onClose={() => setCalculating(false)}
+        />
+      )}
+    </>
+  )
+  if (readOnly || !onCode) return <>{page}{overlays}</>
   return (
     <SourceLinksProvider architecture={architectureId} nameOf={(id) => siblings?.architectures.find((a) => a.id === id)?.name ?? archName}>
       <div inert={code !== undefined} style={{ display: 'contents' }}>{page}</div>
       {code && codeSources && <CodeView at={code} sources={codeSources.sources} graph={codeSources.graph} root="System" onGo={onCode} />}
+      {overlays}
     </SourceLinksProvider>
   )
 }

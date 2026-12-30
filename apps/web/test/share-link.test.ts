@@ -62,6 +62,17 @@ describe('share links', () => {
     expect(await readShareLink(payloadOf(link.url))).toEqual(fromCode)
   })
 
+  it('shares decision notes only when asked to', async () => {
+    const decision = { reason: 'Needs transactions' }
+    const doc = { ...fromCode, components: fromCode.components.map((c) => ({ ...c, metadata: { ...c.metadata, decision } })) }
+    for (const includeCode of [true, false]) {
+      const without = await readShareLink(payloadOf((await createShareLink(doc, { baseUrl, includeCode })).url))
+      expect(JSON.stringify(without)).not.toContain('Needs transactions')
+      const withNotes = await readShareLink(payloadOf((await createShareLink(doc, { baseUrl, includeCode, includeDecisions: true })).url))
+      expect(withNotes.components.map((c) => c.metadata.decision)).toEqual([decision, decision])
+    }
+  })
+
   it('never puts classes and methods into a link', async () => {
     const doc = { ...fromCode, metadata: { ...fromCode.metadata, codeMap: { version: 1, services: [{ components: ['api'], language: 'java', units: [] }] } } }
     for (const includeCode of [true, false]) {

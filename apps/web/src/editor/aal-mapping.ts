@@ -12,6 +12,7 @@ import {
   type ConnectionType,
 } from '@artimus/aal-spec'
 import { MarkerType, type Edge, type Node } from '@xyflow/react'
+import { decisionSummary } from './decision'
 import { readIngest, readSchedules } from './provenance'
 
 export interface ComponentNodeData extends Record<string, unknown> {
@@ -39,11 +40,14 @@ export interface ComponentNodeData extends Record<string, unknown> {
   unused?: boolean
   /** What it starts on a clock: `every 5 minutes`, or `3 jobs`. */
   schedule?: string
+  /** The author's note on why it is there. */
+  decision?: string
 }
 export type ComponentNode = Node<ComponentNodeData, 'component'>
 
 export function componentToNode(component: AalComponent): ComponentNode {
   const schedules = readSchedules(component.metadata)
+  const decision = decisionSummary(component.metadata)
   return {
     id: component.id,
     type: 'component',
@@ -54,6 +58,7 @@ export function componentToNode(component: AalComponent): ComponentNode {
       invalid: false,
       ...(readIngest(component.metadata)?.stale ? { stale: true } : {}),
       ...(schedules.length ? { schedule: schedules.length === 1 ? schedules[0]!.timing : `${schedules.length} jobs` } : {}),
+      ...(decision ? { decision } : {}),
     },
   }
 }

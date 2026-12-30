@@ -18,6 +18,7 @@ import {
   Workflow,
 } from 'lucide-react'
 import type { AalDocument } from '@artimus/aal-spec'
+import { CommandButton } from '../commands/CommandPalette'
 import { ShareMenu } from '../share/ShareMenu'
 import { ExportMenu, type ExportFormat } from './ExportMenu'
 import type { FlowView } from './ApisPanel'
@@ -149,6 +150,7 @@ export function EditorTopBar({
 
       <div style={{ flex: 1 }} />
 
+      <CommandButton />
       <ModeToggle mode={mode} onModeChange={onModeChange} readOnly={readOnly} />
 
       {!readOnly && (

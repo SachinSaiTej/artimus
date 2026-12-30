@@ -16,6 +16,7 @@ import {
   type ProjectViewSettings,
   type SaveSimulationRunInput,
   type SimulationRun,
+  type Workspace,
 } from './repository'
 import {
   ARCHITECTURE_PREFIX,
@@ -210,6 +211,26 @@ export class InMemoryRepository implements ArtimusRepository {
     }
   }
 
+  async readWorkspace(): Promise<Workspace> {
+    return clone({
+      projects: [...this.projects.values()],
+      architectures: [...this.architectures.values()],
+      versions: [...this.versions.values()],
+      simulationRuns: [...this.runs.values()],
+    })
+  }
+
+  async addToWorkspace(workspace: Workspace): Promise<void> {
+    const { projects, architectures, versions, simulationRuns } = clone(workspace)
+    const next = {
+      projects: withAdded(this.projects, projects),
+      architectures: withAdded(this.architectures, architectures),
+      versions: withAdded(this.versions, versions),
+      runs: withAdded(this.runs, simulationRuns),
+    }
+    Object.assign(this, next)
+  }
+
   private requireProject(id: string): Project {
     const project = this.projects.get(id)
     if (!project) throw new NotFoundError('Project', id)
@@ -221,4 +242,13 @@ export class InMemoryRepository implements ArtimusRepository {
     if (!architecture) throw new NotFoundError('Architecture', id)
     return architecture
   }
+}
+
+function withAdded<T extends { id: string }>(stored: ReadonlyMap<string, T>, added: readonly T[]): Map<string, T> {
+  const next = new Map(stored)
+  for (const item of added) {
+    if (next.has(item.id)) throw new Error(`Already stored: ${item.id}`)
+    next.set(item.id, item)
+  }
+  return next
 }

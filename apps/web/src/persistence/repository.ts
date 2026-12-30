@@ -94,6 +94,14 @@ export interface ListProjectsOptions {
   includeArchived?: boolean
 }
 
+/** Everything the repository holds, exactly as stored: archived projects, snapshots, and saved runs too. */
+export interface Workspace {
+  projects: Project[]
+  architectures: Architecture[]
+  versions: ArchitectureVersion[]
+  simulationRuns: SimulationRun[]
+}
+
 /** Thrown when an operation targets an entity that does not exist. */
 export class NotFoundError extends Error {
   constructor(entity: string, id: string) {
@@ -136,4 +144,12 @@ export interface ArtimusRepository {
   listSimulationRuns(architectureId: string): Promise<SimulationRun[]>
   deleteSimulationRun(runId: string): Promise<void>
   clearSimulationRuns(architectureId: string): Promise<void>
+
+  // --- Everything at once (backup and restore) ---
+  readWorkspace(): Promise<Workspace>
+  /**
+   * Adds entities with the ids and dates they come with. All or nothing: when an
+   * id is taken or a write fails, nothing is added. Never replaces anything.
+   */
+  addToWorkspace(workspace: Workspace): Promise<void>
 }

@@ -43,7 +43,7 @@ test('add a component from the palette, connect it, save, and it survives reload
   await expect(edges(page)).toHaveCount(SAMPLE_CONNECTION_COUNT + 1)
 
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved')).toBeVisible()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
 
   await page.reload()
   await expect(nodes(page)).toHaveCount(SAMPLE_COMPONENT_COUNT + 1)

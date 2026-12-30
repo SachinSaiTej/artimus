@@ -52,6 +52,9 @@ layout styling. Any renderer or provider mapping sits on top of it.
 }
 ```
 
+A component's `metadata.decision` holds the author's decision note: `reason`, `alternatives`, and
+`tradeoffs`, all optional text.
+
 `components`, `connections`, `groups`, `scenarios`, and `metadata` all default to
 empty when omitted, so the minimal valid document is just `aalVersion` + `system`.
 

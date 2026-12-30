@@ -89,8 +89,8 @@ makes a design something you can test before building it, and keeps it connected
 afterwards.
 
 Today you can design and simulate systems, turn repositories into diagrams, and zoom from a whole
-company's services down to one method. One step is left, and it comes last: **AI integration**, to
-generate, explain, and review designs, with every change checked and approved by you.
+company's services down to one method. More realistic simulation, regions, and insight into code come
+next. **AI integration** comes last, with every change checked and approved by you.
 
 [The full vision](docs/VISION.md) · [What is planned for AI](docs/AI_INTEGRATION.md)
 
@@ -99,7 +99,9 @@ generate, explain, and review designs, with every change checked and approved by
 - Simulation results are estimates for comparing designs, not predictions for production.
   [How it calculates](docs/simulation/SIMULATION_MODEL.md)
 - Costs are rough, based on AWS list prices.
-- Designs live in one browser. Clearing its site data deletes them; use **Export** to keep a copy.
+- Designs live in one browser. Clearing its site data deletes them; use **Back up** on the start page to
+  keep a copy of everything, and **Restore** to bring it back, also in another browser.
+- Press **⌘K** (Ctrl K) anywhere to find a component, run an action, or open another design.
 - Share links only open on your own computer until Artimus is hosted somewhere.
 
 **Something wrong?** [Open an issue](https://github.com/SachinSaiTej/artimus/issues) with what you
@@ -121,7 +123,7 @@ clicked, what you expected, and what happened. If a diagram made from code is wr
 | See every feature | [docs/FEATURES.md](docs/FEATURES.md) |
 | Know why it exists and where it is going | [docs/VISION.md](docs/VISION.md) |
 | Read the product requirements | [docs/PRD.md](docs/PRD.md) |
-| See what is left to build | [docs/AI_INTEGRATION.md](docs/AI_INTEGRATION.md) |
+| See what comes next | [docs/VISION.md](docs/VISION.md#what-comes-next) · [AI](docs/AI_INTEGRATION.md) |
 | Turn code into diagrams | [docs/ingest/INGEST.md](docs/ingest/INGEST.md) |
 | Look up an AAL field, type, or rule | [Specification](docs/aal/AAL_SPECIFICATION.md) · [Component types](docs/aal/COMPONENT_CATALOGUE.md) · [Validation rules](docs/aal/VALIDATION_RULES.md) |
 | Understand the simulation | [docs/simulation/SIMULATION_MODEL.md](docs/simulation/SIMULATION_MODEL.md) |

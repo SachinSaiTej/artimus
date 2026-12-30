@@ -1,9 +1,11 @@
 /**
  * What a share link leaves out by default: file paths, line numbers, code evidence,
  * queries, function names, descriptions from the code, and any metadata we do not know. Only listed fields stay, so a field added later is
- * private until someone decides otherwise. Component and API names stay.
+ * private until someone decides otherwise. Component and API names stay, and decision
+ * notes too: whether those are shared is asked separately (`withoutDecisions`).
  */
 import { readFlows, type AalDocument } from '@artimus/aal-spec'
+import { readDecision } from '../editor/decision'
 import { readIngest, readSchedules } from '../editor/provenance'
 
 type Metadata = Record<string, unknown>
@@ -26,6 +28,18 @@ export function withoutCodeMap(doc: AalDocument): AalDocument {
   return { ...doc, metadata }
 }
 
+/** Decision notes are often written for oneself, so sharing them is a separate choice. */
+export function withoutDecisions(doc: AalDocument): AalDocument {
+  return {
+    ...doc,
+    components: doc.components.map((c) => {
+      const { decision: _decision, ...metadata } = c.metadata
+      void _decision
+      return { ...c, metadata }
+    }),
+  }
+}
+
 export function withoutCodeDetails(doc: AalDocument): AalDocument {
   const { challenge } = doc.metadata
   const flows = readFlows(doc).map(({ kind, name, method, path, timing, entry, gaps, steps }, index) => ({
@@ -42,7 +56,10 @@ export function withoutCodeDetails(doc: AalDocument): AalDocument {
   }))
   return {
     ...doc,
-    components: doc.components.map((c) => ({ ...c, metadata: entityMetadata(c.metadata) })),
+    components: doc.components.map((c) => {
+      const decision = readDecision(c.metadata)
+      return { ...c, metadata: { ...entityMetadata(c.metadata), ...(decision ? { decision } : {}) } }
+    }),
     connections: doc.connections.map((c) => ({ ...c, metadata: entityMetadata(c.metadata) })),
     groups: doc.groups.map((g) => ({ ...g, metadata: {} })),
     scenarios: doc.scenarios.map((s) => ({ ...s, metadata: {} })),

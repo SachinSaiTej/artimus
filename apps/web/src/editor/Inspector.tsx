@@ -14,11 +14,12 @@ import {
   type ValidationIssue,
 } from '@artimus/aal-spec'
 import { CIRCUIT_BREAKER_DEFAULTS, DEFAULT_RETRY_BACKOFF_MS } from '@artimus/simulation-engine'
-import { AlertTriangle, CircleAlert, CheckCircle2 } from 'lucide-react'
+import { AlertTriangle, Calculator, CircleAlert, CheckCircle2 } from 'lucide-react'
 import { CATEGORY_PRESENTATION, getPresentation } from './presentation'
+import { DECISION_FIELDS, readDecision, withDecisionField } from './decision'
 import { readIngest, readSchedules } from './provenance'
 
-export type ComponentPatch = { name?: string; config?: Record<string, number | undefined> }
+export type ComponentPatch = { name?: string; config?: Record<string, number | undefined>; metadata?: Record<string, unknown> }
 export type ConnectionPatch = {
   type?: ConnectionType
   protocol?: string | undefined
@@ -38,6 +39,7 @@ export function Inspector({
   onComponentChange,
   onConnectionChange,
   onFocusEntity,
+  onOpenCalculator,
   challenge = false,
   readOnly = false,
 }: {
@@ -48,6 +50,7 @@ export function Inspector({
   onComponentChange: (id: string, patch: ComponentPatch) => void
   onConnectionChange: (id: string, patch: ConnectionPatch) => void
   onFocusEntity: (id: string) => void
+  onOpenCalculator: () => void
   /** A challenge fixes latency, availability, and price. */
   challenge?: boolean
   readOnly?: boolean
@@ -78,6 +81,13 @@ export function Inspector({
           />
         )}
       </fieldset>
+      {selection === null && (
+        <div style={{ padding: '0 14px 14px' }}>
+          <button type="button" onClick={onOpenCalculator} title="From users per day to requests, storage, and servers" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid var(--color-line)', background: 'var(--color-surface)', color: 'var(--color-muted)', fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
+            <Calculator size={14} /> Calculator
+          </button>
+        </div>
+      )}
       <IssuesPanel issues={issues} onFocusEntity={onFocusEntity} />
     </aside>
   )
@@ -208,6 +218,20 @@ function ComponentForm({
           onCommit={(v) => onChange(component.id, { config: { monthlyCostUsd: v } })}
         />
       )}
+      <div data-testid="decision" style={{ margin: '16px 0' }}>
+        <SectionLabel>Decision note</SectionLabel>
+        <div style={{ height: 8 }} />
+        {DECISION_FIELDS.map(({ key, label, placeholder }) => (
+          <TextAreaField
+            // One field per component: text typed here must never end up on the next one.
+            key={`${component.id}:${key}`}
+            label={label}
+            value={readDecision(component.metadata)?.[key] ?? ''}
+            placeholder={placeholder}
+            onCommit={(text) => onChange(component.id, { metadata: { decision: withDecisionField(component.metadata, key, text) } })}
+          />
+        ))}
+      </div>
       <Row label="Type id" value={component.type} mono />
       <Row label="ID" value={component.id} mono />
       <ProvenanceCard metadata={component.metadata} />
@@ -500,6 +524,24 @@ function TextField({
           if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
         }}
         style={inputStyle}
+      />
+    </label>
+  )
+}
+
+function TextAreaField({ label, value, placeholder, onCommit }: { label: string; value: string; placeholder: string; onCommit: (value: string) => void }) {
+  return (
+    <label style={fieldStyle}>
+      <span style={fieldLabelStyle}>{label}</span>
+      <textarea
+        defaultValue={value}
+        key={value}
+        rows={2}
+        placeholder={placeholder}
+        onBlur={(e) => {
+          if (e.target.value.trim() !== value) onCommit(e.target.value)
+        }}
+        style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.45, fieldSizing: 'content', minHeight: 50, maxHeight: 220 } as React.CSSProperties}
       />
     </label>
   )

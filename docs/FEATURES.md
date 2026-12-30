@@ -21,6 +21,13 @@ A snapshot of what the application does today. All features are **local-first**
     whatever overlay is on screen: simulation heat, faults, compare tints, SPOF
     tags. PNG is 2× (scaled down for very large diagrams); `html-to-image` is
     loaded only when you export an image.
+- **Back up**: every project (archived too), design, snapshot, saved run, and project arrangement in one
+  `.json` file. The folders used for VS Code links are not in it.
+- **Restore**: shows what a backup holds before anything is added. Missing projects come back as they were,
+  identical ones are skipped, and changed ones can be added as copies. Nothing you have is replaced. A
+  damaged file adds nothing, and the message says what is wrong.
+- **Command palette** (⌘/Ctrl+K, on every page): run an action, add or go to a component, show the path of
+  an API or job, or open any other design or project. Unsaved changes are saved before leaving.
 - Cards show component/connection counts and last-updated time.
 - Empty/error states throughout.
 
@@ -43,6 +50,8 @@ A snapshot of what the application does today. All features are **local-first**
   (capacity, latency, calls-per-request, etc.).
 - **Live validation** with per-node error rings and a top-bar error/warning
   badge (powered by the AAL Zod schema + semantic rules).
+- **Decision notes**: why a component is there, what else you considered, and what it costs you. A mark on
+  the box shows which components have one.
 - **Undo / redo** (100-step history), one user action per step.
 - **Explicit Save** with `idle → dirty → saving → saved` status; deep-linkable
   via hash route so refresh restores the open architecture.
@@ -127,6 +136,11 @@ A snapshot of what the application does today. All features are **local-first**
 - Dev CLI:
   `npm run simulate --workspace packages/simulation-engine -- <path> [entry] [rate]`.
 
+## Calculator
+
+- From users per day to average and peak requests, reads and writes, storage, outgoing traffic, and servers,
+  with every sum shown. One click simulates the peak. Your numbers stay until you leave the design.
+
 ## Failure injection
 
 - Faults modeled as **AAL document transformations**, then the unchanged engine
@@ -147,7 +161,7 @@ A snapshot of what the application does today. All features are **local-first**
 - **Challenges**: six briefs that start from a Client only and are graded on required
   parts, load, p99, errors, availability, and cost, with a reason for each failure.
 - **Share links**: a read-only copy of the design inside the link itself, no server.
-  Code locations and queries are left out unless asked for. The visitor can simulate it and save a copy.
+  Code locations, queries, and decision notes are left out unless asked for. The visitor can simulate it and save a copy.
 
 ## Code view
 
@@ -179,5 +193,5 @@ For designs made from Python or Java code. View-only, no AI.
 ## Not built yet (deferred, by design)
 
 - Cloud backend (FastAPI + Postgres) — seam reserved (`ArtimusRepository`).
-- AI: the one open part, see `docs/AI_INTEGRATION.md`.
+- What comes next, and in which order: `docs/VISION.md`. AI is last: `docs/AI_INTEGRATION.md`.
 - Catalogue capacity/latency accuracy pass from vendor docs.

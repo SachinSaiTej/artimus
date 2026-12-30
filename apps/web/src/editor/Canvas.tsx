@@ -4,7 +4,7 @@
  * model mutations. Node move/create/connect/delete are handled here as view
  * events and reflected into the AAL doc by the parent's callbacks.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import {
   ReactFlow,
   Background,
@@ -47,7 +47,16 @@ const defaultEdgeOptions = {
   style: { stroke: 'var(--color-line-strong)', strokeWidth: 1.5 },
 }
 
+/** What the command palette needs from the canvas. */
+export interface CanvasHandle {
+  /** The middle of what is on screen, in diagram coordinates. */
+  center: () => { x: number; y: number }
+  show: (id: string) => void
+  autoLayout: () => void
+}
+
 export function Canvas({
+  handle,
   nodes,
   edges,
   onNodesChange,
@@ -64,6 +73,7 @@ export function Canvas({
   neighbours,
   readOnly = false,
 }: {
+  handle?: Ref<CanvasHandle>
   nodes: ComponentNodeType[]
   edges: Edge[]
   onNodesChange: OnNodesChange<ComponentNodeType>
@@ -105,6 +115,19 @@ export function Canvas({
       setLayingOut(false)
     }
   }, [onAutoLayout, fitView])
+  const stageRef = useRef<HTMLDivElement>(null)
+  useImperativeHandle(
+    handle,
+    () => ({
+      center: () => {
+        const box = stageRef.current?.getBoundingClientRect() ?? new DOMRect()
+        return screenToFlowPosition({ x: box.x + box.width / 2, y: box.y + box.height / 2 })
+      },
+      show: (id) => void fitView({ nodes: [{ id }], padding: 1, maxZoom: 1.1, duration: 300 }),
+      autoLayout: () => void autoLayout(),
+    }),
+    [screenToFlowPosition, fitView, autoLayout],
+  )
   const [selection, setSelection] = useState<{ nodes: string[]; edges: string[] }>({
     nodes: [],
     edges: [],
@@ -150,6 +173,7 @@ export function Canvas({
 
   return (
     <div
+      ref={stageRef}
       data-stage="diagram"
       style={{ position: 'relative', flex: 1, minWidth: 0, background: 'var(--color-canvas)' }}
       onDrop={onDrop}

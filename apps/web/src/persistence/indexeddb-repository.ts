@@ -18,6 +18,7 @@ import {
   type ProjectViewSettings,
   type SaveSimulationRunInput,
   type SimulationRun,
+  type Workspace,
 } from './repository'
 import {
   ARCHITECTURE_PREFIX,
@@ -236,6 +237,32 @@ export class IndexedDbRepository implements ArtimusRepository {
     const tx = db.transaction('simulationRuns', 'readwrite')
     for (const runId of runIds) await tx.store.delete(runId)
     await tx.done
+  }
+
+  async readWorkspace(): Promise<Workspace> {
+    const db = await this.dbPromise
+    // One transaction, so an edit in another tab cannot land halfway through.
+    const tx = db.transaction(['projects', 'architectures', 'versions', 'simulationRuns'])
+    const [projects, architectures, versions, simulationRuns] = await Promise.all([
+      tx.objectStore('projects').getAll(),
+      tx.objectStore('architectures').getAll(),
+      tx.objectStore('versions').getAll(),
+      tx.objectStore('simulationRuns').getAll(),
+    ])
+    return { projects, architectures, versions, simulationRuns }
+  }
+
+  async addToWorkspace(workspace: Workspace): Promise<void> {
+    const db = await this.dbPromise
+    const tx = db.transaction(['projects', 'architectures', 'versions', 'simulationRuns'], 'readwrite')
+    // `add` fails on a taken id, which rolls back the whole transaction.
+    await Promise.all([
+      ...workspace.projects.map((p) => tx.objectStore('projects').add(p)),
+      ...workspace.architectures.map((a) => tx.objectStore('architectures').add(a)),
+      ...workspace.versions.map((v) => tx.objectStore('versions').add(v)),
+      ...workspace.simulationRuns.map((r) => tx.objectStore('simulationRuns').add(r)),
+      tx.done,
+    ])
   }
 
   private async updateProject(id: string, mutate: (p: Project) => void, isEdit = true): Promise<Project> {

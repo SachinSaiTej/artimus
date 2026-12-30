@@ -62,4 +62,4 @@ limited capacity, and failures, and see the design of code that already exists.
 
 ## Still to do
 
-One thing, and it comes last: **[AI integration](AI_INTEGRATION.md)**.
+The steps and their order are in the [vision](VISION.md#what-comes-next). **[AI integration](AI_INTEGRATION.md)** comes last.

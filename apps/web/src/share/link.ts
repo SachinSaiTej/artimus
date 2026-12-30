@@ -7,7 +7,7 @@
 import type { AalDocument } from '@artimus/aal-spec'
 import { parseAalText } from '../persistence/io'
 import { toShared } from '../app/router'
-import { withoutCodeDetails, withoutCodeMap } from './redact'
+import { withoutCodeDetails, withoutCodeMap, withoutDecisions } from './redact'
 
 /** Longer links get cut off by chat and email programs. */
 export const MAX_LINK_CHARACTERS = 16_000
@@ -20,8 +20,9 @@ export interface ShareLink {
   tooLong: boolean
 }
 
-export async function createShareLink(doc: AalDocument, options: { baseUrl: string; includeCode?: boolean }): Promise<ShareLink> {
-  const shared = options.includeCode ? withoutCodeMap(doc) : withoutCodeDetails(doc)
+export async function createShareLink(doc: AalDocument, options: { baseUrl: string; includeCode?: boolean; includeDecisions?: boolean }): Promise<ShareLink> {
+  const design = options.includeDecisions ? doc : withoutDecisions(doc)
+  const shared = options.includeCode ? withoutCodeMap(design) : withoutCodeDetails(design)
   const bytes = new TextEncoder().encode(JSON.stringify(shared))
   const packed = await collect(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw')), Infinity)
   const url = `${options.baseUrl}${toShared(FORMAT + toBase64Url(packed))}`

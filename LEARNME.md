@@ -222,7 +222,8 @@ Start from the finished file each time.
 | Connection `config` | | `callsPerRequest`, `latencyMs`, `timeoutMs`, `retries`, `retryBackoffMs`, `circuitBreaker`, `optional` |
 | Scenario | `id`, `name` | `workload`, `durationSeconds`, `seed`, `faults` |
 
-`metadata` is free space for your own notes, such as `{ "team": "checkout" }`. Diagrams made from
+`metadata` is free space for your own notes, such as `{ "team": "checkout" }`. The editor shows a
+component's `{ "decision": { "reason": "…", "alternatives": "…", "tradeoffs": "…" } }` as its decision note. Diagrams made from
 code use it to remember which file and line each part came from, and the classes, methods, and calls
 inside each service.
 

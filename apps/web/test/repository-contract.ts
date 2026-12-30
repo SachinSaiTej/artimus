@@ -222,6 +222,41 @@ export function repositoryContract(label: string, makeRepo: Factory): void {
       await expect(repo.saveProjectView('nope', {})).rejects.toBeInstanceOf(NotFoundError)
     })
 
+    it('reads everything and adds it to another store unchanged', async () => {
+      const source = await makeRepo()
+      const project = await source.createProject({ name: 'P' })
+      const arch = await source.createArchitecture({ projectId: project.id, name: 'A1', aal: sampleAal('A1') })
+      await source.createVersion(arch.id, 'v1')
+      await source.saveSimulationRun(arch.id, {
+        label: 'r1',
+        config: { entryComponentId: 'svc', arrivalRatePerSec: 100, faults: [] },
+        summary: { entryComponentId: 'svc', entryRateRps: 100, throughputRps: 100, endToEndLatencyMs: 5, saturated: false, bottleneckIds: [] },
+      })
+      await source.setProjectArchived(project.id, true)
+
+      const workspace = await source.readWorkspace()
+      const target = await makeRepo()
+      const own = await target.createProject({ name: 'Own' })
+      await target.addToWorkspace(workspace)
+
+      expect(await target.getProject(project.id)).toEqual(workspace.projects[0])
+      expect(await target.listArchitectures(project.id)).toEqual(workspace.architectures)
+      expect(await target.listVersions(arch.id)).toEqual(workspace.versions)
+      expect(await target.listSimulationRuns(arch.id)).toEqual(workspace.simulationRuns)
+      expect(await target.getProject(own.id)).toEqual(own)
+    })
+
+    it('adds nothing when one id is taken', async () => {
+      const repo = await makeRepo()
+      const project = await repo.createProject({ name: 'P' })
+      const arch = await repo.createArchitecture({ projectId: project.id, name: 'A1' })
+      const before = await repo.readWorkspace()
+      await expect(
+        repo.addToWorkspace({ projects: [{ ...project, id: 'proj_new' }], architectures: [{ ...arch, name: 'Changed' }], versions: [], simulationRuns: [] }),
+      ).rejects.toThrow()
+      expect(await repo.readWorkspace()).toEqual(before)
+    })
+
     it('returns null for a missing architecture and throws for missing writes', async () => {
       const repo = await makeRepo()
       expect(await repo.getArchitecture('nope')).toBeNull()

@@ -53,8 +53,9 @@ apps/web/                         # Vite + React + TS SPA (the whole UI)
                   topbar, simulate panel, faults editor, mappings, sim/fault views
   src/project/    project view: all services of a project, topics, paths across services
   src/code/       code view: service → class → method, sequence diagram, VS Code links
+  src/commands/   command palette (⌘K); each page lists its own commands
   src/share/      share links, and what is left out of them
-  src/persistence/  ArtimusRepository seam: IndexedDb + InMemory impls, io (import/export)
+  src/persistence/  ArtimusRepository seam: IndexedDb + InMemory impls, io (import/export), backup
   src/assets/     bundled sample AAL
   test/           vitest (node env, @ → src)
 packages/aal-spec/              # AAL v1: schema (Zod), types, catalogue, validate, parse

@@ -5,7 +5,7 @@
  * stochastic engine (seeded discrete-event, run in a Web Worker) adds percentiles,
  * errors, drops, and time series.
  */
-import { Play, Zap, TriangleAlert, Flag, X } from 'lucide-react'
+import { Calculator, Play, Zap, TriangleAlert, Flag, X } from 'lucide-react'
 import {
   METRIC_DEFINITIONS,
   MODEL_ASSUMPTIONS,
@@ -74,6 +74,7 @@ export function SimulatePanel({
   labelFor,
   onEntryChange,
   onRateChange,
+  onOpenCalculator,
   onRun,
   onFocusEntity,
   onSetBaseline,
@@ -119,6 +120,7 @@ export function SimulatePanel({
   labelFor: (id: string) => string
   onEntryChange: (id: string) => void
   onRateChange: (rate: number) => void
+  onOpenCalculator: () => void
   onRun: () => void
   onFocusEntity: (id: string) => void
   onSetBaseline: () => void
@@ -220,6 +222,9 @@ export function SimulatePanel({
             style={inputStyle}
           />
         </label>
+        <button type="button" onClick={onOpenCalculator} style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '-6px 0 12px', padding: 0, border: 0, background: 'transparent', color: 'var(--color-accent)', fontFamily: 'var(--font-sans)', fontSize: 12, cursor: 'pointer' }}>
+          <Calculator size={13} /> Work it out from your users
+        </button>
 
         {isStochastic && (
           <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
