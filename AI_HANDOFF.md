@@ -53,14 +53,19 @@ latency, and failures. Phase 1 is feature-complete (milestones M0–M7 merged to
 
 ```
 apps/web/                         # Vite + React + TS SPA (the whole UI)
-  src/app/        AppShell, Dashboard, repository, hash router
+  src/app/        AppShell, Dashboard, repository, hash router, camera (moves between code levels)
                   (legacy pre-AAL spike/tldraw code removed in M8 slice 1)
   src/editor/     EditorApp (orchestrator) + canvas, palette, inspector,
                   topbar, simulate panel, faults editor, mappings, sim/fault views
+  src/project/    project view: all services of a project, topics, paths across services
+  src/code/       code view: service → class → method, sequence diagram, VS Code links
+  src/share/      share links, and what is left out of them
   src/persistence/  ArtimusRepository seam: IndexedDb + InMemory impls, io (import/export)
   src/assets/     bundled sample AAL
   test/           vitest (node env, @ → src)
 packages/aal-spec/              # AAL v1: schema (Zod), types, catalogue, validate, parse
+packages/ingest/                # source code + infrastructure → AAL, incl. metadata.codeMap (parse only)
+packages/layout/                # arranges diagrams (ELK)
 packages/simulation-engine/     # analytical engine + fault injection (pure, deterministic)
 docs/                           # aal/, simulation/, performance/, product/, TESTING_GUIDE, FEATURES
 examples/                       # sample .aal.json
@@ -72,6 +77,9 @@ Key files worth reading before editing:
 - `apps/web/src/editor/aal-mapping.ts` — AAL ⇄ React Flow node/edge mapping.
 - `packages/aal-spec/src/commands.ts` — `applyCommand`: the ONLY way edits change a
   document. New editor features add/extend a command, then `dispatch` it.
+- `packages/aal-spec/src/code-map.ts` — shape of `metadata.codeMap`; read it only through `readCodeMap`.
+- `apps/web/src/code/CodeView.tsx` — the code view; it lies on top of the still-mounted diagram, and
+  the level is part of the address (`src/code/location.ts`).
 - `packages/aal-spec/src/*` — schema + catalogue (component types + defaults).
 - `packages/simulation-engine/src/{simulate,graph,faults}.ts` — the model.
 
@@ -80,7 +88,7 @@ Key files worth reading before editing:
 ```bash
 npm install
 npm run dev        # http://127.0.0.1:5173  (NOT localhost — see gotchas)
-npm run verify     # typecheck + all tests (web + aal-spec + engine), 116 tests
+npm run verify     # typecheck + all tests (all workspaces)
 npm run build      # production build → apps/web/dist
 npm run e2e        # Playwright smoke vs the production build (build first)
 ```

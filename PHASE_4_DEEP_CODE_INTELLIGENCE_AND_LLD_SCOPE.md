@@ -1,7 +1,7 @@
 # Artimus — Phase 4 Expansion Plan
 ## Phase 4: Deep Code Intelligence, HLD-to-LLD Exploration & Architecture Intelligence
 
-**Status:** Next (owner, 2026-12-30): built before Phase 3 (AI). Current plan and slices: `ARTIMUS_MASTER_CHECKLIST.md` §40, waiting for the owner's approval. This document stays the full, longer-term scope.  
+**Status:** First part (M13) done, owner verified 2026-12-30: code map, zoom into services, classes, and methods, and sequence diagrams. What was built and decided: `ARTIMUS_MASTER_CHECKLIST.md` §40 and PART H. Still open: change impact, design-vs-code drift, AI questions. The boxes below are the longer-term scope and have not been ticked one by one.  
 **Purpose:** Preserve the decisions and requirements discussed for Artimus Phase 4 in an ADHD-friendly, checkbox-based plan that future AI coding agents can follow.  
 **Audience:** Project owner, contributors, Claude Code, Codex, Cursor, and other AI development agents.
 

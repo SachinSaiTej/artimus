@@ -1,7 +1,7 @@
 # Artimus — Next-Phase Handoff
 
-Written for: an AI session (or engineer) picking up Artimus to build **Phase 2
-and Phase 3**. Phase 1 is done; this document is the on-ramp to everything after.
+Written for: an AI session (or engineer) picking up Artimus to build **Phase 3**.
+Phases 1 and 2 and the zoom part of Phase 4 are done; this document is the on-ramp to everything after.
 
 Start here, then read, in order: `docs/VISION_AND_ROADMAP.md` (the why + seam
 map), `AI_HANDOFF.md` (how the Phase-1 codebase works and its invariants), and
@@ -19,13 +19,13 @@ four phases (Phase 4 is built before Phase 3; owner, 2026-12-30):
 
 1. **Phase 1 — Visual Architecture Engineering** ✅ *done.* Create/edit/validate
    architectures; deterministic simulation of traffic & failures. **No AI.**
-2. **Phase 2 — Codebase Intelligence.** Ingest an existing codebase and map its
+2. **Phase 2 — Codebase Intelligence** ✅ *done.* Ingest an existing codebase and map its
    components, dependencies, and end-to-end flows into an AAL document — so a
    *real* system can be visualized and simulated, not just hand-drawn.
 3. **Phase 3 — AI-assisted Architecture Engineering.** Generate, explain, modify,
    compare, and improve architectures with AI — always by proposing **structured,
    validated operations**, never free-form writes to the model or DB.
-4. **Phase 4 — Deep code view (next).** Zoom from the system design into a
+4. **Phase 4 — Deep code view** ✅ *zoom done (M13); change impact later.* Zoom from the system design into a
    service, its classes and methods, and the calls behind an API. **No AI.**
 
 Product priority order (from the master brief, never invert): correct domain

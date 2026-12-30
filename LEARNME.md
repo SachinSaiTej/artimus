@@ -223,7 +223,8 @@ Start from the finished file each time.
 | Scenario | `id`, `name` | `workload`, `durationSeconds`, `seed`, `faults` |
 
 `metadata` is free space for your own notes, such as `{ "team": "checkout" }`. Diagrams made from
-code use it to remember which file and line each part came from.
+code use it to remember which file and line each part came from, and the classes, methods, and calls
+inside each service.
 
 **A quick way to learn more:** draw something in the editor, use **Export** → **AAL JSON**, and read the file.
 

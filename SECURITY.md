@@ -25,6 +25,12 @@ that shape is the key to its security posture.
 - **The simulation engine is pure and deterministic.** It performs arithmetic on
   a validated document — no I/O, no `eval`, no dynamic code.
 
+- **Designs made from code describe that code.** `ingest` only reads files and never runs them. The
+  exported `.aal.json` holds names, parameters, file paths, line numbers, and query shapes, but no
+  source code or secret values. Treat it as private if the code is. Share links leave out the
+  classes and methods always, and code locations and queries unless you tick the box.
+- **The folder used for VS Code links** stays in this browser's local storage. It is never exported or shared.
+
 ## Reserved for later phases
 
 - A FastAPI + Postgres backend sits behind the unchanged `ArtimusRepository`
