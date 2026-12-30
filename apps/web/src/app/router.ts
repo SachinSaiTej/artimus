@@ -4,8 +4,9 @@
  * routing keeps deep links + refresh working on a static Vite SPA with no server
  * rewrite rules. A real router can replace this behind the same `Route` type.
  */
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { codePath, parseCodePath, type CodeLocation } from '../code/location'
+import { travel } from './camera'
 
 export type Route =
   | { name: 'dashboard' }
@@ -49,16 +50,21 @@ export function navigate(href: string): void {
   window.location.hash = href
 }
 
-function subscribe(onChange: () => void): () => void {
-  window.addEventListener('hashchange', onChange)
-  return () => window.removeEventListener('hashchange', onChange)
-}
-
+/** The current route. Levels inside the code are reached with the camera, also by the browser's Back. */
 export function useRoute(): Route {
-  const hash = useSyncExternalStore(
-    subscribe,
-    () => window.location.hash,
-    () => '',
-  )
+  const [hash, setHash] = useState(() => window.location.hash)
+  const shown = useRef(hash)
+  useEffect(() => {
+    const onChange = () => {
+      const next = window.location.hash
+      if (next === shown.current) return
+      const from = parseHash(shown.current)
+      shown.current = next
+      travel(from, parseHash(next), () => setHash(next))
+    }
+    window.addEventListener('hashchange', onChange)
+    onChange()
+    return () => window.removeEventListener('hashchange', onChange)
+  }, [])
   return parseHash(hash)
 }

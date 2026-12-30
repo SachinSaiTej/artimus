@@ -150,6 +150,7 @@ export function Canvas({
 
   return (
     <div
+      data-stage="diagram"
       style={{ position: 'relative', flex: 1, minWidth: 0, background: 'var(--color-canvas)' }}
       onDrop={onDrop}
       onDragOver={(e) => {

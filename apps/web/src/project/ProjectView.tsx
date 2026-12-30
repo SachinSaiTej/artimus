@@ -240,7 +240,7 @@ function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitectu
         onLink={(key, service) => changeView({ links: { ...view.links, [key]: service } })}
         onUnlink={(key) => changeView({ links: Object.fromEntries(Object.entries(view.links ?? {}).filter(([k]) => k !== key)) })}
       />
-      <div style={{ position: 'relative', flex: 1, minWidth: 0, background: 'var(--color-canvas)' }}>
+      <div data-stage="diagram" style={{ position: 'relative', flex: 1, minWidth: 0, background: 'var(--color-canvas)' }}>
         <ReactFlow
           colorMode="dark"
           nodes={shownNodes}

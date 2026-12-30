@@ -156,7 +156,8 @@ For designs made from Python or Java code. View-only, no AI.
 - **Zoom in**: double-click a service to see its classes by role (entry points, business logic,
   data access, outside calls, other), then a class, then a method. Python files without classes
   are shown as one box with their functions.
-- **Zoom out**: Back, breadcrumbs, or Esc, to the same place. Each level has its own address.
+- **Zoom out**: Back, breadcrumbs, or Esc, to the same place. The camera flies into the box you open
+  and back out to it, unless your system is set to reduce motion. Each level has its own address.
 - **Class view**: methods, callers, callees, what it extends or implements. Several possible
   implementations are marked "one of"; calls that cannot be followed are listed.
 - **Calls in order**: a sequence diagram for an API or job, across the services of a project. It is

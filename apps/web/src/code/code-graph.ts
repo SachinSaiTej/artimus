@@ -3,6 +3,7 @@
  * classes grouped by what they do, and a class as its methods with who calls them
  * and what they call. Pure, with fixed sizes, so the same code always looks the same.
  */
+import { unitNode } from './location'
 import { readCodeMap, type AalDocument, type CodeMethod, type CodeService, type CodeUnit, type CodeUnitRole } from '@artimus/aal-spec'
 
 export const ROLE_TITLE: Record<CodeUnitRole, string> = { entry: 'Entry points', logic: 'Business logic', data: 'Data access', outside: 'Outside calls', other: 'Other' }
@@ -86,7 +87,7 @@ export interface CodePicture {
 }
 
 export const systemNode = (component: string): string => `system:${component}`
-export const unitNode = (unit: string): string => `unit:${unit}`
+export { unitNode }
 
 const CARD = { width: 232, height: 56 }
 const ROW = 78

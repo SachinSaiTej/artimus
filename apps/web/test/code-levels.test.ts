@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { readFlows, type AalDocument } from '@artimus/aal-spec'
 import { parseHash, toEditor, toProject } from '@/app/router'
-import { depthOf, outOf, type CodeLocation } from '@/code/location'
+import { levelPath, outOf, type CodeLocation } from '@/code/location'
 import { codeOf, codeServices, indexOf, serviceView, signature, unitView } from '@/code/code-graph'
 import { buildSequence, type SequenceSource } from '@/code/sequence'
 import { cleanFolder, editorLink, suggestFolder } from '@/code/source-path'
@@ -32,9 +32,12 @@ describe('places in the code', () => {
     expect(parseHash(toProject('p', code))).toEqual({ name: 'project', projectId: 'p', code })
   })
   it('zoom out one level at a time, to the diagram', () => {
-    const seen = []
-    for (let at: CodeLocation | null = places[2]!; at; at = outOf(at)) seen.push(depthOf(at))
-    expect(seen).toEqual([3, 2, 1])
+    const seen: string[] = []
+    for (let at: CodeLocation | null = places[2]!; at; at = outOf(at)) seen.push(levelPath(at))
+    // A method is chosen inside the class view, so it is not a level of its own.
+    expect(seen).toHaveLength(3)
+    expect(seen[0]).toBe(seen[1])
+    expect(seen[2]).toBe('/code/a/orders')
     expect(outOf(places[3]!)).toBeNull()
   })
   it('refuses addresses it does not know', () => {

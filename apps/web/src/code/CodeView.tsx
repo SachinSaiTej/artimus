@@ -14,7 +14,7 @@ import type { ProjectGraph } from '../project/project-graph'
 import { codeOf, indexOf, serviceView, unitNode, unitView, type CodeNode } from './code-graph'
 import { CodeCanvas } from './CodeCanvas'
 import { CodeFinder, MethodDetails, UnitDetails, type CodeActions } from './CodeDetails'
-import { codePath, depthOf, outOf, type CodeLocation } from './location'
+import { codePath, levelPath, outOf, type CodeLocation } from './location'
 import { buildSequence, type Participant, type SequenceSource } from './sequence'
 import { SequenceDiagram } from './SequenceDiagram'
 import { SourceLine, useSourceLinks } from './SourceLinks'
@@ -37,8 +37,7 @@ export function CodeView({ at, sources, graph, root, onGo }: CodeViewProps) {
   const viewports = useRef(new Map<string, Viewport>())
   const links = useSourceLinks()
 
-  // The class view is one level, whichever of its methods is chosen.
-  const level = codePath(at.view === 'code' && at.method ? { ...at, method: undefined } : at)
+  const level = levelPath(at)
   const source = sources.find((s) => s.id === at.architecture)
   const flows = useMemo(() => (source ? readFlows(source.aal) : []), [source])
   const flow = at.view === 'sequence' ? flows.find((f) => f.id === at.flow) : undefined
@@ -52,7 +51,6 @@ export function CodeView({ at, sources, graph, root, onGo }: CodeViewProps) {
   // Where this place was reached from, to go back out of a sequence to it.
   const previous = useRef<CodeLocation | null>(null)
   const before = useRef<CodeLocation | null>(null)
-  const depth = useRef(0)
   const path = codePath(at)
   const lastPath = useRef('')
   if (lastPath.current !== path) {
@@ -60,10 +58,6 @@ export function CodeView({ at, sources, graph, root, onGo }: CodeViewProps) {
     previous.current = at
     lastPath.current = path
   }
-  const inward = depthOf(at) >= depth.current
-  useEffect(() => {
-    depth.current = depthOf(at)
-  })
 
   const goOut = useCallback(() => {
     if (at.view === 'sequence') return onGo(before.current?.view === 'code' ? before.current : null)
@@ -176,9 +170,9 @@ export function CodeView({ at, sources, graph, root, onGo }: CodeViewProps) {
           This place in the code was not found. The design may have been made before Artimus could look inside services, or the code has changed. Run <code style={{ fontFamily: 'var(--font-mono)' }}>npm run ingest</code> again and import the new file.
         </div>
       ) : (
-        <div key={level} className={inward ? 'code-level-in' : 'code-level-out'} style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+        <div key={level} style={{ display: 'flex', flex: 1, minHeight: 0 }}>
           {picture && (
-            <div style={{ position: 'relative', flex: 1, minWidth: 0, background: 'var(--color-canvas)' }}>
+            <div data-stage="code" style={{ position: 'relative', flex: 1, minWidth: 0, background: 'var(--color-canvas)' }}>
               <CodeCanvas
                 picture={picture}
                 selected={chosen}

@@ -271,9 +271,9 @@ Projects opened before this change have no code map. Start from a new one:
 
 **Zoom**
 
-1. Double-click `order-service`. Its classes appear by role: entry points, business logic, data access, outside calls.
+1. Double-click `order-service`. The camera flies into the box, and its classes appear by role: entry points, business logic, data access, outside calls.
 2. Double-click `OrderService`, then click `place(request)`: what it calls, in order, and who calls it.
-3. Press Esc until you are back in the project. Nothing has moved.
+3. Press Esc until you are back in the project. The camera flies back out to the same box; nothing has moved.
 4. Go in again and reload the page: you are at the same level. The browser's Back button works too.
 5. Tick **Show data classes, getters, and config**: more boxes appear.
 6. In `order-service`, click the magnifier on `catalog-service`: a Python service, with files as boxes.

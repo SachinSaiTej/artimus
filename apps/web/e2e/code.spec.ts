@@ -41,6 +41,32 @@ test('from the project into a service, a class, and a method, and back out', asy
   await expect(here(page)).toHaveText('order-service')
 })
 
+test('the camera flies into the box that is opened, and back; not with reduced motion', async ({ page }) => {
+  const flights = () => page.evaluate(() => (window as unknown as { flights: string[] }).flights.splice(0))
+  await page.addInitScript(() => {
+    const flights: string[] = ((window as unknown as { flights: string[] }).flights = [])
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (frames, options) {
+      const last = Array.isArray(frames) ? frames[frames.length - 1]?.transform : undefined
+      if (last && typeof options === 'object' && options.pseudoElement?.includes('old(stage)')) flights.push(String(last))
+      return animate.call(this, frames, options)
+    }
+  })
+  const zoom = (flight: string | undefined) => Number(/scale\(([\d.]+)\)/.exec(flight ?? '')?.[1])
+  await openShop(page)
+  await page.locator('[data-kind="service"]').filter({ hasText: 'order-service' }).dblclick()
+  await expect(here(page)).toHaveText('order-service')
+  await expect.poll(async () => zoom((await flights())[0])).toBeGreaterThan(2)
+  await page.keyboard.press('Escape')
+  await expect(code(page)).toHaveCount(0)
+  await expect.poll(async () => zoom((await flights())[0])).toBeLessThan(0.5)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.locator('[data-kind="service"]').filter({ hasText: 'order-service' }).dblclick()
+  await expect(here(page)).toHaveText('order-service')
+  expect(await flights()).toEqual([])
+})
+
 test('data classes and getters are hidden until asked for, and another service opens from here', async ({ page }) => {
   await openShop(page)
   await page.locator('[data-kind="service"]').filter({ hasText: 'order-service' }).dblclick()

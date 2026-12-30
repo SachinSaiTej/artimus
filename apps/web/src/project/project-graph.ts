@@ -4,6 +4,7 @@
  * never stored, so it cannot disagree with the services. Nothing is guessed: what
  * does not match is listed, and only the user can link it.
  */
+import { serviceNode } from '../code/location'
 import { readFlows, type AalComponent, type AalDocument, type AalFlow, type AalFlowStep } from '@artimus/aal-spec'
 import { readIngest, readSchedules } from '../editor/provenance'
 
@@ -100,7 +101,7 @@ export function plainName(name: string): string {
 }
 
 export const topicNode = (name: string): string => `topic:${name}`
-export const serviceNode = (id: string): string => `service:${id}`
+export { serviceNode }
 export const outsideNode = (key: string): string => `outside:${key}`
 export const edgeId = (from: string, to: string): string => `${from} > ${to}`
 const reference = (service: string, component: string): string => `${service} ${component}`

@@ -11,6 +11,9 @@ export function codePath(at: CodeLocation): string {
   return `/${at.view}/${[at.architecture, ...parts].filter((p): p is string => Boolean(p)).map(encodeURIComponent).join('/')}`
 }
 
+/** The class view is one level, whichever of its methods is chosen. */
+export const levelPath = (at: CodeLocation): string => codePath(at.view === 'code' && at.method ? { ...at, method: undefined } : at)
+
 export function parseCodePath(path: string): CodeLocation | undefined {
   const [, view, ...raw] = path.split('/')
   let parts: string[]
@@ -26,13 +29,13 @@ export function parseCodePath(path: string): CodeLocation | undefined {
   return { view, architecture, component: second, ...(unit ? { unit } : {}), ...(unit && method ? { method } : {}) }
 }
 
+/** Ids of the boxes a level is entered through. Kept here so that the app shell need not load the diagrams. */
+export const serviceNode = (architecture: string): string => `service:${architecture}`
+export const unitNode = (unit: string): string => `unit:${unit}`
+
 /** One level up, or null when that is the diagram itself. */
 export function outOf(at: CodeLocation): CodeLocation | null {
   if (at.view === 'sequence' || !at.unit) return null
   const { architecture, component, unit } = at
   return { view: 'code', architecture, component, ...(at.method ? { unit } : {}) }
-}
-
-export function depthOf(at: CodeLocation): number {
-  return at.view === 'sequence' ? 1 : at.method ? 3 : at.unit ? 2 : 1
 }

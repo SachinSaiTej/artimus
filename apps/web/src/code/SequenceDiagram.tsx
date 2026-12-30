@@ -33,7 +33,7 @@ export function SequenceDiagram({ sequence, selected, serviceOf, colorOf, onSele
   const color = (p: Participant | undefined) => (p?.architecture ? colorOf(p.architecture) : '#8b93a1')
   const nameOf = (id: string) => participants[column.get(id)!]!.name
   return (
-    <div ref={box} data-testid="sequence" onScroll={look} onClick={() => onSelect(null)} style={{ flex: 1, minWidth: 0, overflow: 'auto', background: 'var(--color-canvas)' }}>
+    <div ref={box} data-stage="code" data-testid="sequence" onScroll={look} onClick={() => onSelect(null)} style={{ flex: 1, minWidth: 0, overflow: 'auto', background: 'var(--color-canvas)' }}>
       <div style={{ position: 'relative', width, minHeight: '100%', padding: '0 20px 40px' }}>
         <div style={{ position: 'sticky', top: 0, zIndex: 3, display: 'flex', height: HEAD, background: 'var(--color-canvas)', borderBottom: '1px solid var(--color-line)' }}>
           {participants.map((p) => {
