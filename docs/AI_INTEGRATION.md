@@ -9,6 +9,7 @@ Let users describe, question, and improve a design in plain language. The AI pro
 checks, and the user approves.
 
 - "Design an online shop": a complete, valid architecture.
+- "Which queue fits here?": a product chosen from the project notes, with the reason.
 - "Add caching": a change shown as a before and after, to accept or reject.
 - "What happens at 100,000 requests per second?": a real simulation run, then an explanation.
 - "Why is this database overloaded?": an answer based on the simulation's own numbers.
@@ -22,6 +23,20 @@ checks, and the user approves.
 - **Its output is untrusted.** Tool calls are checked against schemas.
 - **It does not invent numbers.** Results come from the simulation, claims about code from the code map.
 - **It is optional.** With AI off, nothing is missing from the rest of the product.
+
+## Project notes
+
+Each project gets notes that say what the product is, so that the AI knows what it designs for: what
+it does, who uses it and how many, what matters most (speed, cost, never losing data), and what is
+already fixed, such as the cloud or a database the team knows.
+
+- Written by the user in plain text, once per project, and used for every design in it.
+- The AI reads them before it proposes a design or picks a product, and names the note a choice is based on.
+- It picks from the products and the "when to choose which" lines of
+  [Products and clouds](VISION.md#products-and-clouds), so its advice matches what users see.
+- When the notes do not say enough, it asks instead of guessing.
+- They stay in the browser, are part of a backup, and are never in a share link unless the user says so.
+  They are sent to the model only when the user asks the AI something.
 
 ## Already decided
 
@@ -41,6 +56,8 @@ checks, and the user approves.
 - [ ] Server with the user's own key
 - [ ] Generated Python models and the CI check
 - [ ] Tool loop in the browser, with proposals shown as differences to approve
+- [ ] Project notes: write, save, back up, and pass to the model
+- [ ] Choose products from the notes, with the reason
 - [ ] Create a design from a description
 - [ ] Change an existing design
 - [ ] Explain simulation results
@@ -56,5 +73,6 @@ checks, and the user approves.
 | Change a design | `applyCommand` and `batch` in `@artimus/aal-spec` ([Commands](aal/COMMANDS.md)) |
 | Check a design | `validateAalDocument` ([Rules](aal/VALIDATION_RULES.md)) |
 | Show a change | `diffDocuments` ([Diff](aal/DIFF.md)) |
+| Choose a product | The product list of [Products and clouds](VISION.md#products-and-clouds), which is built first |
 | Simulate | `simulateWorkload`, `applyFaults`, and stochastic mode in `@artimus/simulation-engine` |
 | Explain a result | `explainComponent`, `METRIC_DEFINITIONS`, `MODEL_ASSUMPTIONS` ([Model](simulation/SIMULATION_MODEL.md)) |
