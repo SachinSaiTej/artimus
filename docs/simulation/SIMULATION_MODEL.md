@@ -293,3 +293,23 @@ Settings on a **synchronous** connection (`config`). Asynchronous connections ig
 **Availability:** optional connections are not on the critical path.
 
 Try it with `examples/retry-storm.aal.json`.
+
+## Whole project
+
+The project view simulates all services together, in averages for steady traffic.
+
+- **Path by path.** Each request is followed the way the project view shows it: through its own design,
+  into the APIs it calls, and by messages into every consumer. Loads of all paths are added up per
+  component, and the queueing formula above gives utilization and response time. A service drawn by hand
+  has no known APIs, so its traffic takes every connection, as in the simulation of a single design.
+- **Messages once per request.** A request sets off each message at most once, also when several places
+  in the code could send it. With a share below 100%, it is sent that often when it could be.
+- **Answer after**: the slowest way through calls that wait. **All done after**: with everything the
+  request set off. A topic that comes round again is counted once.
+- **Handled**: limited by the busiest component the caller waits for. An overloaded consumer does not slow
+  the caller down, but then not everything gets done.
+- **A service that is down** fails every call that waits for it, unless the connection is optional; what
+  comes after the failed call does not happen. Messages for it wait.
+- **Shared parts**: a broker or an outside system with the same name is one and the same for all services.
+- **Not counted**: retries, timeouts, circuit breakers, scheduled jobs, traffic that changes, and an
+  API that was not found in the other service (this one is said).

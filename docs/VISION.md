@@ -45,7 +45,7 @@ In this order. AI is last.
 | **7. Products and clouds** | Choose which product a component is, each with its logo and a line on when to use it, and which cloud it runs on. With the zones and regions of step 3: losing a whole region, and disaster recovery. [Details](#products-and-clouds) |
 | **Last. AI** | Generate, explain, review, and improve designs in plain language. The AI proposes changes, the same checks as for your own edits apply, and you approve them. Notes about the product, kept with the project, tell it what to design for. You bring your own API key. [What is planned](AI_INTEGRATION.md) |
 
-Steps 1 to 4 are built.
+Steps 1 to 5 are built.
 
 ### Products and clouds
 

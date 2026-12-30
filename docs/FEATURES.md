@@ -221,6 +221,16 @@ For designs made from Python or Java code. View-only, no AI.
   retries. They never block, and each can be dismissed with a reason, which is saved in the design and
   left out of share links unless decision notes are shared. Not in challenges.
 
+## Whole-project simulation
+
+- **All services together**: in the project view, choose the APIs traffic enters through and how much.
+  Every service shows its load, and every topic its messages per second.
+- **Take a service down**: callers that need its answer fail, and messages meant for it pile up.
+- **How often each message is sent**: the code shows every outcome, so rare ones, such as a failed
+  payment, can be lowered.
+- Shows when the caller has its answer, and when everything the request set off is done.
+- Default numbers are marked. The designs themselves are only read. [How it is worked out](simulation/SIMULATION_MODEL.md#whole-project)
+
 ## Platform / quality
 
 - Monorepo (npm workspaces): `apps/web`, `packages/aal-spec`,

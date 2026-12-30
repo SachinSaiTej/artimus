@@ -30,18 +30,18 @@ interface Actions {
   onSequence: (service: string, flow: AalFlow) => void
 }
 
-export function DetailsPanel({ selection, ...actions }: Actions & { selection: ProjectSelection | null }) {
+export function DetailsPanel({ selection, simulation, ...actions }: Actions & { selection: ProjectSelection | null; /** Shown instead of the list while simulating. */ simulation?: React.ReactNode }) {
   const details = selection && detailsOf(selection, actions)
   return (
     <aside aria-label="Details" style={{ width: 306, flexShrink: 0, overflowY: 'auto', padding: '14px 14px 20px', borderLeft: '1px solid var(--color-line)' }}>
       {details && (
         <button type="button" onClick={() => actions.onSelect(null)} style={{ ...textButton, display: 'flex', alignItems: 'center', gap: 4, padding: 0, marginBottom: 12 }}>
-          <ArrowLeft size={13} /> All APIs and jobs
+          <ArrowLeft size={13} /> {simulation ? 'Simulation' : 'All APIs and jobs'}
         </button>
       )}
       {/* Kept while details are open, so a search is still there on the way back. */}
       <div style={{ display: details ? 'none' : 'block' }}>
-        <FlowList {...actions} />
+        {simulation || <FlowList {...actions} />}
       </div>
       {details}
     </aside>

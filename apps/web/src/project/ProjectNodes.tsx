@@ -6,7 +6,7 @@ import { getComponentTypeDef } from '@artimus/aal-spec'
 import { getPresentation } from '../editor/presentation'
 import { PART_HEIGHT, type ViewNode } from './visible-graph'
 
-export type ProjectNode = Node<{ view: ViewNode; color: string; expanded: boolean; path?: 'on' | 'off'; onToggle: (service: string) => void }, 'project'>
+export type ProjectNode = Node<{ view: ViewNode; color: string; expanded: boolean; path?: 'on' | 'off'; /** Load while simulating. */ badge?: { text: string; color: string; down?: boolean }; onToggle: (service: string) => void }, 'project'>
 
 const SIDES = [Position.Top, Position.Right, Position.Bottom, Position.Left]
 const handle: React.CSSProperties = { opacity: 0, pointerEvents: 'none' }
@@ -45,6 +45,9 @@ export function ProjectNodeView({ data, selected }: NodeProps<ProjectNode>) {
         </Fragment>
       ))}
       <Box {...data} selected={selected} />
+      {data.badge && (
+        <span data-testid="load-badge" style={{ position: 'absolute', top: -10, right: 8, padding: '2px 7px', borderRadius: 999, border: `1px solid ${data.badge.color}`, background: data.badge.down ? data.badge.color : 'var(--color-background)', color: data.badge.down ? '#0b0c0e' : data.badge.color, fontFamily: 'var(--font-sans)', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>{data.badge.text}</span>
+      )}
     </div>
   )
 }

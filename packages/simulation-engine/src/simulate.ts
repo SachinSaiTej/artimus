@@ -45,10 +45,11 @@ function serviceTimeOf(component: AalComponent): number {
   return typeof s === 'number' && s >= 0 ? s : 0
 }
 
-function componentMetrics(
+/** One component at a given load. */
+export function componentMetrics(
   component: AalComponent,
   arrivalRateRps: number,
-  warningUtilization: number,
+  warningUtilization: number = DEFAULT_WARNING_UTILIZATION,
 ): ComponentMetrics {
   const scaling = autoscalingOf(component)
   const copies = scaling ? settledCopies(scaling, arrivalRateRps) : 0

@@ -397,3 +397,14 @@ Start with a new, empty design.
 9. Give **Orders DB** 2 replicas: its warning goes away.
 10. Dismiss a warning: it asks for a reason. Save and reload: it is still under **dismissed**, and **Bring back** restores it.
 11. Open a challenge: there are no design checks.
+
+## Whole-project simulation
+
+1. Open the sample project and click **Simulate**: 100 requests/s enter at `POST /api/orders`, and every service shows its load.
+2. Set the rate to 5000: order-service is **Overloaded**, and not all requests are handled. Set it back to 100.
+3. Under **How often each message is sent**, set `payment.failed` to 5: its number on the picture goes down to 5/s.
+4. Open a service with the arrow: its parts are listed, with * for default numbers.
+5. Take **inventory-service** down: orders are still accepted, `order.placed` piles up, and payment gets no traffic.
+6. Take **catalog-service** down too: every request fails, because an order needs the price.
+7. Click a service, then **Simulation**: your settings are still there. **Add traffic** adds a second API.
+8. Open order-service itself: nothing in it has changed.
