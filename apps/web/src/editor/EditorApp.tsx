@@ -1,9 +1,7 @@
 /**
  * Editor shell + state owner for one architecture. Holds the canonical AAL
  * document in a ref (source of truth), mirrors it into the React Flow view, runs
- * live validation, and persists through the ArtimusRepository seam. M3 slice 3
- * adds the properties inspector + validation feedback on top of slice 2's
- * canvas/connections/delete. Undo/redo + tests land in slice 4.
+ * live validation, and persists through the ArtimusRepository seam.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -267,7 +265,7 @@ export function EditorApp({
   )
 
   /**
-   * The single mutation path for edits (§13 command interface): validate via
+   * The single mutation path for edits (the command interface): validate via
    * `applyCommand`; on success record an undo step and commit; on rejection keep
    * the document unchanged and surface why. Returns the new document or null.
    * Callers sync the React Flow view only after a successful dispatch.

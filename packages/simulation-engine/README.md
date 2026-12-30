@@ -31,6 +31,5 @@ npm run simulate --workspace packages/simulation-engine -- <ABSOLUTE_PATH>.aal.j
 # no entry/rate → uses the document's first scenario workload
 ```
 
-Status: **Milestone 4** — analytical flow + queueing model. A seeded
-discrete-event mode (bursts, variance, failure dynamics) can be added later and
-pairs with M6 failure injection.
+Two modes: the analytical flow and queueing model, and a seeded discrete-event mode for bursts,
+percentiles, and timed failures. See `docs/simulation/SIMULATION_MODEL.md`.

@@ -1,6 +1,6 @@
-# Simulation Model — Assumptions & Limitations (M4)
+# Simulation Model — Assumptions & Limitations
 
-The M4 engine (`@artimus/simulation-engine`) answers a design question:
+The engine (`@artimus/simulation-engine`) answers a design question:
 *given a workload, where does this architecture bottleneck, and what latency and
 throughput result?* It is a **deterministic analytical model**, not a packet-level
 simulator — fast enough to recompute on every edit, and reproducible by
@@ -61,10 +61,9 @@ one is clamped to what its bottleneck admits.
 
 - Retries are a steady-state estimate and circuit breakers a yes/no check (see
   *Retries, circuit breakers, and optional dependencies*). Nothing here changes over time.
-- No failure injection — scenario `faults` are ignored until **M6**.
+- Failures are always on for the whole run. Timed failures need stochastic mode.
 - No percentiles/variance — a single steady-state response time per component.
-  A seeded discrete-event mode (the `seed` + `createRng` seam already exist) can
-  add bursty arrivals and latency distributions later.
+  Stochastic mode, below, has them.
 - **Cycles** are handled by ignoring back-edges (with a `CYCLE_DETECTED` warning),
   so a cyclic call graph yields a finite but approximate result.
 
@@ -74,9 +73,9 @@ Pure function of (document, workload, options). Same inputs ⇒ identical
 `SimulationResult`. The `seed` is stored and reserved for the future stochastic
 mode; it does not affect analytical output.
 
-## Explanations (M8)
+## Explanations
 
-`@artimus/simulation-engine` exports the §13 explanation interface:
+`@artimus/simulation-engine` exports the explanation interface:
 
 - `METRIC_DEFINITIONS` — label, symbol, unit, formula, description for every metric
   (shown as hover definitions on metric labels in the Simulate panel).
@@ -90,7 +89,7 @@ mode; it does not affect analytical output.
 
 Select a component in Simulate mode to see its **Why / Load comes from / Calculation**.
 
-## Availability & single points of failure (M9, AAL 1.1)
+## Availability & single points of failure (AAL 1.1)
 
 `computeAvailability(doc, entryId)` — a static design check, independent of load:
 
@@ -108,7 +107,7 @@ Select a component in Simulate mode to see its **Why / Load comes from / Calcula
   SPOFs are tagged on the canvas.
 
 
-## Cost (M11, AAL 1.2)
+## Cost (AAL 1.2)
 
 `estimateCost(doc, workload)` gives USD per month, for **comparing designs, not
 predicting a bill**. Built-in prices are rounded AWS list prices for US East
@@ -128,7 +127,7 @@ table with a source per type is `PRICE_TABLE` in `packages/simulation-engine/src
 - Not included: storage size, data transfer, support, discounts. Injected failures and
   retries caused by them do not change the cost.
 
-## Challenge grading (M11)
+## Challenge grading
 
 `challengeRuns` + `gradeChallenge` in `packages/simulation-engine/src/challenge.ts`. The
 six challenges are data in `apps/web/src/challenges/challenges.ts`.
@@ -144,7 +143,7 @@ six challenges are data in `apps/web/src/challenges/challenges.ts`.
 - A sample solution is the template of the same system plus the changes the rules need.
   Tests check that all six pass and that Client → Service → Database fails.
 
-## Stochastic mode (M9, discrete-event)
+## Stochastic mode (discrete-event)
 
 Opt-in from the Simulate panel (**Analytical | Stochastic**). It runs in a Web
 Worker (`apps/web/src/editor/stochastic.worker.ts`, ~9 kB) and only when you
@@ -187,7 +186,7 @@ overlay works unchanged.
   - stochastic shows a queue growing for the length of the run (unbounded), or
     drops plus errors (bounded).
 
-## Retries, circuit breakers, and optional dependencies (M11, AAL 1.2)
+## Retries, circuit breakers, and optional dependencies (AAL 1.2)
 
 Settings on a **synchronous** connection (`config`). Asynchronous connections ignore them, because nobody waits.
 

@@ -1,7 +1,7 @@
 /**
  * Analytical, deterministic simulation of an AAL architecture under a workload.
  *
- * Model (Phase 1):
+ * Model:
  *  - Flow propagation: the entry arrival rate flows along every connection; a
  *    fan-out replicates load to each dependency, a fan-in sums it. `callsPerRequest`
  *    on a connection scales it (default 1).

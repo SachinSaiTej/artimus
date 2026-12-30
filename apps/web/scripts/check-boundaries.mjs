@@ -2,7 +2,7 @@
 /**
  * Architecture boundary guard.
  *
- * Persistence goes through the `ArtimusRepository` seam (AI_HANDOFF.md §2.5):
+ * Persistence goes through the `ArtimusRepository` seam (AI_HANDOFF.md):
  * ONLY files under src/persistence/ may import the storage backend (`idb`).
  * UI code talks to the repository interface, never to IndexedDB directly, so
  * the FastAPI backend can replace it with zero caller changes.

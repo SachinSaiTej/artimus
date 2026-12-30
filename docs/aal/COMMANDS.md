@@ -1,7 +1,7 @@
 # AAL Command Interface
 
 The **only** path through which an AAL document changes — used by the editor
-today and by Phase 2 ingestion and Phase 3 AI later (master brief §13).
+today and by ingestion, and by AI later.
 Source: `packages/aal-spec/src/commands.ts`; tests: `packages/aal-spec/test/commands.test.ts`.
 
 ```ts
@@ -51,7 +51,7 @@ not array index, so an issue keeps its identity when other entities are added/re
 | `updateSystem` | `patch: { name?, description? }` | |
 | `batch` | `commands: AalCommand[]` | Applied in order; only the **final** state is checked, so intermediate inconsistency (connect-before-add) is fine. Nestable. |
 
-Group operations arrive with the Groups editor feature (PART L §34.4).
+Group operations arrive with the Groups editor feature.
 
 ## In the editor
 

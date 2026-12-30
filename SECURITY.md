@@ -1,10 +1,10 @@
 # Security
 
-Artimus Phase 1 is a **fully client-side, local-first** application. There is no
+Artimus is a **fully client-side, local-first** application. There is no
 backend, no authentication, no network API, and no AI/LLM service. Understanding
 that shape is the key to its security posture.
 
-## Threat model (Phase 1)
+## Threat model 
 
 | Concern | Status | Notes |
 |---|---|---|
@@ -31,13 +31,13 @@ that shape is the key to its security posture.
   classes and methods always, and code locations and queries unless you tick the box.
 - **The folder used for VS Code links** stays in this browser's local storage. It is never exported or shared.
 
-## Reserved for later phases
+## Reserved for later
 
 - A FastAPI + Postgres backend sits behind the unchanged `ArtimusRepository`
   seam. When introduced it must add: authn/authz, parameterized queries
   (no string-built SQL), per-user data isolation, and input validation at the
   HTTP boundary (reuse the AAL Zod schema server-side).
-- AI features (Phase 3) enter only through reserved interface boundaries and
+- AI features enter only through reserved interface boundaries and
   must treat model output as untrusted.
 
 ## Dependency policy

@@ -114,7 +114,7 @@ A simulation run configuration, kept **separate** from the architecture topology
 | `workload` | `{entryComponentId, arrivalRatePerSec}` | | | entry component must exist |
 | `durationSeconds` | number > 0 | | | |
 | `seed` | integer | | | fixed seed → reproducible runs |
-| `faults` | array | | `[]` | shape intentionally open in v1; concrete fault catalogue lands with the simulation engine (M4/M6) |
+| `faults` | array | | `[]` | shape intentionally open in v1; concrete fault catalogue is in the simulation engine |
 | `overrides` | object | | `{}` | per-run config overrides |
 | `metadata` | object | | `{}` | |
 

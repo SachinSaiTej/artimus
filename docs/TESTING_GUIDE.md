@@ -1,7 +1,7 @@
 # Artimus — Manual Test Guide
 
-What to test, exactly, to confirm Phase 1 works end to end. Automated coverage
-(116 tests) already guards the units; this is the human acceptance pass.
+What to test, exactly, to confirm Artimus works end to end. Automated tests
+already guard the units; this is the human acceptance pass.
 
 ## Setup
 
@@ -90,7 +90,7 @@ IPv4; `localhost` may resolve to IPv6 and refuse the connection).
 5. **Baseline compare**: run, change the rate, run again → deltas shown "vs
    baseline".
 
-## 7. Failure injection (M6)
+## 7. Failure injection
 
 1. In Simulate mode, open the **Faults** editor.
 2. Add a **component outage** on a mid-graph service → that node renders
@@ -157,11 +157,9 @@ Specs: `apps/web/e2e/`. HTML5 drag-and-drop is driven by dispatching real
 `dragTo` hangs on native DnD. CI runs the suite after the build and uploads
 the report + traces on failure.
 
-## Owner test list: Phase 2 branch (`phase-2`)
+## Reading code, and editor extras
 
-Setup: `git checkout phase-2 && git pull && npm install && npm run dev`.
-
-**Code to architecture (M10)**
+**Code to architecture**
 
 1. `npm run ingest -- packages/ingest/fixtures/code/shop -o shop.aal.json`, then
    **Import JSON** on the dashboard. Expect 8 components and `Valid`.
@@ -174,7 +172,7 @@ Setup: `git checkout phase-2 && git pull && npm install && npm run dev`.
 5. Rename and move a component, export JSON, then ingest again with
    `--merge <that file>`. Your changes stay.
 
-**Editor and simulation (M8, M9)**
+**Editor and simulation**
 
 6. In Simulate, save a scenario, then try to delete the component it starts from:
    a red banner refuses it.
@@ -187,9 +185,7 @@ Setup: `git checkout phase-2 && git pull && npm install && npm run dev`.
     Add a timed outage: errors appear only around it.
 12. Export PNG and SVG.
 
-## Owner test list: M11 (`milestone-11`)
-
-Setup: `git checkout milestone-11 && git pull && npm install && npm run dev`.
+## Jobs, resilience, cost, challenges, and share links
 
 **Scheduled jobs**
 
@@ -225,9 +221,8 @@ Setup: `git checkout milestone-11 && git pull && npm install && npm run dev`.
     look and simulate, but not change anything.
 12. **Save a copy**: it opens as your own, in the project "Shared with me".
 
-## Owner test list: job details (`feat/job-details`)
+## Job details
 
-Setup: `git checkout feat/job-details && git pull && npm install && npm run dev`.
 Diagrams made before this change have no queries: run `ingest` again.
 
 1. `npm run ingest -- packages/ingest/fixtures/code/jobs -o ~/Desktop/jobs.aal.json`, then
@@ -241,7 +236,7 @@ Diagrams made before this change have no queries: run `ingest` again.
    that no real values (names, emails, keys) appear in them.
 6. **Share** → open the link in a private window → **Jobs**: no queries, unless you ticked the box.
 
-## Owner test list: many services in one project (`feat/multi-repo-sample`)
+## Many services in one project
 
 Uses the sample shop in `examples/from-code/retail-shop`: six services, one file each.
 
@@ -263,9 +258,8 @@ Uses the sample shop in `examples/from-code/retail-shop`: six services, one file
 8. Back in **Projects**, import `order-service.aal.json` again: **Update it** or **Keep both**.
 9. A project with one hand-drawn design has no **Open project** button.
 
-## Owner test list: zoom into the code (`milestone-13`)
+## Zoom into the code
 
-Setup: `git checkout milestone-13 && git pull && npm install && npm run dev`.
 Projects opened before this change have no code map. Start from a new one:
 **Templates** → **Retail shop (whole project)**.
 

@@ -2,6 +2,6 @@
 
 Shared request/response DTOs and API contracts between `apps/web` and
 `services/api`. Keeps internal domain objects from leaking across the API
-boundary (spec §7 "API quality").
+boundary.
 
-Status: **placeholder** — populated at Milestone 2 (backend + persistence).
+Status: **placeholder** — filled when there is a backend.

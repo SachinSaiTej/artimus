@@ -1,5 +1,5 @@
 /**
- * Structured diff between two AAL documents (master brief §13 version/diff
+ * Structured diff between two AAL documents (the version/diff
  * interface): powers version compare today and "show me what the AI / ingestion
  * changed" later.
  *

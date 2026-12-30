@@ -1,5 +1,5 @@
 /**
- * The architecture command interface (master brief §13): the ONE validated path
+ * The architecture command interface: the ONE validated path
  * through which documents change — editor, ingestion, and AI all use it.
  *
  *   applyCommand(doc, command) → { ok, doc, issues }

@@ -10,7 +10,7 @@ A snapshot of what the application does today. All features are **local-first**
 - **Load sample** — one click seeds a realistic e-commerce checkout model.
 - **Auto-layout** (canvas, top right) — ELK layered layout, left to right along
   connections, no overlaps; one undo step. ELK loads on first click.
-- **Templates** — "New from template" gallery with the six PRD systems (e-commerce
+- **Templates** — "New from template" gallery with six example systems (e-commerce
   platform, URL shortener, social feed, ride-hailing, video streaming, order
   management). Each ships with a peak-traffic scenario that runs unsaturated, so
   Simulate works immediately. Copies live in `examples/templates/`.
@@ -57,7 +57,7 @@ A snapshot of what the application does today. All features are **local-first**
 - Zod schema, validation, parse/serialize, JSON Schema export. Full docs in
   `docs/aal/`; tutorial in `LEARNME.md`.
 
-## Ingestion (Phase 2, CLI)
+## Reading code (`ingest`)
 
 - `npm run ingest -- <dir> -o out.aal.json` turns a repository into an AAL
   document (read-only; never runs repo code; never copies env values; no AI).
@@ -107,7 +107,7 @@ A snapshot of what the application does today. All features are **local-first**
 - **Load-sweep chart**: throughput vs arrival rate with the saturation point.
 - **Baseline comparison**: deltas against a prior run.
 
-## Simulation (stochastic engine, M9)
+## Simulation (stochastic engine)
 
 - **Analytical | Stochastic** toggle in the Simulate panel. Stochastic is a seeded,
   request-level discrete-event simulation run in a Web Worker on **Run**.
@@ -124,10 +124,10 @@ A snapshot of what the application does today. All features are **local-first**
   AAL document (exports/imports with it); apply or delete.
 - **Run history**: persist each run's config + summary; re-apply a past run's
   configuration, delete, or clear. Stored via the repository seam.
-- Seeded PRNG seam reserved for a future stochastic mode. Dev CLI:
+- Dev CLI:
   `npm run simulate --workspace packages/simulation-engine -- <path> [entry] [rate]`.
 
-## Failure injection (M6)
+## Failure injection
 
 - Faults modeled as **AAL document transformations**, then the unchanged engine
   runs on the degraded document.
@@ -137,7 +137,7 @@ A snapshot of what the application does today. All features are **local-first**
   (diffed healthy-vs-degraded) get an amber border.
 - Panel compares **degraded vs healthy**.
 
-## Learner II (M11)
+## Jobs, resilience, cost, challenges, sharing
 
 - **Scheduled jobs**: `ingest` finds scheduled jobs and background loops in Python,
   Java, Kubernetes, and EventBridge, and shows how often each runs.
@@ -149,7 +149,7 @@ A snapshot of what the application does today. All features are **local-first**
 - **Share links**: a read-only copy of the design inside the link itself, no server.
   Code locations and queries are left out unless asked for. The visitor can simulate it and save a copy.
 
-## Deep code view (M13)
+## Code view
 
 For designs made from Python or Java code. View-only, no AI.
 
@@ -179,5 +179,5 @@ For designs made from Python or Java code. View-only, no AI.
 ## Not built yet (deferred, by design)
 
 - Cloud backend (FastAPI + Postgres) — seam reserved (`ArtimusRepository`).
-- Any AI/LLM features (Phase 3).
+- AI: the one open part, see `docs/AI_INTEGRATION.md`.
 - Catalogue capacity/latency accuracy pass from vendor docs.

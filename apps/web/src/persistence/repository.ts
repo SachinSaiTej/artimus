@@ -1,7 +1,7 @@
 /**
  * The persistence seam. Everything above persistence talks to this interface,
  * never to IndexedDB or (later) the HTTP API directly. Swapping the local-first
- * IndexedDB implementation for a FastAPI-backed one at the backend milestone
+ * IndexedDB implementation for a FastAPI-backed one once there is a backend
  * means writing one new class that implements `ArtimusRepository` — no caller
  * changes. This is the same decoupling discipline as the canvas adapter.
  */

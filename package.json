@@ -2,7 +2,7 @@
   "name": "artimus",
   "private": true,
   "version": "0.1.0",
-  "description": "Artimus \u2014 System Design & Architecture Engineering Platform (Phase 1: no AI).",
+  "description": "Artimus \u2014 System Design & Architecture Engineering Platform.",
   "workspaces": [
     "apps/*",
     "packages/*"

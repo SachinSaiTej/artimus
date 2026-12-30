@@ -1,5 +1,5 @@
 /**
- * Bundled starter templates (PRD §3.10). Each is a canonical AAL 1.1 document
+ * Bundled starter templates. Each is a canonical AAL 1.1 document
  * with one ready-to-run scenario. The gallery reads display info from the
  * document's own `metadata.template`, so a template is a single JSON file.
  * `examples/templates/` holds identical copies for use outside the app.

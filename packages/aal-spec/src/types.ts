@@ -96,7 +96,7 @@ export interface AalWorkload {
 /**
  * A fault to inject during a scenario. Kept intentionally open for v1; the
  * concrete fault catalogue (outage, degrade, added latency, …) is defined when
- * the simulation engine lands (M4/M6).
+ * the simulation engine lands.
  */
 export interface AalFault {
   kind: string
