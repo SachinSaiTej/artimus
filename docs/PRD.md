@@ -57,7 +57,7 @@ limited capacity, and failures, and see the design of code that already exists.
 - Predicting production performance, or simulating single network packets.
 - Deploying infrastructure or connecting to live cloud accounts.
 - Changing the user's code.
-- A catalogue of every cloud vendor's products.
+- A catalogue of every cloud vendor's products. Only the common choices for each component are offered.
 - Billing and enterprise access control.
 
 ## Still to do
