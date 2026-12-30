@@ -21,6 +21,7 @@
 import type { AalComponent, AalDocument, AalScenario, AalWorkload } from '@artimus/aal-spec'
 import { autoscalingOf, settledCopies } from './autoscaling'
 import { applyFaults } from './faults'
+import { outageOf } from './outage'
 import { buildGraph, topologicalOrder, type CompiledGraph, type SimEdge } from './graph'
 import { estimateRetries, usesRetries } from './retry-load'
 import { addLoads, buildRoutes, cycleWarnings, routeLoad, type Route } from './routes'
@@ -45,6 +46,9 @@ function serviceTimeOf(component: AalComponent): number {
   return typeof s === 'number' && s >= 0 ? s : 0
 }
 
+/** Shares of the traffic do not always add up to exactly the capacity, and 99.99999999999999% is full. */
+const FULL_WITHIN = 1e-9
+
 /** One component at a given load. */
 export function componentMetrics(
   component: AalComponent,
@@ -63,6 +67,7 @@ export function componentMetrics(
 
   if (serviceRateRps !== null) {
     utilization = arrivalRateRps / serviceRateRps
+    if (Math.abs(utilization - 1) < FULL_WITHIN) utilization = 1
     if (utilization >= 1) {
       waitTimeMs = null
       responseTimeMs = null
@@ -194,7 +199,8 @@ export function simulateWorkload(
       entityIds: [entry],
     })
     const components = effectiveDoc.components.map((c) => componentMetrics(c, 0, warningUtilization))
-    return emptyResult(scenarioId, seed, entry, entryRate, components, warnings)
+    const result = emptyResult(scenarioId, seed, entry, entryRate, components, warnings)
+    return doc.components.some((c) => c.id === entry) ? { ...result, summary: { ...result.summary, outage: { failedShare: 1, causeIds: [entry] } } } : result
   }
 
   const { routes, warnings: routeWarnings } = buildRoutes(effectiveDoc, graph, entry)
@@ -231,7 +237,9 @@ export function simulateWorkload(
   // Throughput: scale each route's rate by its tightest capped bottleneck (min 1/ρ).
   const metricsById = new Map(components.map((m) => [m.componentId, m]))
   const responseById = new Map(components.map((m) => [m.componentId, m.responseTimeMs]))
-  const byRoute = routes.map((route) => {
+  const outages = effectiveDoc === doc ? [] : buildRoutes(doc, buildGraph(doc), entry).routes.map((route) => outageOf(route, entry, effectiveDoc))
+  const byRoute = routes.map((route, i) => {
+    const answered = 1 - (outages[i]?.failedShare ?? 0)
     let minInverseRho = Infinity
     for (const id of route.order) {
       const m = metricsById.get(id)!
@@ -241,10 +249,11 @@ export function simulateWorkload(
     return {
       route,
       entryRateRps: rate,
-      throughputRps: minInverseRho === Infinity ? rate : rate * Math.min(1, minInverseRho),
-      endToEndLatencyMs: endToEndLatency(route, entry, responseById),
+      throughputRps: (minInverseRho === Infinity ? rate : rate * Math.min(1, minInverseRho)) * answered,
+      endToEndLatencyMs: answered > 0 ? endToEndLatency(route, entry, responseById) : null,
     }
   })
+  const failedShare = outages.reduce((sum, o, i) => sum + o.failedShare * routes[i]!.share, 0)
   const throughputRps = byRoute.reduce((sum, r) => sum + r.throughputRps, 0)
   const latencies = byRoute.map((r) => r.endToEndLatencyMs)
   const endToEndLatencyMs = latencies.some((l) => l === null) ? null : Math.max(...(latencies as number[]))
@@ -266,6 +275,7 @@ export function simulateWorkload(
       endToEndLatencyMs,
       saturated,
       bottleneckIds,
+      ...(failedShare > 0 ? { outage: { failedShare, causeIds: [...new Set(outages.flatMap((o) => o.causeIds))] } } : {}),
     },
     components,
     warnings,

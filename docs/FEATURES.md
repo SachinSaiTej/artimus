@@ -193,7 +193,7 @@ A snapshot of what the application does today. All features are **local-first**
   (`remainingFraction`), **latency increase** (`factor` ×, `addMs` +), **lose a zone**, **lose a region**.
 - Canvas overlay: outaged = dimmed + red dashed + **DOWN**; **impacted** nodes
   (diffed healthy-vs-degraded) get an amber border.
-- Panel compares **degraded vs healthy**.
+- Panel compares **degraded vs healthy**. When requests need something that is down, it says **Failing** in Analytical mode, with the share of requests that fail and what is down. Stochastic mode counts them as errors.
 
 ## Jobs, resilience, cost, challenges, sharing
 

@@ -51,12 +51,14 @@ export interface SimulationSummary {
   entryRateRps: number
   /** Achieved throughput (requests/sec) after accounting for bottlenecks. */
   throughputRps: number
-  /** End-to-end latency along the slowest synchronous path (ms); null if that path saturates. */
+  /** End-to-end latency along the slowest synchronous path (ms); null if that path saturates or every request of it fails. */
   endToEndLatencyMs: number | null
   /** True when any component is at or beyond capacity (ρ ≥ 1). */
   saturated: boolean
   /** Most-utilized / overloaded components, worst first. */
   bottleneckIds: string[]
+  /** Analytical mode: requests that fail because something they need is down. Absent when there are none. */
+  outage?: { failedShare: number; causeIds: string[] }
 }
 
 export interface SimulationWarning {

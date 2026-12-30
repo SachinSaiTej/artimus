@@ -59,6 +59,7 @@ const workspaceSchema = z.object({
         endToEndLatencyMs: z.number().nullable(),
         saturated: z.boolean(),
         bottleneckIds: z.array(z.string()),
+        outage: z.object({ failedShare: z.number(), causeIds: z.array(z.string()) }).optional(),
       }),
       createdAt: date,
     }),

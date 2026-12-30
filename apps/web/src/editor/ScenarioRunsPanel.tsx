@@ -143,9 +143,9 @@ export function ScenarioRunsPanel({
                 <div style={{ fontSize: 10.5, color: 'var(--color-subtle)' }}>
                   {Math.round(r.summary.throughputRps)} rps ·{' '}
                   {r.summary.endToEndLatencyMs === null
-                    ? '∞ latency'
+                    ? r.summary.outage ? 'no answers' : '∞ latency'
                     : `${Math.round(r.summary.endToEndLatencyMs)} ms`}
-                  {r.summary.saturated ? ' · saturated' : ''}
+                  {r.summary.outage ? ' · failing' : r.summary.saturated ? ' · saturated' : ''}
                   {r.config.faults.length > 0 ? ` · ${r.config.faults.length} fault(s)` : ''}
                 </div>
               </div>

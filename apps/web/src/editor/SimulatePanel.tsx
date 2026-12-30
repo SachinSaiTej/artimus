@@ -368,7 +368,7 @@ export function SimulatePanel({
         ) : (
           <>
             {selected && <DrillDown metrics={selected} evidence={evidence} />}
-            <Summary result={result} baseline={baseline} comparisonLabel={comparisonLabel} />
+            <Summary result={result} baseline={baseline} comparisonLabel={comparisonLabel} labelFor={labelFor} />
             {fixes && needsFix(result) && <FixCard key={resultKey(result)} {...fixes} latencyLabel="Slowest path" />}
             {result.requestTypes && <TypeResults types={result.requestTypes} />}
             {availability && <AvailabilityCard report={availability} onFocusEntity={onFocusEntity} />}
@@ -462,7 +462,7 @@ function TypeResults({ types }: { types: RequestTypeMetrics[] }) {
             <tr key={t.typeId} style={{ borderTop: '1px solid var(--color-line)' }}>
               <th scope="row" style={{ textAlign: 'left', fontWeight: 600, padding: '4px 0', overflowWrap: 'anywhere' }}>{t.name}</th>
               <td style={cell}>{fmt(t.throughputRps, ' rps')}</td>
-              <td style={{ ...cell, color: latency === null ? '#f87171' : undefined }}>{latency === null && measured ? '—' : fmt(latency, ' ms')}</td>
+              <td style={{ ...cell, color: latency === null ? '#f87171' : undefined }}>{latency === null && (measured || t.throughputRps === 0) ? '—' : fmt(latency, ' ms')}</td>
               {measured && <td style={{ ...cell, color: t.errorRate ? '#f87171' : undefined }}>{pct(t.errorRate ?? 0)}</td>}
             </tr>
           )
@@ -476,13 +476,17 @@ function Summary({
   result,
   baseline,
   comparisonLabel,
+  labelFor,
 }: {
+  labelFor: (id: string) => string
   result: SimulationResult
   baseline: SimulationResult | null
   comparisonLabel: string
 }) {
   const s = result.summary
   const b = baseline?.summary ?? null
+  const { outage } = s
+  const bad = s.saturated || outage !== undefined
   return (
     <div>
       <div
@@ -493,18 +497,23 @@ function Summary({
           marginBottom: 10,
           fontSize: 12.5,
           fontWeight: 600,
-          color: s.saturated ? '#f87171' : '#34d399',
+          color: bad ? '#f87171' : '#34d399',
         }}
       >
-        {s.saturated ? <TriangleAlert size={14} /> : <Zap size={14} />}
-        {s.saturated ? 'Saturated' : 'Healthy'}
+        {bad ? <TriangleAlert size={14} /> : <Zap size={14} />}
+        {outage ? 'Failing' : s.saturated ? 'Saturated' : 'Healthy'}
         {baseline && (
           <span style={{ color: 'var(--color-subtle)', fontWeight: 400 }}>· {comparisonLabel}</span>
         )}
       </div>
 
+      {outage && (
+        <p data-testid="outage" style={{ margin: '0 0 8px', fontSize: 12, lineHeight: 1.5, color: '#f87171' }}>
+          {outage.failedShare > 0.9995 ? 'Every request fails' : `${pct(outage.failedShare)} of requests fail`}: {outage.causeIds.map(labelFor).join(' and ')} {outage.causeIds.length === 1 ? 'is' : 'are'} down.
+        </p>
+      )}
       <Metric metric="throughputRps" label="Throughput" value={fmt(s.throughputRps, ' rps')} delta={delta(s.throughputRps, b?.throughputRps ?? null, ' rps')} />
-      <Metric metric="endToEndLatencyMs" label="End-to-end latency" value={fmt(s.endToEndLatencyMs, ' ms')} delta={delta(s.endToEndLatencyMs, b?.endToEndLatencyMs ?? null, ' ms')} />
+      <Metric metric="endToEndLatencyMs" label="End-to-end latency" value={outage && s.endToEndLatencyMs === null ? '—' : fmt(s.endToEndLatencyMs, ' ms')} delta={delta(s.endToEndLatencyMs, b?.endToEndLatencyMs ?? null, ' ms')} />
       <Metric metric="entryRateRps" label="Entry rate" value={fmt(s.entryRateRps, ' rps')} delta={null} />
     </div>
   )

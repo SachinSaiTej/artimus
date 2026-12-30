@@ -261,6 +261,7 @@ test('guide: failures', async ({ page }) => {
   await at(page, 'Take the database down')
   await lose(page, 'Component outage', 'order-db')
   await at(page, 'It is down')
+  await expect(page.getByTestId('outage')).toHaveText('Every request fails: order-db is down.')
   await next(page)
   await page.getByRole('radio', { name: 'Stochastic' }).click()
   await press(page, 'Run')

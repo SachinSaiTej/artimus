@@ -107,7 +107,7 @@ export const MODEL_ASSUMPTIONS: string[] = [
   'Retries add an estimated extra load; timeouts matter only for that estimate. A latency entered on a connection is not used.',
   'Calls between zones and regions take the extra time set for the design; copies are spread evenly over their zones.',
   'Changing traffic and copies being added over time need Stochastic mode; here autoscaling has already settled.',
-  'Circuit breakers opening and closing, and errors users see, need Stochastic mode.',
+  'A request fails when something it needs is down. Other errors, and circuit breakers opening and closing, need Stochastic mode.',
   'Cycles are broken by ignoring back-edges for flow and latency.',
   'An approximation for design exploration — not a production performance prediction.',
 ]

@@ -31,8 +31,8 @@ export const SIMULATE_GUIDES: Guide[] = [
     steps: [
       start,
       { title: 'Take the database down', text: 'Under “What fails” keep “Component outage”, choose order-db under “Where”, and click “Add failure”.', target: FAILURE, done: ({ editor }) => editor?.faults.some((f) => f.kind === 'component_outage' && f.targetId === 'order-db') ?? false },
-      { title: 'It is down', text: 'order-db is marked DOWN and gets no traffic. This quick mode only shows how load moves, so it does not count failed requests.', target: [node('order-db')] },
-      { title: 'Count what fails', text: 'Click Stochastic, then Run. This mode plays every single request.', target: ({ see }) => (see('[aria-label="Traffic shape"]') ? ['has:Run'] : ['[aria-label="Simulation engine"]']), done: ({ see }) => see('[data-testid="failing-connections"]') },
+      { title: 'It is down', text: 'order-db is marked DOWN, and the results say how many requests fail because of it.', target: [node('order-db'), '[data-testid="outage"]'] },
+      { title: 'Count what fails', text: 'Click Stochastic, then Run. This mode plays every single request, so you see which calls fail.', target: ({ see }) => (see('[aria-label="Traffic shape"]') ? ['has:Run'] : ['[aria-label="Simulation engine"]']), done: ({ see }) => see('[data-testid="failing-connections"]') },
       { title: 'Who notices?', text: 'These calls fail, so requests that need order-db fail too.', target: ['[data-testid="failing-connections"]'] },
       { title: 'Bring it back', text: 'Click the × next to the failure.', target: [REMOVE], done: ({ editor }) => editor?.faults.length === 0 },
     ],

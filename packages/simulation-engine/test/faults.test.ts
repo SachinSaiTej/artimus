@@ -50,6 +50,46 @@ describe('applyFaults', () => {
   })
 })
 
+describe('requests that fail because something is down', () => {
+  const chain = (config = {}) => doc([comp('a'), comp('b'), comp('c')], [{ ...conn('e1', 'a', 'b'), config }, conn('e2', 'b', 'c')])
+  const at100 = (d: AalDocument, faults: Fault[]) => simulateWorkload(d, { entryComponentId: 'a', arrivalRatePerSec: 100 }, { faults }).summary
+  const down = (targetId: string): Fault[] => [{ kind: 'component_outage', targetId }]
+
+  it('is every request when the call is always made, however deep', () => {
+    expect(at100(chain(), down('c'))).toMatchObject({ throughputRps: 0, endToEndLatencyMs: null, outage: { failedShare: 1, causeIds: ['c'] } })
+    expect(at100(chain(), down('a'))).toMatchObject({ throughputRps: 0, outage: { failedShare: 1, causeIds: ['a'] } })
+    expect(at100(chain(), [{ kind: 'connection_outage', targetId: 'e2' }]).outage).toEqual({ failedShare: 1, causeIds: ['e2'] })
+  })
+  it('is only some when not every request makes the call', () => {
+    const s = at100(chain({ callsPerRequest: 0.2 }), down('c'))
+    expect(s.outage!.failedShare).toBeCloseTo(0.2, 9)
+    expect(s.throughputRps).toBeCloseTo(80, 9)
+  })
+  it('is none when the caller carries on without the answer', () => {
+    const s = at100(chain({ optional: true }), down('b'))
+    expect(s.outage).toBeUndefined()
+    expect(s.throughputRps).toBe(100)
+  })
+  it('is none for messages, for parts nobody needs, and without outages', () => {
+    const events = doc([comp('a'), comp('b')], [{ ...conn('e1', 'a', 'b'), type: 'asynchronous' }])
+    expect(at100(events, down('b')).outage).toBeUndefined()
+    expect(at100(doc([comp('a'), comp('b')]), down('b')).outage).toBeUndefined()
+    expect(at100(chain(), [{ kind: 'latency_increase', targetId: 'b', addMs: 5 }]).outage).toBeUndefined()
+  })
+  it('counts only the request types that need it', () => {
+    const d: AalDocument = { ...doc([comp('a'), comp('b'), comp('c')], [conn('e1', 'a', 'b'), conn('e2', 'a', 'c')]), requestTypes: [{ id: 'x', name: 'X', share: 75, connectionIds: ['e1'] }, { id: 'y', name: 'Y', share: 25, connectionIds: ['e2'] }] }
+    const r = simulateWorkload(d, { entryComponentId: 'a', arrivalRatePerSec: 100 }, { faults: down('c') })
+    expect(r.summary.outage).toEqual({ failedShare: 0.25, causeIds: ['c'] })
+    expect(r.requestTypes!.map((t) => t.throughputRps)).toEqual([75, 0])
+  })
+})
+
+it('a load that adds up to the capacity is full, despite rounding', () => {
+  const d: AalDocument = { ...doc([comp('a'), comp('b', { capacityRps: 1000, processingLatencyMs: 10 })], [conn('e1', 'a', 'b')]), requestTypes: [{ id: 'x', name: 'X', share: 100, connectionIds: ['e1'] }, { id: 'y', name: 'Y', share: 10, connectionIds: ['e1'] }] }
+  const { summary } = simulateWorkload(d, { entryComponentId: 'a', arrivalRatePerSec: 1000 })
+  expect(summary).toMatchObject({ saturated: true, endToEndLatencyMs: null })
+})
+
 describe('simulateWorkload with faults', () => {
   it('degrading capacity raises utilization', () => {
     const d = doc([comp('svc', { capacityRps: 1000, processingLatencyMs: 10 })])

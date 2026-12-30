@@ -425,6 +425,11 @@ Start with a new, empty design.
 7. Delete a comma: the problem is shown, and the diagram stays as it was. **Back to the diagram's text** drops your change.
 8. Delete a component on the diagram: it disappears from the text.
 
+## Failures in Analytical mode
+
+1. Open order-service of the sample project, click **Simulate**, and take order-db down: the results say **Failing** and "Every request fails: order-db is down."
+2. Remove the failure, and add request types for both `/api/orders` APIs with shares 100 and 10 at 1000 requests/s: order-db is full, the results say **Saturated**, and latency is ∞.
+
 ## Features page and live examples
 
 1. Open Artimus in a private window: at the bottom left, a hint says "New here?". Refresh: it is gone and stays gone.
