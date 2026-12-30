@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link2 } from 'lucide-react'
 import type { AalDocument } from '@artimus/aal-spec'
+import { hasDecisions } from '../editor/decision'
 import { createShareLink, type ShareLink } from './link'
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
@@ -9,6 +10,8 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
 export function ShareMenu({ getDocument }: { getDocument: () => AalDocument | null }) {
   const [open, setOpen] = useState(false)
   const [includeCode, setIncludeCode] = useState(false)
+  const [includeDecisions, setIncludeDecisions] = useState(false)
+  const [notes, setNotes] = useState(false)
   const [link, setLink] = useState<ShareLink | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -25,8 +28,9 @@ export function ShareMenu({ getDocument }: { getDocument: () => AalDocument | nu
     setCopied(false)
     const doc = getDocumentRef.current()
     if (doc) {
+      setNotes(hasDecisions(doc))
       const { origin, pathname } = window.location
-      createShareLink(doc, { baseUrl: `${origin}${pathname}`, includeCode }).then(
+      createShareLink(doc, { baseUrl: `${origin}${pathname}`, includeCode, includeDecisions }).then(
         (made) => !cancelled && setLink(made),
         () => !cancelled && setError('The link could not be made. Use Export → AAL JSON instead.'),
       )
@@ -34,7 +38,7 @@ export function ShareMenu({ getDocument }: { getDocument: () => AalDocument | nu
     return () => {
       cancelled = true
     }
-  }, [open, includeCode])
+  }, [open, includeCode, includeDecisions])
 
   useEffect(() => {
     if (!open) return
@@ -79,6 +83,12 @@ export function ShareMenu({ getDocument }: { getDocument: () => AalDocument | nu
             <input type="checkbox" checked={includeCode} onChange={(e) => setIncludeCode(e.target.checked)} style={{ marginTop: 2 }} />
             <span>Also include file names, line numbers, and database queries from your code</span>
           </label>
+          {notes && (
+            <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginBottom: 10, cursor: 'pointer' }}>
+              <input type="checkbox" checked={includeDecisions} onChange={(e) => setIncludeDecisions(e.target.checked)} style={{ marginTop: 2 }} />
+              <span>Also include your decision notes</span>
+            </label>
+          )}
           {error && <div role="alert" style={{ color: '#f87171', marginBottom: 8 }}>{error}</div>}
           {link?.tooLong ? (
             <div data-testid="share-too-long" style={{ color: '#fbbf24' }}>

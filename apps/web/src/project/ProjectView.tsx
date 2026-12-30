@@ -30,11 +30,13 @@ import { DetailsPanel, type ProjectSelection } from './DetailsPanel'
 import { CodeView, entryComponent } from '../code/CodeView'
 import type { CodeLocation } from '../code/location'
 import { SourceLinksProvider } from '../code/SourceLinks'
+import { CommandButton, CommandPalette } from '../commands/CommandPalette'
+import { openCommands, type Command } from '../commands/commands'
 
 const nodeTypes = { project: ProjectNodeView }
 type Positions = Record<string, { x: number; y: number }>
 
-export function ProjectView(props: { repo: ArtimusRepository; projectId: string; code?: CodeLocation; onCode: (to: CodeLocation | null) => void; onBack: () => void; onOpenArchitecture: (id: string) => void }) {
+export function ProjectView(props: { repo: ArtimusRepository; projectId: string; code?: CodeLocation; onCode: (to: CodeLocation | null) => void; onBack: () => void; onOpenArchitecture: (id: string) => void; onOpenProject: (id: string) => void }) {
   return (
     <ReactFlowProvider>
       <ProjectCanvas {...props} />
@@ -42,7 +44,7 @@ export function ProjectView(props: { repo: ArtimusRepository; projectId: string;
   )
 }
 
-function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitecture }: Parameters<typeof ProjectView>[0]) {
+function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitecture, onOpenProject }: Parameters<typeof ProjectView>[0]) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
   const [name, setName] = useState('')
   const [architectures, setArchitectures] = useState<Architecture[]>([])
@@ -216,6 +218,24 @@ function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitectu
     const component = service && entryComponent(service)
     return component ? () => onCode({ view: 'code', architecture: id, component }) : undefined
   }
+  const commands = (): Command[] => [
+    ...(code ? [{ id: 'diagram', group: 'Do', label: 'Back to the diagram', run: () => onCode(null) }] : []),
+    { id: 'projects', group: 'Do', label: 'All projects', keywords: 'dashboard home back', run: onBack },
+    ...(code
+      ? []
+      : graph.services
+          .filter((s) => !hidden.has(s.id))
+          .map((s) => ({
+            id: `go:${s.id}`,
+            group: 'Go to',
+            label: s.name,
+            hint: 'Service',
+            run: () => {
+              select({ kind: 'node', node: serviceNode(s.id) })
+              void fitView({ nodes: [{ id: serviceNode(s.id) }], padding: 1.5, maxZoom: 1.1, duration: 300 })
+            },
+          }))),
+  ]
   return (
     <SourceLinksProvider architecture={code?.architecture ?? ''} nameOf={(id) => architectures.find((a) => a.id === id)?.name ?? 'this service'}>
     <div inert={code !== undefined} style={{ display: 'contents' }}>
@@ -224,9 +244,12 @@ function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitectu
       onBack={onBack}
       note={saveFailed ? 'Your arrangement could not be saved' : undefined}
       actions={
+        <>
+        <CommandButton />
         <button type="button" onClick={() => changeView({ [positionsKey]: undefined })} disabled={!saved} title={saved ? 'Undo your moves and arrange the boxes again' : 'The boxes are arranged automatically'} style={{ ...barButton, opacity: saved ? 1 : 0.5, cursor: saved ? 'pointer' : 'default' }}>
           <Network size={14} /> Arrange
         </button>
+        </>
       }
     >
       <ServicesPanel
@@ -286,6 +309,7 @@ function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitectu
     </Page>
     </div>
     {code && <CodeView at={code} sources={architectures} graph={graph} root={name} onGo={onCode} />}
+    <CommandPalette commands={commands} more={() => openCommands(repo, { openArchitecture: onOpenArchitecture, openProject: onOpenProject }, projectId)} />
     </SourceLinksProvider>
   )
 }

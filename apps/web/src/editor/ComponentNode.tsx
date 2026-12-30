@@ -1,6 +1,6 @@
 /** React Flow custom node: an AAL component rendered with its type icon + name. */
 import { Handle, Position, type NodeProps } from '@xyflow/react'
-import { ArrowUpRight, ZoomIn } from 'lucide-react'
+import { ArrowUpRight, NotebookPen, ZoomIn } from 'lucide-react'
 import { getComponentTypeDef } from '@artimus/aal-spec'
 import { getPresentation } from './presentation'
 import { STATUS_COLOR, formatUtilization } from './sim-view'
@@ -80,6 +80,11 @@ export function ComponentNode({ data, selected }: NodeProps<ComponentNodeType>) 
         <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.3 }}>{data.name}</span>
         <span style={{ fontSize: 10.5, color: 'var(--color-subtle)', letterSpacing: 0.2 }}>
           {categoryLabel}
+          {data.decision && (
+            <span role="img" aria-label="Has a decision note" title={data.decision} style={{ marginLeft: 6, color: 'var(--color-accent)' }}>
+              <NotebookPen size={11} style={{ verticalAlign: -1 }} />
+            </span>
+          )}
           {data.schedule && <span style={{ marginLeft: 6, fontWeight: 600, color: accent }}>{data.schedule}</span>}
           {data.spof && (
             <span
