@@ -290,3 +290,29 @@ Projects opened before this change have no code map. Start from a new one:
 **Unchanged**
 
 12. A hand-drawn design has no zoom. A share link does not contain the code map, so it has none either.
+
+## Safety and quick wins
+
+**Backup and restore** (start page)
+
+1. Click **Back up**. A file named `artimus-backup-<date>.json` downloads.
+2. Open Artimus in another browser or a private window, click **Restore**, and pick the file. The dialog lists what is in it. Restore: projects, snapshots, and saved runs are all there.
+3. Back in your own browser, restore the same file: "There is nothing to restore."
+4. Rename a project and restore again: the old one can be added as a copy, and yours stays as it is.
+5. Restore an `.aal.json` file: it is refused with an explanation, and nothing is added.
+
+**Command palette**
+
+6. In a design, press ⌘K (Ctrl K) and type part of a component's name, then Enter: it is selected and in view.
+7. ⌘K, `add cache`, Enter: a cache appears in the middle.
+8. ⌘K and the name of another design: your changes are saved and it opens. Also try it in a project and inside the code view.
+
+**Decision notes**
+
+9. Click a component and fill in **Why this?** on the right. Click elsewhere: the box gets a small notebook mark; hover over it to read the note.
+10. Click **Share**: notes are only in the link when you tick the box.
+
+**Calculator**
+
+11. Click an empty spot on the diagram, then **Calculator** (bottom right). Change **Users per day** and check a sum by hand.
+12. **Simulate … requests/s** opens Simulate with that rate.

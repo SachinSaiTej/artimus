@@ -30,20 +30,27 @@ reading in place, also engineers and architects who need to understand systems t
 
 All of this works today. [Every feature](FEATURES.md) · [Requirements](PRD.md)
 
-## Last step: AI
+## What comes next
 
-Generate, explain, review, and improve designs in plain language. The AI proposes changes, the same
-checks as for your own edits apply, and you approve them. You bring your own API key.
-[What is planned](AI_INTEGRATION.md)
+In this order. AI is last.
 
-## Ideas
+| Step | What it adds |
+|---|---|
+| **1. Safety and quick wins** | Back up and restore everything, a command palette, decision notes on components, a back-of-envelope calculator |
+| **2. Realistic simulation** | Several kinds of requests at once, traffic that rises and falls, autoscaling, and suggested fixes that are tried in the simulator first |
+| **3. Regions and zones** | Draw them as containers, then lose a whole zone |
+| **4. Code insight** | What a change affects, where design and code have drifted apart, and design checks with fixed rules |
+| **5. Whole project** | Simulate all services of a project together |
+| **6. Sharing and learning** | Mermaid import and export, C4 export, the AAL text beside the diagram, guided walkthroughs |
+| **Last. AI** | Generate, explain, review, and improve designs in plain language. The AI proposes changes, the same checks as for your own edits apply, and you approve them. You bring your own API key. [What is planned](AI_INTEGRATION.md) |
+
+Step 1 is built.
+
+## Ideas for later
 
 Not planned, only written down so that they are not forgotten.
 
-- **Code:** more languages; Helm and Kustomize; what a change affects; where design and code have
-  drifted apart; real latency from OpenTelemetry traces.
-- **Simulation:** a whole project at once; traffic that rises and falls; autoscaling; several regions.
-- **Editor:** regions and zones as containers; the AAL text beside the diagram; a command palette;
-  decision notes on components; splitting a hand-drawn design into services, with classes of its own.
-- **Learning:** a back-of-envelope calculator; guided walkthroughs.
-- **Sharing:** Mermaid and C4 import and export; accounts and sync.
+- Accounts and sync.
+- Reading more languages, Helm, and Kustomize.
+- Real latency from OpenTelemetry traces.
+- Splitting a hand-drawn design into services, with classes of its own.

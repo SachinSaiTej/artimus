@@ -17,18 +17,20 @@ that shape is the key to its security posture.
 
 ## Boundaries
 
-- **Import is the only untrusted entry point.** All AAL ingested from files or
+- **Files and share links are the only untrusted entry points.** All AAL ingested from files or
   text goes through `parseAalText` → Zod schema validation. Invalid documents
   produce a surfaced error and are discarded.
 - **Persistence is per-origin.** Data in IndexedDB is readable only by the same
   origin. Clearing site data removes everything; there is no cloud copy.
+- **A backup holds everything**, including the code details of designs made from code, and is not encrypted.
+  Restoring checks the whole file before writing, and only adds: it never replaces or deletes.
 - **The simulation engine is pure and deterministic.** It performs arithmetic on
   a validated document — no I/O, no `eval`, no dynamic code.
 
 - **Designs made from code describe that code.** `ingest` only reads files and never runs them. The
   exported `.aal.json` holds names, parameters, file paths, line numbers, and query shapes, but no
   source code or secret values. Treat it as private if the code is. Share links leave out the
-  classes and methods always, and code locations and queries unless you tick the box.
+  classes and methods always, and code locations, queries, and decision notes unless you tick the box.
 - **The folder used for VS Code links** stays in this browser's local storage. It is never exported or shared.
 
 ## Reserved for later
