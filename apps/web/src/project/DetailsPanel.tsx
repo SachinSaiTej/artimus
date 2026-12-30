@@ -9,13 +9,17 @@ import type { AalFlow } from '@artimus/aal-spec'
 import { badgeOf, CallsInOrder } from '../editor/ApisPanel'
 import { SourceLine } from '../code/SourceLinks'
 import { flowActions } from '../editor/flow-summary'
-import { neighboursOf, outsideNode, projectPath, serviceNode, topicNode, type ProjectGraph, type ProjectService, type ServiceCall, type Topic, type TopicEnd } from './project-graph'
+import type { Impact, ImpactTarget } from './impact'
+import { ImpactButton, ImpactList } from './ImpactList'
+import { neighboursOf, outsideNode, plainName, projectPath, serviceNode, topicNode, type ProjectGraph, type ProjectService, type ServiceCall, type Topic, type TopicEnd } from './project-graph'
 import { panelHeading, panelNote, panelTitle, rowButton, textButton } from './panel-styles'
 
-export type ProjectSelection = { kind: 'path'; service: string; flow: string } | { kind: 'node'; node: string }
+export type ProjectSelection = { kind: 'path'; service: string; flow: string } | { kind: 'node'; node: string } | { kind: 'impact'; target: ImpactTarget }
 
 interface Actions {
   graph: ProjectGraph
+  /** Worked out when that is what is selected. */
+  impact: Impact | null
   colors: ReadonlyMap<string, string>
   hidden: ReadonlySet<string>
   onSelect: (selection: ProjectSelection | null) => void
@@ -46,6 +50,9 @@ export function DetailsPanel({ selection, ...actions }: Actions & { selection: P
 
 function detailsOf(selection: ProjectSelection, actions: Actions): React.ReactNode {
   const { graph } = actions
+  if (selection.kind === 'impact') {
+    return actions.impact && <ImpactList impact={actions.impact} nameOf={(id) => nameOf(graph, id)} onOpen={(service, flow) => actions.onSelect({ kind: 'path', service, flow: flow.id })} />
+  }
   if (selection.kind === 'path') {
     const service = graph.services.find((s) => s.id === selection.service)
     const flow = service?.flows.find((f) => f.id === selection.flow)
@@ -180,6 +187,7 @@ function TopicDetails({ topic, ...actions }: Actions & { topic: Topic }) {
 function ServiceDetails({ service, ...actions }: Actions & { service: ProjectService }) {
   const { graph, onSelect, onSelectTopic, onOpenArchitecture, zoomOf } = actions
   const zoom = zoomOf(service.id)
+  const itself = (service.parts.find((p) => p.type === 'service' && plainName(p.name) === plainName(service.name)) ?? service.parts.find((p) => p.type === 'service'))?.id
   const topics = (side: 'publishers' | 'consumers') => graph.topics.filter((t) => t[side].some((e) => e.service === service.id))
   const calls = graph.calls.filter((c) => c.from === service.id)
   const callers = neighboursOf(graph, service.id).flatMap((n) => n.calls)
@@ -203,7 +211,10 @@ function ServiceDetails({ service, ...actions }: Actions & { service: ProjectSer
           <ZoomIn size={13} /> Look inside the code
         </button>
       )}
-      {service.parts.length > 0 && <Section title="Inside">{service.parts.map((p) => <div key={p.id} style={{ fontSize: 12.5, lineHeight: 1.7 }}>{p.name}{p.note && <span style={{ color: 'var(--color-subtle)' }}> · {p.note}</span>}</div>)}</Section>}
+      {itself && <ImpactButton onClick={() => onSelect({ kind: 'impact', target: { service: service.id, component: itself } })} />}
+      {service.parts.length > 0 && <Section title="Inside">{service.parts.map((p) => (
+        <button key={p.id} type="button" title={`What does a change to ${p.name} affect?`} onClick={() => onSelect({ kind: 'impact', target: { service: service.id, component: p.id } })} style={{ ...rowButton, padding: '3px 8px' }}>{p.name}{p.note && <span style={{ color: 'var(--color-subtle)' }}> · {p.note}</span>}</button>
+      ))}</Section>}
       {topics('publishers').length > 0 && <Section title="Publishes">{topicList(topics('publishers'))}</Section>}
       {topics('consumers').length > 0 && <Section title="Consumes">{topicList(topics('consumers'))}</Section>}
       {calls.length > 0 && <Section title="Calls">{callList(calls, 'to')}</Section>}

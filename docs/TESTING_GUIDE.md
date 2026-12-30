@@ -375,3 +375,25 @@ Start with a new, empty design.
 **Unchanged**
 
 12. The sample design gives the same numbers as before. Challenges do not offer regions or zones.
+
+## Code insight
+
+**What a change affects**
+
+1. Open the sample project, click **catalog-service**, then **What does a change affect?**. The list has its own APIs first, then `POST /api/orders` of order-service, which calls it. What only receives a message later is listed below that. The rest of the picture is dimmed.
+2. Double-click **order-service**, go into **OrderService**, click `place(request)`, and choose **What does a change affect?**: you are back on the picture, with `POST /api/orders` in the list but not `GET /api/orders/{id}`.
+3. Open order-service, select **order-db**, and choose it again: the way to the database lights up. Click an API in the list to see its path. Esc lets go.
+4. In a design you drew yourself, select a database: the parts that lead to it are listed.
+
+**Compare with the code**
+
+5. Import `examples/from-code/shop.aal.json`, open it, and delete **orders-db**. With nothing selected, click **Compare with the code** and open the same file: orders-db is **Only in the code**, and nothing has changed yet.
+6. Click **Add to the design**: it is back with its connection, and the design matches. ⌘Z takes it back.
+7. Add a Cache and connect it to orders: it is **Only in the design**. Change the type of a connection: it is **Different**.
+
+**Design checks**
+
+8. Open the sample design (Load sample) and open **Design checks** at the bottom right. Click a line: it is selected on the diagram.
+9. Give **Orders DB** 2 replicas: its warning goes away.
+10. Dismiss a warning: it asks for a reason. Save and reload: it is still under **dismissed**, and **Bring back** restores it.
+11. Open a challenge: there are no design checks.

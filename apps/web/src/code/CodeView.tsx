@@ -10,6 +10,7 @@ import '@xyflow/react/dist/style.css'
 import { readFlows, type AalFlow, type CodeMethod, type CodeUnit } from '@artimus/aal-spec'
 import { PALETTE } from '../project/colors'
 import { panelHeading, panelNote, panelTitle, textButton } from '../project/panel-styles'
+import type { ImpactTarget } from '../project/impact'
 import type { ProjectGraph } from '../project/project-graph'
 import { codeOf, indexOf, serviceView, unitNode, unitView, type CodeNode } from './code-graph'
 import { CodeCanvas } from './CodeCanvas'
@@ -28,9 +29,10 @@ export interface CodeViewProps {
   root: string
   /** Null goes back to the diagram. */
   onGo: (to: CodeLocation | null) => void
+  onImpact?: (target: ImpactTarget) => void
 }
 
-export function CodeView({ at, sources, graph, root, onGo }: CodeViewProps) {
+export function CodeView({ at, sources, graph, root, onGo, onImpact }: CodeViewProps) {
   const [showMinor, setShowMinor] = useState(false)
   const [selected, setSelected] = useState<{ level: string; node: string; left?: boolean } | null>(null)
   const [message, setMessage] = useState<{ level: string; index: number } | null>(null)
@@ -131,6 +133,7 @@ export function CodeView({ at, sources, graph, root, onGo }: CodeViewProps) {
         flowsOf: (m) => flows.filter((f) => f.handler?.method === m.id && index.service.components.includes(f.handler.component)),
         onOpen: openUnit,
         onSequence: openSequence,
+        ...(onImpact && component ? { onImpact: (u: CodeUnit, m?: CodeMethod) => onImpact({ service: at.architecture, component, unit: u.id, ...(m ? { method: m.id } : {}) }) } : {}),
       }
     : null
   const selectedNode = picture?.nodes.find((n) => n.id === chosen)

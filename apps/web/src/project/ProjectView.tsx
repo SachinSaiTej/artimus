@@ -22,6 +22,7 @@ import '@xyflow/react/dist/style.css'
 import { ChevronLeft, Network, Workflow } from 'lucide-react'
 import type { Architecture, ArtimusRepository, ProjectViewSettings } from '../persistence/repository'
 import { buildProjectGraph, projectPath, serviceNode, topicNode } from './project-graph'
+import { impactOf } from './impact'
 import { around, facingSides, nodeSize, visibleGraph } from './visible-graph'
 import { boxColors, NEUTRAL } from './colors'
 import { ProjectNodeView, type ProjectNode } from './ProjectNodes'
@@ -125,14 +126,16 @@ function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitectu
     }
   }, [visible, expanded])
 
+  const impact = useMemo(() => (selection?.kind === 'impact' ? impactOf(architectures, graph, selection.target) : null), [selection, architectures, graph])
   const highlighted = useMemo(() => {
     if (!selection) return null
+    if (selection.kind === 'impact') return impact && { nodes: impact.projectNodes, edges: impact.projectEdges }
     if (selection.kind === 'path') {
       const flow = graph.services.find((s) => s.id === selection.service)?.flows.find((f) => f.id === selection.flow)
       return flow ? projectPath(graph, selection.service, flow) : null
     }
     return around(visible.edges, selection.node)
-  }, [selection, graph, visible])
+  }, [selection, graph, visible, impact])
 
   const toggleExpanded = useCallback(
     (id: string) => {
@@ -299,6 +302,7 @@ function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitectu
         graph={graph}
         colors={colors}
         hidden={hidden}
+        impact={impact}
         selection={selection}
         onSelect={select}
         onSelectTopic={(topic) => select({ kind: 'node', node: topicNode(topic) })}
@@ -308,7 +312,7 @@ function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitectu
       />
     </Page>
     </div>
-    {code && <CodeView at={code} sources={architectures} graph={graph} root={name} onGo={onCode} />}
+    {code && <CodeView at={code} sources={architectures} graph={graph} root={name} onGo={onCode} onImpact={(target) => { select({ kind: 'impact', target }); onCode(null) }} />}
     <CommandPalette commands={commands} more={() => openCommands(repo, { openArchitecture: onOpenArchitecture, openProject: onOpenProject }, projectId)} />
     </SourceLinksProvider>
   )

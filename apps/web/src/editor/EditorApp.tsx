@@ -100,6 +100,11 @@ import { challengeOf } from '../challenges/challenges'
 import { sampleSolution } from '../challenges/solution'
 import { flowPath, highlightEdges, highlightNodes } from './flow-path'
 import { buildProjectGraph, type ProjectLinks } from '../project/project-graph'
+import { impactOf, type ImpactTarget } from '../project/impact'
+import { ImpactList } from '../project/ImpactList'
+import { panelNote } from '../project/panel-styles'
+import { DriftPanel } from './DriftPanel'
+import { SidePanel } from './SidePanel'
 import { withNeighbours } from './neighbours'
 import { codeOf } from '../code/code-graph'
 import { CodeView } from '../code/CodeView'
@@ -201,6 +206,10 @@ export function EditorApp({
   const [flowView, setFlowView] = useState<FlowView | null>(null)
   const [flowId, setFlowId] = useState<string | null>(null)
 
+  /** What depends on this is shown. */
+  const [impactTarget, setImpactTarget] = useState<ImpactTarget | null>(null)
+  const [comparingCode, setComparingCode] = useState(false)
+
   // The other services of this project, named around this one.
   const [siblings, setSiblings] = useState<{ architectures: Architecture[]; links: ProjectLinks } | null>(null)
   const [showNeighbours, setShowNeighbours] = useState(true)
@@ -243,6 +252,8 @@ export function EditorApp({
         setCompareVersionId(null)
         setFlowView(null)
         setFlowId(null)
+        setImpactTarget(null)
+        setComparingCode(false)
         setVersions([])
         setSiblings(null)
         Promise.all([repo.getProject(arch.projectId), repo.listArchitectures(arch.projectId)])
@@ -530,39 +541,52 @@ export function EditorApp({
   }, [docVersion, architectureId])
   const codeSources = useMemo(() => {
     const doc = docRef.current
-    if (!code || !doc) return null
+    if ((!code && !impactTarget) || !doc) return null
     const sources = siblings
       ? siblings.architectures.map((a) => (a.id === architectureId ? { ...a, aal: doc } : a)).sort((a, b) => a.name.localeCompare(b.name))
       : [{ id: architectureId, name: archName, aal: doc }]
     return { sources, graph: projectGraph ?? buildProjectGraph(sources) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code !== undefined, siblings, projectGraph, architectureId, archName, docVersion])
+  }, [code !== undefined || impactTarget !== null, siblings, projectGraph, architectureId, archName, docVersion])
+  const impact = useMemo(() => (impactTarget && codeSources ? impactOf(codeSources.sources, codeSources.graph, impactTarget, architectureId) : null), [impactTarget, codeSources, architectureId])
+  const lit = path ?? (mode === 'edit' ? impact : null)
   const { nodes: shownNodes, edges: shownEdges } = useMemo(() => {
-    const own = { nodes: highlightNodes(docRef.current ? withPlaceBadges(nodes, docRef.current) : nodes, path).map((n) => (zooms.has(n.id) ? { ...n, data: { ...n.data, zoom: zooms.get(n.id) } } : n)), edges: highlightEdges(edges, path) }
+    const own = { nodes: highlightNodes(docRef.current ? withPlaceBadges(nodes, docRef.current) : nodes, lit).map((n) => (zooms.has(n.id) ? { ...n, data: { ...n.data, zoom: zooms.get(n.id) } } : n)), edges: highlightEdges(edges, lit) }
     const doc = docRef.current
     if (!projectGraph || !doc || !showNeighbours || mode !== 'edit') return own
-    return withNeighbours(own, { graph: projectGraph, service: architectureId, doc, flow: flows.find((f) => f.id === flowId) ?? null, open: (id) => openNeighbourRef.current(id) })
+    return withNeighbours(own, { graph: projectGraph, service: architectureId, doc, flow: flows.find((f) => f.id === flowId) ?? null, ...(!path && impact ? { affected: impact.services } : {}), open: (id) => openNeighbourRef.current(id) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, edges, path, projectGraph, showNeighbours, mode, architectureId, flows, flowId, zooms, docVersion])
+  }, [nodes, edges, path, lit, impact, projectGraph, showNeighbours, mode, architectureId, flows, flowId, zooms, docVersion])
   const neighbourKey = shownNodes.filter((n) => n.data.neighbour?.lines).map((n) => n.id).join('|')
   const hasNeighbours = projectGraph !== null && mode === 'edit' && (!showNeighbours || shownNodes.some((n) => n.data.neighbour))
   const clearFlow = useCallback(() => {
     setFlowId(null)
     setTypeId(null)
+    setImpactTarget(null)
+  }, [])
+  const showImpact = useCallback((target: ImpactTarget) => {
+    setFlowView(null)
+    setFlowId(null)
+    setTypeId(null)
+    setComparingCode(false)
+    setMode('edit')
+    setImpactTarget(target)
   }, [])
   const flowCounts = useMemo(() => ({ apis: flows.filter(inView('apis')).length, jobs: flows.filter(inView('jobs')).length }), [flows])
   const toggleFlows = useCallback((view: FlowView) => {
     setFlowView((open) => (open === view ? null : view))
+    setImpactTarget(null)
+    setComparingCode(false)
     setFlowId(null)
   }, [])
   useEffect(() => {
-    if (!flowId && !typeId) return
+    if (!flowId && !typeId && !impactTarget) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') clearFlow()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [flowId, typeId, clearFlow])
+  }, [flowId, typeId, impactTarget, clearFlow])
 
   // --- Simulation ---
   const runSimulation = useCallback(() => {
@@ -648,17 +672,19 @@ export function EditorApp({
     const workload = simEngine === 'stochastic' ? stochWorkload(entry) : { entryComponentId: entry, arrivalRatePerSec: simRate }
     return findFixes(applyNodePositions(doc, nodesRef.current), workload, result, { seed: stochSeed, faults: simFaults })
   }
-  const applyFix = (fix: Fix) => {
+  /** Commands that may add, remove, or change boxes: the picture is drawn again afterwards. */
+  const applyAndRedraw = (commands: AalCommand[]) => {
     const doc = docRef.current
-    if (!doc) return
-    // A fix may add a component: start from the positions on screen, as auto-layout does.
+    if (!doc || commands.length === 0) return
+    // They may add a component: start from the positions on screen, as auto-layout does.
     docRef.current = applyNodePositions(doc, nodesRef.current)
-    const next = dispatch({ op: 'batch', commands: fix.commands })
+    const next = dispatch({ op: 'batch', commands })
     if (!next) return
     const graph = documentToGraph(next)
     setNodes(graph.nodes)
     setEdges(graph.edges)
   }
+  const applyFix = (fix: Fix) => applyAndRedraw(fix.commands)
   const shownResult: SimulationResult | null = simEngine === 'stochastic' ? stochResult : simResult
 
   // Auto-run in Simulate mode whenever the workload or document changes.
@@ -1218,6 +1244,7 @@ export function EditorApp({
           ...(saveState === 'dirty' || saveState === 'error' ? [action('Save', () => void handleSave())] : []),
           ...(canUndo ? [action('Undo', doUndo, '⌘Z')] : []),
           ...(canRedo ? [action('Redo', doRedo, '⇧⌘Z')] : []),
+          ...(challenge ? [] : [action('Compare with the code', compareWithCode, undefined, 'drift difference ingest')]),
           action('Auto-layout', () => canvasRef.current?.autoLayout(), undefined, 'arrange tidy'),
           action(showVersions ? 'Hide snapshots' : 'Show snapshots', toggleSnapshots, undefined, 'version history'),
         ]
@@ -1258,6 +1285,12 @@ export function EditorApp({
             ),
           ]),
     ]
+  }
+  const compareWithCode = () => {
+    clearFlow()
+    setFlowView(null)
+    setMode('edit')
+    setComparingCode(true)
   }
   const addInTheMiddle = (type: string) => {
     const middle = canvasRef.current?.center() ?? { x: 0, y: 0 }
@@ -1344,6 +1377,26 @@ export function EditorApp({
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         {flowView ? (
           <ApisPanel key={flowView} view={flowView} flows={flows.filter(inView(flowView))} selectedId={flowId} nameOf={componentName} onSelect={setFlowId} onSequence={onCode && ((flow) => onCode({ view: 'sequence', architecture: architectureId, flow: flow.id }))} onClose={() => toggleFlows(flowView)} />
+        ) : impactTarget && mode === 'edit' ? (
+          <SidePanel title="What a change affects" onClose={() => setImpactTarget(null)}>
+            {impact ? (
+              <ImpactList
+                impact={impact}
+                nameOf={(id) => (id === architectureId ? archName : (siblings?.architectures.find((a) => a.id === id)?.name ?? id))}
+                onOpen={(service, flow) => {
+                  if (service !== architectureId) return void leaveFor(() => onOpenArchitecture(service))
+                  setFlowView(inView('jobs')(flow) ? 'jobs' : 'apis')
+                  setFlowId(flow.id)
+                }}
+              />
+            ) : (
+              <p style={panelNote}>It is no longer in this design.</p>
+            )}
+          </SidePanel>
+        ) : comparingCode && mode === 'edit' ? (
+          <SidePanel title="Design and code" onClose={() => setComparingCode(false)}>
+            <DriftPanel key={architectureId} doc={docRef.current!} onAccept={applyAndRedraw} onFocusEntity={focusEntity} />
+          </SidePanel>
         ) : (
           !readOnly && <Palette places={!challenge} />
         )}
@@ -1378,7 +1431,7 @@ export function EditorApp({
             onDuplicateNodes={handleDuplicateNodes}
             onAutoLayout={handleAutoLayout}
             onPaneClick={clearFlow}
-            focusIds={path?.components}
+            focusIds={lit?.components}
             neighbours={hasNeighbours ? { shown: showNeighbours, key: neighbourKey, onToggle: () => setShowNeighbours((v) => !v) } : undefined}
             readOnly={readOnly}
           />
@@ -1452,6 +1505,9 @@ export function EditorApp({
             onOpenCalculator={() => setCalculating(true)}
             doc={docRef.current!}
             places={placeActions}
+            onImpact={(component) => showImpact({ service: architectureId, component })}
+            onCompareWithCode={readOnly || challenge ? undefined : compareWithCode}
+            onDismissedChange={(dismissedChecks) => dispatch({ op: 'updateMetadata', patch: { dismissedChecks: dismissedChecks.length > 0 ? dismissedChecks : null } })}
             challenge={challenge !== undefined}
             readOnly={readOnly}
           />
@@ -1494,7 +1550,7 @@ export function EditorApp({
   return (
     <SourceLinksProvider architecture={architectureId} nameOf={(id) => siblings?.architectures.find((a) => a.id === id)?.name ?? archName}>
       <div inert={code !== undefined} style={{ display: 'contents' }}>{page}</div>
-      {code && codeSources && <CodeView at={code} sources={codeSources.sources} graph={codeSources.graph} root="System" onGo={onCode} />}
+      {code && codeSources && <CodeView at={code} sources={codeSources.sources} graph={codeSources.graph} root="System" onGo={onCode} onImpact={(target) => { showImpact(target); onCode(null) }} />}
       {overlays}
     </SourceLinksProvider>
   )

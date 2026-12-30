@@ -28,10 +28,13 @@ export function withoutCodeMap(doc: AalDocument): AalDocument {
   return { ...doc, metadata }
 }
 
-/** Decision notes are often written for oneself, so sharing them is a separate choice. */
+/** Decision notes, and why a design check was dismissed, are often written for oneself, so sharing them is a separate choice. */
 export function withoutDecisions(doc: AalDocument): AalDocument {
+  const { dismissedChecks: _dismissed, ...documentMetadata } = doc.metadata
+  void _dismissed
   return {
     ...doc,
+    metadata: documentMetadata,
     components: doc.components.map((c) => {
       const { decision: _decision, ...metadata } = c.metadata
       void _decision

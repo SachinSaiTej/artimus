@@ -207,6 +207,20 @@ For designs made from Python or Java code. View-only, no AI.
   saved only in the browser.
 - The code map is part of the `.aal.json` and never part of a share link.
 
+## Code insight
+
+- **What a change affects**: pick a component, a class, or a method and see every API, message handler,
+  job, and service that depends on it, on the diagram and as a list, also across the services of a
+  project. What uses it is kept apart from what only notices later, through messages. Calls that could
+  not be followed are named. In a design drawn by hand it follows the connections.
+- **Compare with the code**: open a file `ingest` just wrote and see what is only in the code, only in
+  the design, or different. Each difference is accepted on its own and can be undone. Names, positions,
+  and default numbers are not compared. A design drawn by hand is matched by name.
+- **Design checks**: fixed rules, shown below the properties: one copy of a database, all copies in one
+  zone, a shared database, clients that reach a database, a call without a timeout, and retries on top of
+  retries. They never block, and each can be dismissed with a reason, which is saved in the design and
+  left out of share links unless decision notes are shared. Not in challenges.
+
 ## Platform / quality
 
 - Monorepo (npm workspaces): `apps/web`, `packages/aal-spec`,

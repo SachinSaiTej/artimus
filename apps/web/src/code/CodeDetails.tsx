@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { ArrowRight, ListOrdered } from 'lucide-react'
 import type { AalFlow, CodeMethod, CodeUnit, CodeUnitRole } from '@artimus/aal-spec'
 import { badgeOf } from '../editor/ApisPanel'
+import { ImpactButton } from '../project/ImpactList'
 import { panelHeading, panelNote, panelTitle, rowButton, textButton } from '../project/panel-styles'
 import { ROLE_TITLE, signature, type CodeIndex } from './code-graph'
 import { kindLabel, ROLE_COLOR } from './CodeNodes'
@@ -21,6 +22,8 @@ export interface CodeActions {
   flowsOf: (method: CodeMethod) => AalFlow[]
   onOpen: (unit: CodeUnit, method?: CodeMethod) => void
   onSequence: (flow: AalFlow) => void
+  /** Shows what depends on it, on the diagram. */
+  onImpact?: (unit: CodeUnit, method?: CodeMethod) => void
 }
 
 export function CodeFinder({ index, showMinor, onOpen, flows, onSequence }: CodeActions & { flows: AalFlow[] }) {
@@ -60,7 +63,7 @@ export function CodeFinder({ index, showMinor, onOpen, flows, onSequence }: Code
 }
 
 export function UnitDetails({ unit, onZoom, ...actions }: CodeActions & { unit: CodeUnit; onZoom?: () => void }) {
-  const { index, architecture, showMinor, onOpen } = actions
+  const { index, architecture, showMinor, onOpen, onImpact } = actions
   const below = index.service.units.filter((u) => u.bases?.some((b) => b.unit === unit.id))
   const methods = unit.methods.filter((m) => showMinor || !m.minor)
   const link = (u: CodeUnit) => <button key={u.id} type="button" onClick={() => onOpen(u)} style={rowButton}><Dot role={u.role} />{u.name}</button>
@@ -70,6 +73,7 @@ export function UnitDetails({ unit, onZoom, ...actions }: CodeActions & { unit: 
       <p style={{ ...panelNote, margin: '2px 0 4px' }}>{kindLabel(unit)} · {unit.role === 'other' ? 'the code does not show what it is for' : ROLE_TITLE[unit.role]}{unit.minor ? `. ${MINOR[unit.minor]}` : ''}</p>
       <div style={{ marginBottom: 14 }}><SourceLine file={unit.file} line={unit.kind === 'file' ? undefined : unit.line} architecture={architecture} /></div>
       {onZoom && <button type="button" onClick={onZoom} style={primary}>Zoom in <ArrowRight size={13} /></button>}
+      {onImpact && <ImpactButton onClick={() => onImpact(unit)} />}
       {unit.bases && (
         <Section title={unit.kind === 'interface' ? 'Extends' : 'Extends or implements'}>
           {unit.bases.map((b) => {
@@ -89,7 +93,7 @@ export function UnitDetails({ unit, onZoom, ...actions }: CodeActions & { unit: 
 }
 
 export function MethodDetails({ unit, method, ...actions }: CodeActions & { unit: CodeUnit; method: CodeMethod }) {
-  const { index, architecture, showMinor, nameOf, flowsOf, onOpen, onSequence } = actions
+  const { index, architecture, showMinor, nameOf, flowsOf, onOpen, onSequence, onImpact } = actions
   const flows = flowsOf(method)
   const callers = index.callers.get(method.id) ?? []
   const calls = method.calls.filter((c) => showMinor || c.reach || c.gap || c.to?.some((id) => !index.methods.get(id)!.method.minor))
@@ -105,6 +109,7 @@ export function MethodDetails({ unit, method, ...actions }: CodeActions & { unit
         {method.inherited && <p style={{ ...panelNote, marginTop: 4 }}>Comes with the library class that {unit.name} extends, so it has no code of its own here.</p>}
         {method.abstract && <p style={{ ...panelNote, marginTop: 4 }}>Declared here without a body.</p>}
       </div>
+      {onImpact && <ImpactButton onClick={() => onImpact(unit, method)} />}
       {flows.length > 0 && (
         <Section title="Handles">
           {flows.map((f) => <SequenceButton key={f.id} flow={f} onClick={() => onSequence(f)} />)}

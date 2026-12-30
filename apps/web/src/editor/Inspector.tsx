@@ -18,15 +18,18 @@ import {
   type AalPlace,
   type AutoscalingConfig,
   type ConnectionType,
+  type DismissedCheck,
   type ValidationIssue,
 } from '@artimus/aal-spec'
 import { AUTOSCALING_DEFAULTS, autoscalingOf, copiesOf, spreadCopies, CIRCUIT_BREAKER_DEFAULTS, DEFAULT_RETRY_BACKOFF_MS } from '@artimus/simulation-engine'
-import { AlertTriangle, Calculator, CircleAlert, CheckCircle2 } from 'lucide-react'
+import { AlertTriangle, Calculator, CircleAlert, CheckCircle2, GitCompare } from 'lucide-react'
 import { CATEGORY_PRESENTATION, getPresentation } from './presentation'
 import { DECISION_FIELDS, readDecision, withDecisionField } from './decision'
 import { readIngest, readSchedules } from './provenance'
 import { CheckField, NumberField, Row, SectionLabel, SelectField, TextAreaField, TextField } from './fields'
 import { togglePlace } from './places'
+import { DesignChecks } from './DesignChecks'
+import { ImpactButton } from '../project/ImpactList'
 
 export type ComponentPatch = { name?: string; config?: Record<string, unknown>; metadata?: Record<string, unknown> }
 export type ConnectionPatch = {
@@ -59,6 +62,9 @@ export function Inspector({
   onOpenCalculator,
   doc,
   places,
+  onImpact,
+  onCompareWithCode,
+  onDismissedChange,
   challenge = false,
   readOnly = false,
 }: {
@@ -72,6 +78,9 @@ export function Inspector({
   onOpenCalculator: () => void
   doc: AalDocument
   places: PlaceActions
+  onImpact: (componentId: string) => void
+  onCompareWithCode?: () => void
+  onDismissedChange: (dismissed: DismissedCheck[]) => void
   /** A challenge fixes latency, availability, and price. */
   challenge?: boolean
   readOnly?: boolean
@@ -105,13 +114,22 @@ export function Inspector({
           />
         )}
       </fieldset>
+      {selection?.kind === 'component' && selection.component.type !== 'client' && (
+        <div style={{ padding: '10px 14px 0', borderTop: '1px solid var(--color-line)' }}><ImpactButton onClick={() => onImpact(selection.component.id)} /></div>
+      )}
       {selection === null && (
-        <div style={{ padding: '0 14px 14px' }}>
+        <div style={{ padding: '0 14px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {onCompareWithCode && (
+            <button type="button" onClick={onCompareWithCode} title="See where this design and the code no longer match" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid var(--color-line)', background: 'var(--color-surface)', color: 'var(--color-muted)', fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
+              <GitCompare size={14} /> Compare with the code
+            </button>
+          )}
           <button type="button" onClick={onOpenCalculator} title="From users per day to requests, storage, and servers" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid var(--color-line)', background: 'var(--color-surface)', color: 'var(--color-muted)', fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
             <Calculator size={14} /> Calculator
           </button>
         </div>
       )}
+      {!challenge && <DesignChecks doc={doc} onFocusEntity={onFocusEntity} onChange={readOnly ? undefined : onDismissedChange} />}
       <IssuesPanel issues={issues} onFocusEntity={onFocusEntity} />
     </aside>
   )

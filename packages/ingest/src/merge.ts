@@ -12,10 +12,7 @@
  */
 import {
   applyCommand,
-  CODE_MAP_VERSION,
   diffDocuments,
-  readCodeMap,
-  readFlows,
   type AalCommand,
   type AalComponent,
   type AalConnection,
@@ -23,7 +20,7 @@ import {
   type AalDocument,
 } from '@artimus/aal-spec'
 import { computeLayout } from '@artimus/layout'
-import { mapCodeComponents } from './code-components'
+import { codeMetadata } from './code-metadata'
 import { IngestError } from './assemble'
 
 type Ingest = { key?: string; stale?: boolean; synthetic?: boolean; [k: string]: unknown }
@@ -163,29 +160,12 @@ export async function mergeIngest(previous: AalDocument, fresh: AalDocument): Pr
   const result = applyCommand(previous, { op: 'batch', commands })
   if (!result.ok) throw new IngestError('Merged architecture failed validation.', result.issues)
   const placed = await placeNewComponents(result.doc, newIds)
-  const merged = withFlows(placed, fresh, (id) => idByKey.get(freshKeyById.get(id) ?? ''))
-  return { doc: merged, summary: { ...summary, diff: diffDocuments(previous, merged) } }
-}
-
-/** API paths and the code map always come from the latest read of the code; only the ids are translated to the kept components. */
-function withFlows(doc: AalDocument, fresh: AalDocument, translate: (id: string) => string | undefined): AalDocument {
-  const { flows: _flows, codeMap: _codeMap, ...metadata } = doc.metadata
+  // API paths and the code map always come from the latest read of the code.
+  const { flows: _flows, codeMap: _codeMap, ...metadata } = placed.metadata
   void _flows
   void _codeMap
-  const flows = readFlows(fresh).flatMap((flow) => {
-    const entry = translate(flow.entry)
-    if (!entry) return []
-    const steps = flow.steps.flatMap((s) => {
-      const from = translate(s.from)
-      const to = translate(s.to)
-      return from && to ? [{ ...s, from, to }] : []
-    })
-    const { handler, ...rest } = flow
-    const component = handler && translate(handler.component)
-    return [{ ...rest, entry, steps, ...(component ? { handler: { ...handler, component } } : {}) }]
-  })
-  const services = mapCodeComponents(readCodeMap(fresh), translate)
-  return { ...doc, metadata: { ...metadata, ...(flows.length ? { flows } : {}), ...(services.length ? { codeMap: { version: CODE_MAP_VERSION, services } } : {}) } }
+  const merged = { ...placed, metadata: { ...metadata, ...codeMetadata(fresh, (id) => idByKey.get(freshKeyById.get(id) ?? '')) } }
+  return { doc: merged, summary: { ...summary, diff: diffDocuments(previous, merged) } }
 }
 
 /** Keep every existing position; put new components in ELK order to the right of the diagram. */

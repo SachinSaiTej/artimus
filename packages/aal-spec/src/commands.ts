@@ -107,6 +107,8 @@ export type AalCommand =
   /** Replaces the whole list; an empty one removes it. */
   | { op: 'setRequestTypes'; requestTypes: AalRequestType[] }
   | { op: 'updateSystem'; patch: SystemPatch }
+  /** Notes on the whole design, such as dismissed design checks. */
+  | { op: 'updateMetadata'; patch: RecordPatch }
   | { op: 'batch'; commands: AalCommand[] }
 
 export type AalCommandOp = AalCommand['op']
@@ -376,6 +378,9 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
       else if (patch.description !== undefined) system.description = patch.description
       return { ...doc, system }
     }
+
+    case 'updateMetadata':
+      return { ...doc, metadata: patchRecord(doc.metadata, command.patch) }
 
     case 'batch':
       return command.commands.reduce(reduce, doc)

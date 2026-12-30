@@ -54,6 +54,7 @@ not array index, so an issue keeps its identity when other entities are added/re
 | `removeGroup` | `id` | Its components stay; the zones of a removed region stand on their own. |
 | `placeComponent` | `id`, `groupIds` | Puts the component into exactly these regions and zones. Logical groups are untouched. |
 | `setNetwork` | `network: AalNetwork \| null` | `null` goes back to the defaults. |
+| `updateMetadata` | `patch` | Notes on the whole design, such as dismissed design checks. `null` deletes a key. |
 | `updateSystem` | `patch: { name?, description? }` | |
 | `batch` | `commands: AalCommand[]` | Applied in order; only the **final** state is checked, so intermediate inconsistency (connect-before-add) is fine. Nestable. |
 
