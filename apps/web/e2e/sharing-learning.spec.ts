@@ -1,7 +1,7 @@
-/** Mermaid in and out, C4 out, the text beside the diagram, and the walkthroughs. */
+/** Mermaid in and out, C4 out, and the text beside the diagram. */
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { createProject, dragPaletteItemToCanvas, edges, nodes, openSample } from './helpers'
+import { createProject, edges, nodes, openSample } from './helpers'
 
 const node = (page: Page, name: string) => page.locator('.react-flow__node-component').filter({ hasText: name })
 
@@ -70,52 +70,4 @@ test('the text and the diagram follow each other, and mistakes change nothing', 
   await node(page, 'Orders DB').click()
   await page.keyboard.press('Delete')
   await expect(text).not.toHaveValue(/"Orders DB"/)
-})
-
-test('a walkthrough needs no project and ticks itself off', async ({ page }) => {
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Walkthroughs' }).click()
-  await page.getByTestId('walkthrough-first-design').click()
-  const panel = page.getByTestId('walkthrough')
-  await expect(panel).toContainText('Step 1 of 6')
-  for (const [i, name] of ['Client', 'Service', 'Relational Database'].entries()) await dragPaletteItemToCanvas(page, page.getByTitle(`Drag to add a ${name}`, { exact: true }), { x: 40 + i * 210, y: 200 })
-  await expect(panel).toContainText('Step 4 of 6')
-  await panel.getByRole('button', { name: 'Skip this step' }).click()
-  await page.getByRole('button', { name: 'Simulate' }).click()
-  await expect(panel).toContainText('Step 6 of 6')
-  await panel.getByRole('button', { name: 'Skip this step' }).click()
-  await expect(page.getByTestId('walkthrough-learned')).toBeVisible()
-  await panel.getByRole('button', { name: 'Close the walkthrough' }).click()
-  await expect(panel).toHaveCount(0)
-  await expect(nodes(page)).toHaveCount(3)
-})
-
-test('losing a zone, step by step', async ({ page }) => {
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Walkthroughs' }).click()
-  await page.getByTestId('walkthrough-lose-a-zone').click()
-  const panel = page.getByTestId('walkthrough')
-  const loseZone = async () => {
-    await page.getByRole('button', { name: 'Simulate' }).click()
-    await page.getByLabel('What fails').selectOption({ label: 'Lose a zone' })
-    await page.getByLabel('Where').selectOption({ label: 'Zone A' })
-    await page.getByRole('button', { name: 'Add failure' }).click()
-  }
-  await loseZone()
-  await expect(panel).toContainText('Step 2 of 5')
-  await expect(node(page, 'App service')).toContainText('DOWN')
-  await page.getByTitle('Remove', { exact: true }).click()
-  await page.getByRole('button', { name: 'Edit', exact: true }).click()
-  await expect(panel).toContainText('Step 3 of 5')
-  for (const name of ['App service', 'Main DB']) {
-    await node(page, name).click()
-    await expect(page.getByLabel('Name', { exact: true })).toHaveValue(name)
-    await page.getByLabel('Replicas', { exact: true }).fill('2')
-    await page.keyboard.press('Enter')
-    await page.getByTestId('runs-in').getByLabel('Zone B').check()
-  }
-  await expect(panel).toContainText('Step 5 of 5')
-  await loseZone()
-  await expect(panel).toContainText('All steps done')
-  await expect(node(page, 'App service')).toContainText('80%')
 })

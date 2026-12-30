@@ -1,6 +1,6 @@
 /**
  * Minimal dependency-free hash router. A few routes are enough for the product
- * shell today: the dashboard, a single architecture in the editor, a whole project, and a shared design. Hash
+ * shell today: the dashboard, a single architecture in the editor, a whole project, a shared design, and the feature guides. Hash
  * routing keeps deep links + refresh working on a static Vite SPA with no server
  * rewrite rules. A real router can replace this behind the same `Route` type.
  */
@@ -13,6 +13,8 @@ export type Route =
   | { name: 'editor'; architectureId: string; code?: CodeLocation }
   | { name: 'project'; projectId: string; code?: CodeLocation }
   | { name: 'shared'; payload: string }
+  | { name: 'features' }
+  | { name: 'learn'; guideId: string }
 
 export function toDashboard(): string {
   return '#/'
@@ -32,6 +34,15 @@ export function toShared(payload: string): string {
   return `#/share/${payload}`
 }
 
+export function toFeatures(): string {
+  return '#/features'
+}
+
+/** A live example: a guide on a practice copy. */
+export function toLearn(guideId: string): string {
+  return `#/learn/${guideId}`
+}
+
 export function parseHash(hash: string): Route {
   const path = hash.replace(/^#/, '')
   const match = /^\/(architectures|projects)\/([^/]+)((?:\/.*)?)$/.exec(path)
@@ -42,6 +53,9 @@ export function parseHash(hash: string): Route {
   }
   const shared = /^\/share\/([^/]+)$/.exec(path)
   if (shared) return { name: 'shared', payload: shared[1]! }
+  if (path === '/features') return { name: 'features' }
+  const learn = /^\/learn\/([\w-]+)$/.exec(path)
+  if (learn) return { name: 'learn', guideId: learn[1]! }
   return { name: 'dashboard' }
 }
 

@@ -122,3 +122,23 @@ body {
 ::view-transition-new(stage) {
   opacity: 0;
 }
+
+/* The guide's spotlight glides from one target to the next. */
+.guide-hole {
+  transition: x 0.25s ease, y 0.25s ease, width 0.25s ease, height 0.25s ease;
+}
+.guide-ring {
+  animation: guide-ring 1.6s ease-in-out infinite;
+}
+@keyframes guide-ring {
+  50% {
+    stroke-opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-hole,
+  .guide-ring {
+    transition: none;
+    animation: none;
+  }
+}

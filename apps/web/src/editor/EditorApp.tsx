@@ -112,8 +112,7 @@ import { panelNote } from '../project/panel-styles'
 import { DriftPanel } from './DriftPanel'
 import { SidePanel } from './SidePanel'
 import { TextPanel } from './TextPanel'
-import { WalkthroughPanel } from '../walkthroughs/WalkthroughPanel'
-import { walkthroughOf } from '../walkthroughs/walkthroughs'
+import type { EditorState } from '../guides/types'
 import { withNeighbours } from './neighbours'
 import { codeOf } from '../code/code-graph'
 import { CodeView } from '../code/CodeView'
@@ -141,6 +140,7 @@ export function EditorApp({
   code,
   onCode,
   shared,
+  guide,
 }: {
   repo: ArtimusRepository
   architectureId: string
@@ -152,8 +152,12 @@ export function EditorApp({
   onCode?: (to: CodeLocation | null) => void
   /** Set when showing someone's share link: nothing can be changed. */
   shared?: { onSaveCopy: () => void }
+  /** Set in a live example: the traffic to start with, and who wants to know what the user does. */
+  guide?: { rate?: number; onState: (state: EditorState) => void }
 }) {
   const readOnly = shared !== undefined
+  const guideRate = guide?.rate
+  const onGuideState = guide?.onState
   const docRef = useRef<AalDocument | null>(null)
   const projectIdRef = useRef('')
 
@@ -241,7 +245,7 @@ export function EditorApp({
         }
         docRef.current = arch.aal
         projectIdRef.current = arch.projectId
-        setSimRate(challengeOf(arch.aal)?.requestsPerSecond ?? walkthroughOf(arch.aal)?.rate ?? DEFAULT_ARRIVAL_RATE_RPS)
+        setSimRate(challengeOf(arch.aal)?.requestsPerSecond ?? guideRate ?? DEFAULT_ARRIVAL_RATE_RPS)
         const graph = documentToGraph(arch.aal)
         setNodes(graph.nodes)
         setEdges(graph.edges)
@@ -1070,8 +1074,10 @@ export function EditorApp({
     onOpenArchitecture(arch.id)
   }, [handleSave, repo, onOpenArchitecture])
 
-  // --- Walkthrough ---
-  const walkthrough = readOnly ? undefined : walkthroughOf(docRef.current)
+  // --- Guide ---
+  useEffect(() => {
+    if (status === 'ready' && docRef.current) onGuideState?.({ doc: docRef.current, mode, rate: simRate, result: simResult, faults: simFaults })
+  }, [onGuideState, status, docVersion, mode, simRate, simResult, simFaults])
 
   // --- Snapshots (version history) ---
   /** Export exactly what the user sees: current doc incl. unsaved edits + live node positions. */
@@ -1462,14 +1468,6 @@ export function EditorApp({
                     openSolution().catch((e) => console.error('[editor] sample solution failed', e))
                   }
             }
-          />
-        )}
-        {walkthrough && (
-          <WalkthroughPanel
-            key={`${architectureId}:${walkthrough.id}`}
-            walkthrough={walkthrough}
-            state={{ doc: docRef.current!, mode, rate: simRate, result: simResult, faults: simFaults }}
-            onEnd={() => dispatch({ op: 'updateMetadata', patch: { walkthrough: null } })}
           />
         )}
         <ReactFlowProvider>
