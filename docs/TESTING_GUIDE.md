@@ -425,9 +425,18 @@ Start with a new, empty design.
 7. Delete a comma: the problem is shown, and the diagram stays as it was. **Back to the diagram's text** drops your change.
 8. Delete a component on the diagram: it disappears from the text.
 
-**Walkthroughs**
+## Features page and live examples
 
-9. On the dashboard, click **Walkthroughs** and do all three. Each step ticks itself off when you have done it.
+1. Open Artimus in a private window: at the bottom left, a hint says "New here?". Refresh: it is gone and stays gone.
+2. Click **Features**. In **Load and bottlenecks**, click **Live example**: it opens in a new tab.
+3. Do what the card says. The part to use is lit up, and the guide goes on by itself once you have done it.
+4. Try **Back** and **Skip**. Refresh the tab: the example starts again.
+5. Finish it, then look at the Features tab: the example has a tick, and the count went up.
+6. Go back to your projects: the practice copy is not among them.
+7. Do **Follow an API**, **The whole project**, and **Zoom into the code** the same way, then any others you like.
+8. In **Compare with the code**, use the button **Use the example file** on the card.
+9. In **Calculator**, the card stays usable while the calculator is open.
+10. Click the × on a card: you are back on the Features page.
 
 ## Products and clouds
 

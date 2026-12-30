@@ -261,8 +261,19 @@ For designs made from Python or Java code. View-only, no AI.
 - **AAL text beside the diagram** (the **{ }** button): edit the text and the diagram follows, as steps you
   can undo. While the text has a mistake, the reason is shown and the diagram does not change. API paths and
   classes read from code are left out of the text and kept. Read-only in share links.
-- **Walkthroughs** (on the dashboard): build your first design, break it and fix it, and survive losing a
-  zone. Steps tick themselves off when they are done, and each can be skipped.
+
+## Features page and live examples
+
+- **Features** (bottom left of the projects page) lists what Artimus can do. **Live example** opens a new tab
+  and guides you through that one feature: it lights up what to click, says what to do, and goes on once you
+  have done it. Steps that only explain have **Next**. You can always go **Back** or **Skip**.
+- **27 live examples**, most of them on the retail shop: the first steps, designing, simulating, understanding code,
+  the whole project, and sharing.
+- **A practice copy.** Each example has its own copy, which never appears in your projects. Refreshing the
+  tab starts it again.
+- **Finished examples get a tick**, kept in this browser.
+- **New here?** On the first visit, a small hint points at Features. It is shown once and does not come back.
+- Features that need your own files or terminal, such as reading your own repository, are explained without an example.
 
 ## Platform / quality
 

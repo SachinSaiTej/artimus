@@ -6,7 +6,7 @@
 import { lazy, Suspense, useRef } from 'react'
 import { Dashboard } from './Dashboard'
 import { createRepository } from './repository'
-import { navigate, toDashboard, toEditor, toProject, useRoute } from './router'
+import { navigate, toDashboard, toEditor, toFeatures, toProject, useRoute } from './router'
 import type { ArtimusRepository } from '../persistence/repository'
 
 // The editor (React Flow, simulation engine, panels) is the heavy part of the app;
@@ -15,6 +15,9 @@ const EditorApp = lazy(() => import('../editor/EditorApp').then((m) => ({ defaul
 const SharedView = lazy(() => import('../share/SharedView').then((m) => ({ default: m.SharedView })))
 
 const ProjectView = lazy(() => import('../project/ProjectView').then((m) => ({ default: m.ProjectView })))
+
+const FeaturesPage = lazy(() => import('../guides/FeaturesPage').then((m) => ({ default: m.FeaturesPage })))
+const LearnView = lazy(() => import('../guides/LearnView').then((m) => ({ default: m.LearnView })))
 
 export function AppShell() {
   const repoRef = useRef<ArtimusRepository | null>(null)
@@ -66,6 +69,22 @@ export function AppShell() {
           onBack={() => navigate(toDashboard())}
           onOpenArchitecture={(id) => navigate(toEditor(id))}
         />
+      </Suspense>
+    )
+  }
+
+  if (route.name === 'features') {
+    return (
+      <Suspense fallback={<LoadingEditor />}>
+        <FeaturesPage onBack={() => navigate(toDashboard())} />
+      </Suspense>
+    )
+  }
+
+  if (route.name === 'learn') {
+    return (
+      <Suspense fallback={<LoadingEditor />}>
+        <LearnView key={route.guideId} guideId={route.guideId} onLeave={() => navigate(toFeatures())} />
       </Suspense>
     )
   }
