@@ -64,6 +64,9 @@ one is clamped to what its bottleneck admits.
 - Retries are a steady-state estimate and circuit breakers a yes/no check (see
   *Retries, circuit breakers, and optional dependencies*). Nothing here changes over time.
 - Failures are always on for the whole run. Timed failures need stochastic mode.
+- A request fails when a synchronous call it makes reaches something that is down, unless the
+  connection is `optional`. `summary.outage` has the share that fails and what is down; throughput
+  counts only answered requests. Load on the other components is not reduced for it.
 - No percentiles/variance — a single steady-state response time per component.
   Stochastic mode, below, has them.
 - **Cycles** are handled by ignoring back-edges (with a `CYCLE_DETECTED` warning),
