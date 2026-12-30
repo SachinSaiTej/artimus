@@ -11,7 +11,7 @@
  */
 import { z } from 'zod'
 import { CONNECTION_TYPES } from './catalogue'
-import { TRAFFIC_SHAPES } from './types'
+import { CLOUDS, PLACE_KINDS, TRAFFIC_SHAPES } from './types'
 
 const metadataSchema = z.record(z.string(), z.unknown()).default({})
 
@@ -45,6 +45,15 @@ const componentConfigSchema = z
         message: 'minReplicas must not be more than maxReplicas',
       })
       .optional(),
+    /** AAL 1.5 — a copy in another region that takes over when the component's own region is lost. */
+    standby: z
+      .object({
+        regionId: z.string().min(1),
+        switchSeconds: z.number().nonnegative().optional(),
+        lagSeconds: z.number().nonnegative().optional(),
+      })
+      .catchall(z.unknown())
+      .optional(),
   })
   .catchall(z.unknown())
   .default({})
@@ -52,6 +61,8 @@ const componentConfigSchema = z
 const componentSchema = z.object({
   id: z.string().min(1),
   type: z.string().min(1),
+  /** AAL 1.5 — the real product, such as `kafka`. */
+  product: z.string().min(1).optional(),
   name: z.string().min(1),
   position: positionSchema,
   config: componentConfigSchema,
@@ -106,6 +117,13 @@ const groupSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   componentIds: z.array(z.string()).default([]),
+  /** AAL 1.4 — region or zone; absent = a logical group. */
+  kind: z.enum(PLACE_KINDS).optional(),
+  parentId: z.string().min(1).optional(),
+  /** AAL 1.5 — for a region on another cloud than the rest of the design. */
+  cloud: z.enum(CLOUDS).optional(),
+  position: z.object({ x: z.number(), y: z.number() }).optional(),
+  size: z.object({ width: z.number().positive(), height: z.number().positive() }).optional(),
   metadata: metadataSchema,
 })
 
@@ -159,5 +177,9 @@ export const aalDocumentSchema = z.object({
   groups: z.array(groupSchema).default([]),
   scenarios: z.array(scenarioSchema).default([]),
   requestTypes: z.array(requestTypeSchema).optional(),
+  /** AAL 1.4 — round trip added between places, ms. */
+  network: z.object({ betweenZonesMs: z.number().nonnegative().optional(), betweenRegionsMs: z.number().nonnegative().optional() }).optional(),
+  /** AAL 1.5 — the cloud the design runs on. */
+  cloud: z.enum(CLOUDS).optional(),
   metadata: metadataSchema,
 })

@@ -36,6 +36,8 @@ component of that type is created.
 > Default values are **educational starting points**, not measured figures. Users
 > override them per component. `client` and the `group` types have no processing
 > config (a source originates traffic; groups are boundaries, not nodes).
+> `availability_zone` is no longer in the palette: draw a **Zone** box instead, which can be
+> simulated. Designs that use the component still open.
 
 ### Simulation behaviors
 | Behavior | Meaning |

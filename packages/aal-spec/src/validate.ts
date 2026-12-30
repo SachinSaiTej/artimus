@@ -9,6 +9,7 @@
 import type { AalDocument } from './types'
 import { SUPPORTED_AAL_VERSIONS, isSupportedAalVersion } from './version'
 import { isKnownComponentType } from './catalogue'
+import { placements, placesOf, regionOf } from './places'
 
 export type IssueSeverity = 'error' | 'warning'
 
@@ -109,6 +110,48 @@ export function validateAalDocument(doc: AalDocument): ValidationIssue[] {
         })
       }
     }
+  }
+
+  // Regions and zones are referred to by id, by zones and by failures.
+  const places = placesOf(doc)
+  const placeIds = new Set<string>()
+  for (const p of places) {
+    if (placeIds.has(p.id) || componentIds.has(p.id)) {
+      issues.push({ severity: 'error', code: 'DUPLICATE_PLACE_ID', message: `The id "${p.id}" of ${p.kind} "${p.name}" is already used.`, entityIds: [p.id] })
+    }
+    placeIds.add(p.id)
+    if (p.parentId !== undefined && (p.kind !== 'zone' || !places.some((r) => r.id === p.parentId && r.kind === 'region'))) {
+      issues.push({ severity: 'warning', code: 'PLACE_BAD_PARENT', message: `"${p.name}" is not in a region: "${p.parentId}" ${p.kind === 'zone' ? 'is not one' : 'is ignored, because only zones can be inside a region'}.`, entityIds: [p.id] })
+    }
+  }
+  const nameOf = new Map(doc.components.map((c) => [c.id, c]))
+  const where = placements(doc)
+  for (const [id, list] of where) {
+    const component = nameOf.get(id)
+    if (!component || list.length < 2) continue
+    const copies = component.config.autoscaling?.minReplicas ?? component.config.replicas ?? 1
+    if (copies < list.length) {
+      issues.push({
+        severity: 'warning',
+        code: 'FEWER_COPIES_THAN_PLACES',
+        message: `"${component.name}" is in ${list.length} places but has ${copies === 1 ? 'only 1 copy' : `only ${copies} copies`}, so some of them have none.`,
+        entityIds: [id],
+      })
+    }
+  }
+
+  for (const c of doc.components) {
+    const target = c.config.standby?.regionId
+    if (target === undefined) continue
+    const region = places.find((p) => p.id === target && p.kind === 'region')
+    const own = (where.get(c.id) ?? []).map((p) => regionOf(p, places))
+    if (region && own.length > 0 && !own.includes(target)) continue
+    issues.push({
+      severity: 'warning',
+      code: 'STANDBY_BAD_REGION',
+      message: `The standby copy of "${c.name}" does nothing: ${!region ? `"${target}" is not a region` : own.length === 0 ? `"${c.name}" is not in a region itself` : `"${c.name}" already runs in "${region.name}"`}.`,
+      entityIds: [c.id],
+    })
   }
 
   // Isolated components (only meaningful once connections exist).

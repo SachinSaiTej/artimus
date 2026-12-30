@@ -10,6 +10,8 @@ export const FAULT_KIND_LABELS: Record<FaultKind, string> = {
   connection_outage: 'Connection outage',
   capacity_degradation: 'Capacity degradation',
   latency_increase: 'Latency increase',
+  zone_outage: 'Lose a zone',
+  region_outage: 'Lose a region',
 }
 
 /** A reasonable starting fault for a kind + target. */
@@ -40,6 +42,9 @@ function describeFaultEffect(fault: Fault, label: (id: string) => string): strin
   switch (fault.kind) {
     case 'component_outage':
       return `${label(fault.targetId)} down`
+    case 'zone_outage':
+    case 'region_outage':
+      return `${label(fault.targetId)} lost`
     case 'connection_outage':
       return `${label(fault.targetId)} link down`
     case 'capacity_degradation':

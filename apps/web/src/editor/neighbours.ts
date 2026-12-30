@@ -30,9 +30,10 @@ function onFlow(n: Neighbour, flow: AalFlow): boolean {
 
 export function withNeighbours(
   { nodes, edges }: { nodes: ComponentNode[]; edges: Edge[] },
-  { graph, service, doc, flow, open }: { graph: ProjectGraph; service: string; doc: AalDocument; flow: AalFlow | null; open: (service: string) => void },
+  { graph, service, doc, flow, affected, open }: { graph: ProjectGraph; service: string; doc: AalDocument; flow: AalFlow | null; /** Services to light up instead of those on a flow. */ affected?: ReadonlySet<string>; open: (service: string) => void },
 ): { nodes: ComponentNode[]; edges: Edge[] } {
   const nameOf = new Map(graph.services.map((s) => [s.id, s.name]))
+  const isLit = (n: Neighbour): boolean | undefined => (affected ? affected.has(n.service) : flow ? onFlow(n, flow) : undefined)
   const drawnAs = new Map<string, string>()
   const own = nodes.map((node) => {
     const other = referencedService(graph, service, node.id)
@@ -75,7 +76,7 @@ export function withNeighbours(
         deletable: false,
         connectable: false,
         focusable: false,
-        data: { name: n.name, type: 'service', neighbour: { name: n.name, lines, open: () => open(n.service) }, ...(flow ? { path: onFlow(n, flow) ? 'on' : 'off' } : {}) },
+        data: { name: n.name, type: 'service', neighbour: { name: n.name, lines, open: () => open(n.service) }, ...(isLit(n) === undefined ? {} : { path: isLit(n) ? 'on' : 'off' }) },
       }
     })
   }
@@ -94,7 +95,7 @@ export function withNeighbours(
   }
   const drawn = new Set(nodes.map((n) => n.id))
   const lines = around.flatMap((n): Edge[] => {
-    const lit = flow ? onFlow(n, flow) : undefined
+    const lit = isLit(n)
     const ghost = PREFIX + n.service
     const entries = new Set(n.calls.flatMap((c) => (c.flow && drawn.has(c.flow.entry) ? [c.flow.entry] : [])))
     return [

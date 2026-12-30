@@ -73,6 +73,6 @@ already fixed, such as the cloud or a database the team knows.
 | Change a design | `applyCommand` and `batch` in `@artimus/aal-spec` ([Commands](aal/COMMANDS.md)) |
 | Check a design | `validateAalDocument` ([Rules](aal/VALIDATION_RULES.md)) |
 | Show a change | `diffDocuments` ([Diff](aal/DIFF.md)) |
-| Choose a product | The product list of [Products and clouds](VISION.md#products-and-clouds), which is built first |
+| Choose a product | The product list of [Products and clouds](VISION.md#products-and-clouds), in `packages/aal-spec/src/products.ts` |
 | Simulate | `simulateWorkload`, `applyFaults`, and stochastic mode in `@artimus/simulation-engine` |
 | Explain a result | `explainComponent`, `METRIC_DEFINITIONS`, `MODEL_ASSUMPTIONS` ([Model](simulation/SIMULATION_MODEL.md)) |

@@ -11,13 +11,14 @@ function basisOf(cost: ComponentCost): string {
   if (cost.basis === 'entered') return 'Price you entered'
   if (cost.basis === 'unpriced') return 'No built-in price. Enter one in its settings'
   const parts = [
-    cost.instances === undefined ? null : `${cost.instances} × ${usd(cost.price?.perInstance ?? 0)}`,
+    cost.instances === undefined ? null : `${cost.instances} × ${usd(cost.price?.perInstance ?? 0)}${cost.standby ? ' + the same for the standby copy' : ''}`,
     cost.millionRequestsPerMonth === undefined ? null : `${millions(cost.millionRequestsPerMonth)} requests`,
   ]
   return parts.filter(Boolean).join(' + ')
 }
 
-export function CostCard({ report, onFocusEntity }: { report: CostReport; onFocusEntity: (id: string) => void }) {
+/** `otherClouds`: where the design runs besides AWS. */
+export function CostCard({ report, otherClouds, onFocusEntity }: { report: CostReport; otherClouds: string[]; onFocusEntity: (id: string) => void }) {
   const unpriced = report.unpricedIds.length
   return (
     <div data-testid="cost" style={{ marginTop: 14 }}>
@@ -25,6 +26,7 @@ export function CostCard({ report, onFocusEntity }: { report: CostReport; onFocu
         <span style={{ color: 'var(--color-muted)' }}>Estimated cost</span>
         <span data-testid="cost-total" style={{ fontWeight: 600 }}>{usd(report.monthlyUsd)} / month</span>
       </div>
+      {otherClouds.length > 0 && <div style={{ fontSize: 11.5, color: '#fbbf24', marginBottom: 4 }}>These are AWS prices. What {otherClouds.join(' and ')} would charge is not known here.</div>}
       {unpriced > 0 && (
         <div style={{ fontSize: 11.5, color: '#fbbf24', marginBottom: 4 }}>
           {unpriced === 1 ? '1 component has no price and is' : `${unpriced} components have no price and are`} not in the total.
@@ -44,7 +46,7 @@ export function CostCard({ report, onFocusEntity }: { report: CostReport; onFocu
         ))}
         <ul style={{ margin: '8px 0 0', paddingLeft: 16, lineHeight: 1.5 }}>
           <li>For comparing designs, not for predicting a bill.</li>
-          <li>Rounded AWS list prices for US East, checked {PRICES_CHECKED}.</li>
+          <li>Rounded AWS list prices for US East, checked {PRICES_CHECKED}. They do not change with the product you choose.</li>
           <li>Instances = the larger of replicas, or capacity ÷ what one instance is assumed to handle.</li>
           <li>Request prices treat your rate as the peak and assume the average is {Math.round(AVERAGE_TO_PEAK * 100)}% of it.</li>
           <li>Storage size and data transfer are not included.</li>

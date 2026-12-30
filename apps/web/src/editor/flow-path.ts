@@ -32,6 +32,7 @@ export function flowPath(doc: AalDocument, flow: AalFlow): FlowPath {
 export function highlightNodes(nodes: ComponentNode[], path: FlowPath | null): ComponentNode[] {
   if (!path) return nodes
   return nodes.map((n) => {
+    if (n.data.place) return n
     const on = path.components.has(n.id)
     return { ...n, data: { ...n.data, path: on ? 'on' : 'off' }, ...(on ? { zIndex: 10 } : {}) }
   })

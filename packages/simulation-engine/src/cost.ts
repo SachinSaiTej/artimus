@@ -7,6 +7,7 @@
  *    is assumed to handle (the catalogue's default capacity).
  *  - By request: monthly requests × a price per million. The simulated rate is taken
  *    as the peak; the monthly average is assumed to be a third of it.
+ * A standby copy in another region costs as much again as what runs all the time.
  * With autoscaling, the copies needed at that average rate are paid for.
  * Storage size and data transfer are not included.
  */
@@ -64,6 +65,8 @@ export interface ComponentCost {
   basis: 'estimate' | 'entered' | 'free' | 'unpriced'
   /** Set for components priced per instance. */
   instances?: number
+  /** The instances double, because a standby copy waits in another region. */
+  standby?: boolean
   /** Set for components priced by request. */
   millionRequestsPerMonth?: number
   price?: PriceEntry
@@ -107,12 +110,14 @@ export function componentCost(component: AalComponent, peakRps: number): Compone
   const perMillion = (price.perMillionRequests ?? 0) + (price.perMillionRequestsPerMs ?? 0) * latencyMs
   const millions = peakRps * AVERAGE_TO_PEAK * MILLIONS_PER_MONTH_PER_RPS
   const instances = price.perInstance === undefined ? undefined : instancesAt(component, price, peakRps * AVERAGE_TO_PEAK)
+  const standby = instances !== undefined && component.config.standby !== undefined
   return {
     ...base,
-    monthlyUsd: (instances ?? 0) * (price.perInstance ?? 0) + millions * perMillion,
+    monthlyUsd: (instances ?? 0) * (standby ? 2 : 1) * (price.perInstance ?? 0) + millions * perMillion,
     basis: 'estimate',
     price,
     ...(instances !== undefined ? { instances } : {}),
+    ...(standby ? { standby } : {}),
     ...(perMillion > 0 ? { millionRequestsPerMonth: millions } : {}),
   }
 }

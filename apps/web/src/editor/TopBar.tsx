@@ -16,6 +16,7 @@ import {
   Copy,
   Eye,
   Workflow,
+  Braces,
 } from 'lucide-react'
 import type { AalDocument } from '@artimus/aal-spec'
 import { CommandButton } from '../commands/CommandPalette'
@@ -62,6 +63,8 @@ export function EditorTopBar({
   onOpenProject,
   snapshotsOpen,
   onToggleSnapshots,
+  textOpen,
+  onToggleText,
   flowCounts,
   flowView,
   onToggleFlows,
@@ -87,6 +90,9 @@ export function EditorTopBar({
   onOpenProject?: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
+  /** The AAL text beside the diagram. */
+  textOpen?: boolean
+  onToggleText?: () => void
   flowCounts: Record<FlowView, number>
   /** The open list, if any. */
   flowView: FlowView | null
@@ -170,6 +176,11 @@ export function EditorTopBar({
       {(flowCounts.apis > 0 || flowView === 'apis') && <FlowsButton view="apis" count={flowCounts.apis} open={flowView === 'apis'} onToggle={onToggleFlows} />}
       {(flowCounts.jobs > 0 || flowView === 'jobs') && <FlowsButton view="jobs" count={flowCounts.jobs} open={flowView === 'jobs'} onToggle={onToggleFlows} />}
 
+      {onToggleText && (
+        <button type="button" onClick={onToggleText} aria-pressed={textOpen} aria-label="AAL text" title="Show the design as AAL text" style={{ display: 'grid', placeItems: 'center', width: 30, height: 30, flexShrink: 0, borderRadius: 7, border: '1px solid var(--color-line)', background: textOpen ? 'var(--color-accent-muted)' : 'var(--color-surface)', color: textOpen ? 'var(--color-accent)' : 'var(--color-muted)', cursor: 'pointer' }}>
+          <Braces size={15} />
+        </button>
+      )}
       {!readOnly && (
       <button
         type="button"

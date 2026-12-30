@@ -19,9 +19,12 @@ import {
   type NodeChange,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { ChevronLeft, Network, Workflow } from 'lucide-react'
+import { Activity, ChevronLeft, Network, Workflow } from 'lucide-react'
 import type { Architecture, ArtimusRepository, ProjectViewSettings } from '../persistence/repository'
 import { buildProjectGraph, projectPath, serviceNode, topicNode } from './project-graph'
+import { impactOf } from './impact'
+import { busiestEntry, simulateProject } from './project-simulation'
+import { perSecond, ProjectSimPanel, SERVICE_STATUS, type SimulationSetup } from './ProjectSimPanel'
 import { around, facingSides, nodeSize, visibleGraph } from './visible-graph'
 import { boxColors, NEUTRAL } from './colors'
 import { ProjectNodeView, type ProjectNode } from './ProjectNodes'
@@ -125,14 +128,27 @@ function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitectu
     }
   }, [visible, expanded])
 
+  // Kept while the view is open, so it is still there after a look at the details.
+  const [simulating, setSimulating] = useState(false)
+  const [setup, setSetup] = useState<SimulationSetup | null>(null)
+  const toggleSimulation = () => {
+    setSelection(null)
+    setSimulating(!simulating)
+    if (setup || simulating) return
+    const entry = busiestEntry(architectures, graph)
+    setSetup({ traffic: entry ? [{ ...entry, ratePerSec: 100 }] : [], down: [], shares: {} })
+  }
+  const simulation = useMemo(() => (simulating && setup ? simulateProject(architectures, graph, setup.traffic, new Set(setup.down), setup.shares) : null), [simulating, setup, architectures, graph])
+  const impact = useMemo(() => (selection?.kind === 'impact' ? impactOf(architectures, graph, selection.target) : null), [selection, architectures, graph])
   const highlighted = useMemo(() => {
-    if (!selection) return null
+    if (!selection) return simulation && { nodes: new Set([...simulation.nodes, ...(setup?.down ?? []).map(serviceNode)]), edges: simulation.edges }
+    if (selection.kind === 'impact') return impact && { nodes: impact.projectNodes, edges: impact.projectEdges }
     if (selection.kind === 'path') {
       const flow = graph.services.find((s) => s.id === selection.service)?.flows.find((f) => f.id === selection.flow)
       return flow ? projectPath(graph, selection.service, flow) : null
     }
     return around(visible.edges, selection.node)
-  }, [selection, graph, visible])
+  }, [selection, graph, visible, impact, simulation, setup])
 
   const toggleExpanded = useCallback(
     (id: string) => {
@@ -172,13 +188,19 @@ function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitectu
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const shownNodes = useMemo(
-    () =>
-      highlighted
-        ? nodes.map((n) => ({ ...n, data: { ...n.data, path: highlighted.nodes.has(n.id) ? ('on' as const) : ('off' as const) } }))
-        : nodes,
-    [nodes, highlighted],
-  )
+  const shownNodes = useMemo(() => {
+    const badgeOf = (n: ProjectNode): ProjectNode['data']['badge'] => {
+      const { view: box } = n.data
+      if (!simulation) return undefined
+      if (box.kind === 'topic') return simulation.topics.has(box.topic.name) ? { text: `${perSecond(simulation.topics.get(box.topic.name)!)}/s`, color: 'var(--color-muted)' } : undefined
+      if (box.kind === 'outside') return undefined
+      const { status, busiest } = simulation.services.get(box.service.id)!
+      if (status === 'idle') return undefined
+      return status === 'down' ? { text: 'DOWN', color: SERVICE_STATUS.down.color, down: true } : { text: busiest?.utilization == null ? SERVICE_STATUS[status].label : `${Math.round(busiest.utilization * 100)}%`, color: SERVICE_STATUS[status].color }
+    }
+    if (!highlighted && !simulation) return nodes
+    return nodes.map((n) => ({ ...n, data: { ...n.data, badge: badgeOf(n), ...(highlighted ? { path: highlighted.nodes.has(n.id) ? ('on' as const) : ('off' as const) } : {}) } }))
+  }, [nodes, highlighted, simulation])
   const shownEdges = useMemo(() => {
     const boxes = new Map(nodes.map((n) => [n.id, n]))
     return visible.edges.map((e): Edge => {
@@ -220,6 +242,7 @@ function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitectu
   }
   const commands = (): Command[] => [
     ...(code ? [{ id: 'diagram', group: 'Do', label: 'Back to the diagram', run: () => onCode(null) }] : []),
+    ...(code ? [] : [{ id: 'simulate', group: 'Do', label: simulating ? 'Stop simulating' : 'Simulate all services', keywords: 'load test traffic down', run: toggleSimulation }]),
     { id: 'projects', group: 'Do', label: 'All projects', keywords: 'dashboard home back', run: onBack },
     ...(code
       ? []
@@ -246,6 +269,9 @@ function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitectu
       actions={
         <>
         <CommandButton />
+        <button type="button" aria-pressed={simulating} onClick={toggleSimulation} title="Send traffic through all services together" style={{ ...barButton, ...(simulating ? { background: 'var(--color-accent-muted)', color: 'var(--color-accent)' } : {}) }}>
+          <Activity size={14} /> Simulate
+        </button>
         <button type="button" onClick={() => changeView({ [positionsKey]: undefined })} disabled={!saved} title={saved ? 'Undo your moves and arrange the boxes again' : 'The boxes are arranged automatically'} style={{ ...barButton, opacity: saved ? 1 : 0.5, cursor: saved ? 'pointer' : 'default' }}>
           <Network size={14} /> Arrange
         </button>
@@ -296,9 +322,11 @@ function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitectu
         )}
       </div>
       <DetailsPanel
+        simulation={simulation && setup && <ProjectSimPanel inputs={architectures} graph={graph} setup={setup} result={simulation} onChange={setSetup} onSelectService={(id) => select({ kind: 'node', node: serviceNode(id) })} />}
         graph={graph}
         colors={colors}
         hidden={hidden}
+        impact={impact}
         selection={selection}
         onSelect={select}
         onSelectTopic={(topic) => select({ kind: 'node', node: topicNode(topic) })}
@@ -308,7 +336,7 @@ function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitectu
       />
     </Page>
     </div>
-    {code && <CodeView at={code} sources={architectures} graph={graph} root={name} onGo={onCode} />}
+    {code && <CodeView at={code} sources={architectures} graph={graph} root={name} onGo={onCode} onImpact={(target) => { select({ kind: 'impact', target }); onCode(null) }} />}
     <CommandPalette commands={commands} more={() => openCommands(repo, { openArchitecture: onOpenArchitecture, openProject: onOpenProject }, projectId)} />
     </SourceLinksProvider>
   )

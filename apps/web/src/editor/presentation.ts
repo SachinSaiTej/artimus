@@ -93,12 +93,15 @@ export interface PaletteGroup {
   items: ComponentTypeDef[]
 }
 
+/** The box called Zone replaces this component. Designs that have it still open and work. */
+const NOT_IN_PALETTE = new Set(['availability_zone'])
+
 /** The catalogue grouped by category, in a stable UI order, for the palette. */
 export const PALETTE_GROUPS: PaletteGroup[] = COMPONENT_CATEGORIES.map((category) => ({
   category,
   label: CATEGORY_PRESENTATION[category].label,
   accent: CATEGORY_PRESENTATION[category].accent,
-  items: COMPONENT_CATALOGUE.filter((def) => def.category === category),
+  items: COMPONENT_CATALOGUE.filter((def) => def.category === category && !NOT_IN_PALETTE.has(def.type)),
 }))
 
 /** MIME used for palette → canvas drag payloads. */

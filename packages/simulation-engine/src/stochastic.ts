@@ -23,15 +23,20 @@
  *  - Request types: each request belongs to one type and follows only its connections.
  *  - The arrival rate may change over the run (traffic.ts), and components may add
  *    and remove copies with their load (autoscaling.ts).
+ *  - Regions and zones: losing one takes its copies away, and calls that leave the
+ *    zone or region take longer to arrive (placement.ts). Work that had started
+ *    in a lost copy still finishes.
  *  - Metrics exclude a warm-up period; time series cover the whole run.
  */
-import type { AalComponent, AalDocument, AalScenario, AalWorkload, TrafficPattern } from '@artimus/aal-spec'
+import { placements, placesOf, type AalComponent, type AalDocument, type AalPlace, type AalScenario, type AalWorkload, type TrafficPattern } from '@artimus/aal-spec'
 import { autoscalingOf, SCALE_CHECK_SECONDS, SCALE_DOWN_WAIT_SECONDS, wantedCopies, type Autoscaling } from './autoscaling'
 import { CircuitBreaker } from './breaker'
 import { EventQueue, type TimedEvent } from './event-queue'
 import { Fifo } from './fifo'
 import type { Fault } from './faults'
 import { buildGraph, type SimEdge } from './graph'
+import { copiesLeft, copiesOf, isPlaceFault, lostPlaces, networkDelays } from './placement'
+import { movedTo, standbyOf, type Standby } from './standby'
 import { createRng, type Rng } from './rng'
 import { buildRoutes, cycleWarnings, routeLoad, type Route } from './routes'
 import { trafficOf } from './traffic'
@@ -158,6 +163,8 @@ const DEFAULT_WARNING_UTILIZATION = 0.8
 const MIN_DURATION_SECONDS = 5
 /** Measured ≈1.35 events per call on the bundled templates; 1.5 leaves headroom. */
 const EVENTS_PER_CALL = 1.5
+/** With delays between places, arriving is an event of its own. */
+const EVENTS_PER_DELAYED_CALL = 2.5
 
 /* ----------------------------------------------------------------- stations */
 
@@ -169,12 +176,22 @@ interface Station {
   busy: number
   queue: Fifo<Call>
   scaler: Scaler | null
+  places: AalPlace[]
+  /** No copy is running, because its zones or regions are lost. */
+  lost: boolean
+  /** Its copy in another region, used while no copy is left at home. */
+  standby: Standby | null
+  /** When the last copy at home was lost; null while there is one. */
+  goneSince: number | null
+  onStandby: boolean
   // stats (measured window only, except the queue samples)
   arrivals: number
   completed: number
   dropped: number
   failed: number
   busyTimeMs: number
+  /** Only kept when places can be lost: workers × time in the measured window. */
+  workerTimeMs: number
   queueArea: number
   maxQueue: number
   lastChange: number
@@ -230,6 +247,8 @@ type SimEvent =
   | (TimedEvent & { kind: 'arrival' })
   | (TimedEvent & { kind: 'serviceDone'; call: Call; serviceMs: number })
   | (TimedEvent & { kind: 'timeout'; call: Call })
+  | (TimedEvent & { kind: 'arrive'; call: Call; edge: SimEdge })
+  | (TimedEvent & { kind: 'places' })
   | (TimedEvent & { kind: 'retry'; dependency: Dependency })
   | (TimedEvent & { kind: 'sample' })
   | (TimedEvent & { kind: 'scaleCheck' })
@@ -308,6 +327,11 @@ class FaultClock {
     }
   }
 
+  /** Every fault running at time t. */
+  at(t: number): Fault[] {
+    return [...this.byTarget.keys()].flatMap((id) => this.active(id, t))
+  }
+
   private active(targetId: string, t: number): Fault[] {
     const list = this.byTarget.get(targetId)
     if (!list) return []
@@ -356,6 +380,9 @@ export function simulateStochastic(
   const entry = workload.entryComponentId
   const rate = workload.arrivalRatePerSec
 
+  const where = placements(doc)
+  const places = placesOf(doc)
+  const placeFaults = faults.filter(isPlaceFault)
   const stations = new Map<string, Station>()
   for (const component of doc.components) {
     const scaler = scalerFor(component)
@@ -363,6 +390,11 @@ export function simulateStochastic(
       component,
       ...workersFor(scaler ? withCapacity(component, scaler.rule.perCopyRps * scaler.copies) : component),
       scaler,
+      places: where.get(component.id) ?? [],
+      lost: false,
+      standby: standbyOf(component, where.get(component.id) ?? [], places),
+      goneSince: null,
+      onStandby: false,
       busy: 0,
       queue: new Fifo(),
       arrivals: 0,
@@ -370,6 +402,7 @@ export function simulateStochastic(
       dropped: 0,
       failed: 0,
       busyTimeMs: 0,
+      workerTimeMs: 0,
       queueArea: 0,
       maxQueue: 0,
       lastChange: 0,
@@ -389,8 +422,12 @@ export function simulateStochastic(
   warnings.push(...cycleWarnings(routes, 'Architecture contains a cycle; back-edges were ignored.'), ...routeWarnings)
   const traffic = trafficOf(workload.traffic)
   const scaled = [...stations.values()].filter((s) => s.scaler)
+  /** Components whose copies can be lost with a zone or region. */
+  const exposed = placeFaults.length > 0 ? [...stations.values()].filter((s) => s.places.length > 0) : []
+  let delays = networkDelays(doc)
+  const eventsPerCall = delays.size > 0 ? EVENTS_PER_DELAYED_CALL : EVENTS_PER_CALL
   /** Averages over the run hide the busy part. */
-  const changing = !traffic.steady || scaled.length > 0
+  const changing = !traffic.steady || scaled.length > 0 || exposed.length > 0
 
   // Event budget: shorten the run (never below MIN_DURATION_SECONDS) when needed.
   let callsPerSecond = 0
@@ -398,12 +435,12 @@ export function simulateStochastic(
     for (const route of routes) for (const calls of routeLoad(route, entry, rate * traffic.average).byComponent.values()) callsPerSecond += calls
   }
   const requestedSeconds = options.durationSeconds ?? DEFAULT_DURATION_SECONDS
-  const affordableSeconds = callsPerSecond > 0 ? maxEvents / (callsPerSecond * EVENTS_PER_CALL) : Infinity
+  const affordableSeconds = callsPerSecond > 0 ? maxEvents / (callsPerSecond * eventsPerCall) : Infinity
   const plannedSeconds = Math.max(MIN_DURATION_SECONDS, Math.min(requestedSeconds, Math.floor(affordableSeconds)))
   if (plannedSeconds < requestedSeconds) {
     warnings.push({
       code: 'STOCHASTIC_SHORTENED',
-      message: `Simulated ${plannedSeconds}s instead of ${requestedSeconds}s to stay within the event budget (${(callsPerSecond * EVENTS_PER_CALL).toFixed(0)} events/s).`,
+      message: `Simulated ${plannedSeconds}s instead of ${requestedSeconds}s to stay within the event budget (${(callsPerSecond * eventsPerCall).toFixed(0)} events/s).`,
       entityIds: [],
     })
   }
@@ -463,6 +500,7 @@ export function simulateStochastic(
     if (to > from) {
       const busy = station.workers === null ? 0 : station.busy
       station.busyTimeMs += busy * (to - from)
+      if (!station.lost) station.workerTimeMs += (station.workers ?? 0) * (to - from)
       station.queueArea += station.queue.length * (to - from)
       if (station.scaler) {
         station.scaler.measuredWorkerMs += (station.workers ?? 0) * (to - from)
@@ -580,11 +618,27 @@ export function simulateStochastic(
 
   const startCall = (station: Station, route: Route, dependency: Dependency | null, edge: SimEdge | null, trial = false): void => {
     const call: Call = { station, route, dependency, pending: 0, start: now, settled: false, reported: false, root: edge === null, degraded: false, trial }
-    if (measured(now)) station.arrivals++
     if (edge && edge.type === 'synchronous' && edge.timeoutMs !== undefined) {
       schedule({ kind: 'timeout', time: now + edge.timeoutMs, call })
     }
-    if ((edge && clock.connectionDown(edge.id, now)) || clock.componentDown(station.component.id, now)) {
+    const delay = edge ? networkDelay(edge.id) : 0
+    if (edge && delay > 0) schedule({ kind: 'arrive', time: now + delay, call, edge })
+    else arrive(call, edge)
+  }
+
+  /** The extra time of this call when it leaves its zone or region. */
+  const networkDelay = (connectionId: string): number => {
+    const delay = delays.get(connectionId)
+    if (!delay) return 0
+    const chance = rng()
+    return chance < delay.regionChance ? delay.regionMs : chance < delay.regionChance + delay.zoneChance ? delay.zoneMs : 0
+  }
+
+  const arrive = (call: Call, edge: SimEdge | null): void => {
+    const { station } = call
+    call.start = now
+    if (measured(now)) station.arrivals++
+    if ((edge && clock.connectionDown(edge.id, now)) || station.lost || clock.componentDown(station.component.id, now)) {
       settle(call, false)
       return
     }
@@ -628,6 +682,66 @@ export function simulateStochastic(
     if (--call.pending === 0) settle(call, true)
   }
 
+  const resize = (station: Station, capacityRps: number): void => {
+    Object.assign(station, workersFor(withCapacity(station.component, capacityRps)))
+    while (station.busy < station.workers!) {
+      const next = station.queue.shift()
+      if (!next) break
+      beginService(next)
+    }
+  }
+
+  /** Take away the copies in places that are lost now, and bring back the ones that returned. */
+  let lost: ReadonlySet<string> = new Set()
+  const updatePlaces = (): void => {
+    const before = lost
+    lost = lostPlaces(doc, clock.at(now))
+    delays = networkDelays(doc, lost)
+    for (const station of exposed) {
+      const { places, scaler, component } = station
+      const alive = places.filter((p) => !lost.has(p.id))
+      if (switchToStandby(station, scaler ? alive.length === 0 : copiesLeft(copiesOf(component), places, lost) === 0)) continue
+      if (scaler) {
+        const wasAlive = places.filter((p) => !before.has(p.id))
+        if (alive.length === 0) {
+          touch(station)
+          station.lost = true
+        } else if (alive.length < places.length || station.lost) setCopies(station, copiesLeft(scaler.copies, wasAlive.length > 0 ? wasAlive : places, lost))
+        continue
+      }
+      touch(station)
+      const copies = copiesOf(component)
+      const left = copiesLeft(copies, places, lost)
+      station.lost = left === 0
+      if (left > 0 && station.workers !== null) resize(station, (component.config.capacityRps! * left) / copies)
+    }
+    const moves = exposed.filter((s) => s.onStandby)
+    if (moves.length > 0) delays = networkDelays(movedTo(doc, new Map(moves.map((s) => [s.component.id, s.standby!.region.id]))), lost)
+  }
+
+  /** True while the standby copy does the work. It starts when the last copy at home is lost, and is ready after `switchSeconds`. */
+  const switchToStandby = (station: Station, gone: boolean): boolean => {
+    const { standby, scaler, component } = station
+    const wasOnStandby = station.onStandby
+    station.onStandby = false
+    if (!standby || !gone || lost.has(standby.region.id)) {
+      station.goneSince = null
+      return false
+    }
+    if (station.goneSince === null) {
+      station.goneSince = now
+      if (standby.switchSeconds > 0) schedule({ kind: 'places', time: now + standby.switchSeconds * 1000 })
+    }
+    if (now < station.goneSince + standby.switchSeconds * 1000) return false
+    station.onStandby = true
+    if (wasOnStandby) return true
+    touch(station)
+    station.lost = false
+    if (scaler) resize(station, scaler.rule.perCopyRps * scaler.copies)
+    else if (station.workers !== null) resize(station, component.config.capacityRps!)
+    return true
+  }
+
   const setCopies = (station: Station, copies: number): void => {
     const scaler = station.scaler!
     touch(station)
@@ -636,12 +750,8 @@ export function simulateStochastic(
       scaler.min = Math.min(scaler.min, copies)
       scaler.max = Math.max(scaler.max, copies)
     }
-    Object.assign(station, workersFor(withCapacity(station.component, scaler.rule.perCopyRps * copies)))
-    while (station.busy < station.workers!) {
-      const next = station.queue.shift()
-      if (!next) break
-      beginService(next)
-    }
+    station.lost = copies === 0 || (!station.onStandby && station.places.length > 0 && station.places.every((p) => lost.has(p.id)))
+    if (!station.lost) resize(station, scaler.rule.perCopyRps * copies)
   }
 
   const checkScale = (station: Station): void => {
@@ -652,7 +762,8 @@ export function simulateStochastic(
     scaler.seenBusyMs = scaler.busyMs
     scaler.seenWorkerMs = scaler.workerMs
     if (clock.componentDown(station.component.id, now)) return // no load to judge by
-    const wanted = wantedCopies(scaler.rule, scaler.copies, utilization)
+    if (station.lost && scaler.copies > 0) return // nowhere to start a copy
+    const wanted = scaler.copies === 0 ? Math.max(1, scaler.rule.min) : wantedCopies(scaler.rule, scaler.copies, utilization)
     scaler.wanted = [...scaler.wanted.filter((w) => w.t > now - SCALE_DOWN_WAIT_SECONDS * 1000), { t: now, copies: wanted }]
     const missing = wanted - scaler.copies - scaler.starting
     if (missing > 0) {
@@ -679,6 +790,11 @@ export function simulateStochastic(
   // Seed the event list.
   const entryStation = stations.get(entry)
   if (entryStation && rate > 0) schedule({ kind: 'arrival', time: nextArrival() })
+  if (exposed.length > 0) {
+    updatePlaces()
+    const times = placeFaults.map(windowOf).flatMap((w) => [w.startMs, w.endMs]).filter((t) => t > 0 && t < endMs)
+    for (const time of new Set(times)) schedule({ kind: 'places', time })
+  }
   if (scaled.length > 0) schedule({ kind: 'scaleCheck', time: SCALE_CHECK_SECONDS * 1000 })
   for (let b = 1; b <= bucketCount; b++) schedule({ kind: 'sample', time: Math.min(b * bucketMs, endMs) })
 
@@ -718,12 +834,18 @@ export function simulateStochastic(
           report(event.call, false)
         }
         break
+      case 'arrive':
+        arrive(event.call, event.edge)
+        break
+      case 'places':
+        updatePlaces()
+        break
       case 'retry':
         tryDependency(event.dependency)
         break
       case 'sample':
         for (const [id, station] of stations) queueSamples[id]!.push(station.queue.length)
-        for (const station of scaled) copySamples[station.component.id]!.push(station.scaler!.copies)
+        for (const station of scaled) copySamples[station.component.id]!.push(station.lost ? 0 : station.scaler!.copies)
         if (changing) {
           for (const [station, sample] of bucketBusy) {
             touch(station)
@@ -766,6 +888,7 @@ export function simulateStochastic(
   }
 
   // Per-component metrics (ComponentMetrics-compatible so the canvas overlay is shared).
+  const canLose = new Set(exposed)
   const components: StochasticComponentMetrics[] = doc.components.map((component) => {
     const station = stations.get(component.id)!
     const { scaler } = station
@@ -773,10 +896,10 @@ export function simulateStochastic(
     const capacity = scaler
       ? scaler.rule.perCopyRps * averageCopies
       : typeof component.config.capacityRps === 'number' && component.config.capacityRps > 0
-        ? component.config.capacityRps
+        ? component.config.capacityRps * (canLose.has(station) ? station.workerTimeMs / (workersFor(component).workers! * windowMs) : 1)
         : null
     const latency = latencyStats(station.responseTimes)
-    const utilization = station.workers === null ? null : station.busyTimeMs / (scaler ? Math.max(1, scaler.measuredWorkerMs) : station.workers * windowMs)
+    const utilization = station.workers === null ? null : station.busyTimeMs / (scaler ? Math.max(1, scaler.measuredWorkerMs) : canLose.has(station) ? Math.max(1, station.workerTimeMs) : station.workers * windowMs)
     const peakUtilization = changing && utilization !== null ? Math.max(utilization, busiest(busySamples.get(component.id)!)) : undefined
     const judged = peakUtilization ?? utilization
     const serviceTimeMs = typeof component.config.processingLatencyMs === 'number' ? component.config.processingLatencyMs : 0

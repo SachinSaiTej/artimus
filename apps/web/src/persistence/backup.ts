@@ -29,6 +29,8 @@ const faultWindow = { targetId: id, startSeconds: z.number().nonnegative().optio
 const faultSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('component_outage'), ...faultWindow }),
   z.object({ kind: z.literal('connection_outage'), ...faultWindow }),
+  z.object({ kind: z.literal('zone_outage'), ...faultWindow }),
+  z.object({ kind: z.literal('region_outage'), ...faultWindow }),
   z.object({ kind: z.literal('capacity_degradation'), remainingFraction: z.number(), ...faultWindow }),
   z.object({ kind: z.literal('latency_increase'), addMs: z.number().optional(), factor: z.number().optional(), ...faultWindow }),
 ])

@@ -51,7 +51,7 @@ export const METRIC_DEFINITIONS: Record<MetricKey, MetricDefinition> = {
   endToEndLatencyMs: {
     label: 'End-to-end latency',
     unit: 'ms',
-    formula: 'max over synchronous paths from the entry of Σ Rc',
+    formula: 'max over synchronous paths from the entry of Σ (Rc + delay between zones and regions)',
     description: 'Latency of the slowest synchronous call chain (parallel calls → max, sequential hops → sum). Unbounded (—) if a component on that path is overloaded.',
   },
   arrivalRateRps: {
@@ -104,7 +104,8 @@ export const MODEL_ASSUMPTIONS: string[] = [
   'Each component is an M/M/1-style station: Rc = S / (1 − ρ). This is conservative for multi-threaded services.',
   'Fan-out copies every request to each dependency (callsPerRequest scales it); fan-in sums load.',
   'Only synchronous connections add latency; asynchronous and replication connections decouple the caller.',
-  'Retries add an estimated extra load; timeouts matter only for that estimate. Connection latency is not modelled in this mode.',
+  'Retries add an estimated extra load; timeouts matter only for that estimate. A latency entered on a connection is not used.',
+  'Calls between zones and regions take the extra time set for the design; copies are spread evenly over their zones.',
   'Changing traffic and copies being added over time need Stochastic mode; here autoscaling has already settled.',
   'Circuit breakers opening and closing, and errors users see, need Stochastic mode.',
   'Cycles are broken by ignoring back-edges for flow and latency.',

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   addEdge,
+  applyNodeChanges,
   ReactFlowProvider,
   useEdgesState,
   useNodesState,
@@ -17,8 +18,12 @@ import {
   checkAalDocument,
   componentChangeSets,
   createComponent,
+  productsFor,
+  technologies,
+  type ComponentTechnology,
   getComponentTypeDef,
   diffDocuments,
+  placesOf,
   readFlows,
   type AalCommand,
   type AalConnection,
@@ -56,13 +61,19 @@ import {
   type ComponentPatch,
   type ConnectionPatch,
   type InspectorSelection,
+  type PlaceActions,
 } from './Inspector'
 import {
   applyNodePositions,
+  componentToNode,
   documentToGraph,
   edgeVisualForType,
+  placeToNode,
   type ComponentNode,
 } from './aal-mapping'
+import { otherClouds, withRecovery, withTechnology } from './technology'
+import { RecoveryCard } from './RecoveryCard'
+import { contentsOf, layoutBoxes, newPlace, PLACE_ITEMS, PLACE_SIZE, placeCommands, placeKindOf, standsIn, withPlaceBadges } from './places'
 import {
   canRedo as histCanRedo,
   canUndo as histCanUndo,
@@ -73,9 +84,13 @@ import {
   type History,
 } from './history'
 import {
+  applyFaults,
+  recoveryOf,
   computeAvailability,
   estimateCost,
   explainComponent,
+  isPlaceFault,
+  lostPlaces,
   simulateWorkload,
   type Fault,
   type Fix,
@@ -91,6 +106,14 @@ import { challengeOf } from '../challenges/challenges'
 import { sampleSolution } from '../challenges/solution'
 import { flowPath, highlightEdges, highlightNodes } from './flow-path'
 import { buildProjectGraph, type ProjectLinks } from '../project/project-graph'
+import { impactOf, type ImpactTarget } from '../project/impact'
+import { ImpactList } from '../project/ImpactList'
+import { panelNote } from '../project/panel-styles'
+import { DriftPanel } from './DriftPanel'
+import { SidePanel } from './SidePanel'
+import { TextPanel } from './TextPanel'
+import { WalkthroughPanel } from '../walkthroughs/WalkthroughPanel'
+import { walkthroughOf } from '../walkthroughs/walkthroughs'
 import { withNeighbours } from './neighbours'
 import { codeOf } from '../code/code-graph'
 import { CodeView } from '../code/CodeView'
@@ -192,6 +215,11 @@ export function EditorApp({
   const [flowView, setFlowView] = useState<FlowView | null>(null)
   const [flowId, setFlowId] = useState<string | null>(null)
 
+  /** What depends on this is shown. */
+  const [impactTarget, setImpactTarget] = useState<ImpactTarget | null>(null)
+  const [comparingCode, setComparingCode] = useState(false)
+  const [textOpen, setTextOpen] = useState(false)
+
   // The other services of this project, named around this one.
   const [siblings, setSiblings] = useState<{ architectures: Architecture[]; links: ProjectLinks } | null>(null)
   const [showNeighbours, setShowNeighbours] = useState(true)
@@ -213,7 +241,7 @@ export function EditorApp({
         }
         docRef.current = arch.aal
         projectIdRef.current = arch.projectId
-        setSimRate(challengeOf(arch.aal)?.requestsPerSecond ?? DEFAULT_ARRIVAL_RATE_RPS)
+        setSimRate(challengeOf(arch.aal)?.requestsPerSecond ?? walkthroughOf(arch.aal)?.rate ?? DEFAULT_ARRIVAL_RATE_RPS)
         const graph = documentToGraph(arch.aal)
         setNodes(graph.nodes)
         setEdges(graph.edges)
@@ -234,6 +262,9 @@ export function EditorApp({
         setCompareVersionId(null)
         setFlowView(null)
         setFlowId(null)
+        setImpactTarget(null)
+        setComparingCode(false)
+        setTextOpen(false)
         setVersions([])
         setSiblings(null)
         Promise.all([repo.getProject(arch.projectId), repo.listArchitectures(arch.projectId)])
@@ -285,6 +316,7 @@ export function EditorApp({
       const graph = documentToGraph(doc)
       setNodes(graph.nodes)
       setEdges(graph.edges)
+      setSystemName(doc.system.name)
       bumpDoc()
       markDirty()
     },
@@ -327,17 +359,21 @@ export function EditorApp({
     const sizes = Object.fromEntries(
       nodesRef.current.map((n) => [n.id, { width: n.measured?.width ?? 200, height: n.measured?.height ?? 56 }]),
     )
-    const { computeLayout } = await import('@artimus/layout')
-    const positions = await computeLayout(current, { sizes })
+    const { computeLayoutWithBoxes } = await import('@artimus/layout')
+    const { positions, boxes } = await computeLayoutWithBoxes(current, layoutBoxes(current, nodesRef.current), { sizes })
     const commands: AalCommand[] = current.components
       .filter((c) => positions[c.id] && (positions[c.id]!.x !== c.position.x || positions[c.id]!.y !== c.position.y))
       .map((c) => ({ op: 'moveComponent', id: c.id, position: positions[c.id]! }))
+    for (const { id, position, size } of current.groups) {
+      const box = boxes[id]
+      if (box && JSON.stringify([position, size]) !== JSON.stringify([box.position, box.size])) commands.push({ op: 'updateGroup', id, patch: box })
+    }
     if (commands.length === 0) return false
     // Positions live on the nodes between saves; sync them so the batch (and its
     // undo snapshot) starts from what is on screen.
     docRef.current = current
     if (!dispatch({ op: 'batch', commands })) return false
-    setNodes((ns: ComponentNode[]) => ns.map((n) => (positions[n.id] ? { ...n, position: positions[n.id]! } : n)))
+    setNodes((ns: ComponentNode[]) => ns.map((n) => (positions[n.id] ? { ...n, position: positions[n.id]! } : boxes[n.id] ? { ...n, position: boxes[n.id]!.position, ...boxes[n.id]!.size } : n)))
     return true
   }, [dispatch, setNodes])
 
@@ -364,7 +400,8 @@ export function EditorApp({
   }, [applyDocument])
 
   const handleDuplicateNodes = useCallback(
-    (ids: string[]) => {
+    (selected: string[]) => {
+      const ids = selected.filter((id) => docRef.current?.components.some((c) => c.id === id))
       if (ids.length === 0) return
       const items = ids.map((sourceId) => ({ sourceId, newId: newId('comp') }))
       const next = dispatch({ op: 'duplicateComponents', items })
@@ -372,7 +409,7 @@ export function EditorApp({
       const newIds = new Set(items.map((i) => i.newId))
       const copies = next.components.filter((c) => newIds.has(c.id))
       setNodes((ns: ComponentNode[]) =>
-        ns.concat(documentToGraph({ ...next, components: copies, connections: [] }).nodes),
+        ns.concat(documentToGraph({ ...next, components: copies, connections: [], groups: [] }).nodes),
       )
     },
     [dispatch, setNodes],
@@ -516,38 +553,65 @@ export function EditorApp({
   }, [docVersion, architectureId])
   const codeSources = useMemo(() => {
     const doc = docRef.current
-    if (!code || !doc) return null
+    if ((!code && !impactTarget) || !doc) return null
     const sources = siblings
       ? siblings.architectures.map((a) => (a.id === architectureId ? { ...a, aal: doc } : a)).sort((a, b) => a.name.localeCompare(b.name))
       : [{ id: architectureId, name: archName, aal: doc }]
     return { sources, graph: projectGraph ?? buildProjectGraph(sources) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code !== undefined, siblings, projectGraph, architectureId, archName, docVersion])
+  }, [code !== undefined || impactTarget !== null, siblings, projectGraph, architectureId, archName, docVersion])
+  const impact = useMemo(() => (impactTarget && codeSources ? impactOf(codeSources.sources, codeSources.graph, impactTarget, architectureId) : null), [impactTarget, codeSources, architectureId])
+  const lit = path ?? (mode === 'edit' ? impact : null)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const technology = useMemo(() => (docRef.current ? technologies(docRef.current) : new Map<string, ComponentTechnology>()), [docVersion, architectureId])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const recoveries = useMemo(() => (mode === 'simulate' && docRef.current ? recoveryOf(docRef.current, simFaults) : []), [mode, simFaults, docVersion])
   const { nodes: shownNodes, edges: shownEdges } = useMemo(() => {
-    const own = { nodes: highlightNodes(nodes, path).map((n) => (zooms.has(n.id) ? { ...n, data: { ...n.data, zoom: zooms.get(n.id) } } : n)), edges: highlightEdges(edges, path) }
+    const own = { nodes: highlightNodes(docRef.current ? withTechnology(withRecovery(withPlaceBadges(nodes, docRef.current), recoveries), technology) : nodes, lit).map((n) => (zooms.has(n.id) ? { ...n, data: { ...n.data, zoom: zooms.get(n.id) } } : n)), edges: highlightEdges(edges, lit) }
     const doc = docRef.current
     if (!projectGraph || !doc || !showNeighbours || mode !== 'edit') return own
-    return withNeighbours(own, { graph: projectGraph, service: architectureId, doc, flow: flows.find((f) => f.id === flowId) ?? null, open: (id) => openNeighbourRef.current(id) })
-  }, [nodes, edges, path, projectGraph, showNeighbours, mode, architectureId, flows, flowId, zooms])
+    return withNeighbours(own, { graph: projectGraph, service: architectureId, doc, flow: flows.find((f) => f.id === flowId) ?? null, ...(!path && impact ? { affected: impact.services } : {}), open: (id) => openNeighbourRef.current(id) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodes, edges, path, lit, impact, projectGraph, showNeighbours, mode, architectureId, flows, flowId, zooms, docVersion, technology, recoveries])
   const neighbourKey = shownNodes.filter((n) => n.data.neighbour?.lines).map((n) => n.id).join('|')
   const hasNeighbours = projectGraph !== null && mode === 'edit' && (!showNeighbours || shownNodes.some((n) => n.data.neighbour))
   const clearFlow = useCallback(() => {
     setFlowId(null)
     setTypeId(null)
+    setImpactTarget(null)
+  }, [])
+  const showImpact = useCallback((target: ImpactTarget) => {
+    setFlowView(null)
+    setFlowId(null)
+    setTypeId(null)
+    setComparingCode(false)
+    setTextOpen(false)
+    setMode('edit')
+    setImpactTarget(target)
   }, [])
   const flowCounts = useMemo(() => ({ apis: flows.filter(inView('apis')).length, jobs: flows.filter(inView('jobs')).length }), [flows])
   const toggleFlows = useCallback((view: FlowView) => {
     setFlowView((open) => (open === view ? null : view))
+    setImpactTarget(null)
+    setComparingCode(false)
+    setTextOpen(false)
     setFlowId(null)
   }, [])
+  const toggleText = useCallback(() => {
+    setFlowView(null)
+    setFlowId(null)
+    setImpactTarget(null)
+    setComparingCode(false)
+    setTextOpen((open) => !open)
+  }, [])
   useEffect(() => {
-    if (!flowId && !typeId) return
+    if (!flowId && !typeId && !impactTarget) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') clearFlow()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [flowId, typeId, clearFlow])
+  }, [flowId, typeId, impactTarget, clearFlow])
 
   // --- Simulation ---
   const runSimulation = useCallback(() => {
@@ -633,17 +697,20 @@ export function EditorApp({
     const workload = simEngine === 'stochastic' ? stochWorkload(entry) : { entryComponentId: entry, arrivalRatePerSec: simRate }
     return findFixes(applyNodePositions(doc, nodesRef.current), workload, result, { seed: stochSeed, faults: simFaults })
   }
-  const applyFix = (fix: Fix) => {
+  /** Commands that may add, remove, or change boxes: the picture is drawn again afterwards. */
+  const applyAndRedraw = (commands: AalCommand[]) => {
     const doc = docRef.current
-    if (!doc) return
-    // A fix may add a component: start from the positions on screen, as auto-layout does.
+    if (!doc || commands.length === 0) return
+    // They may add a component: start from the positions on screen, as auto-layout does.
     docRef.current = applyNodePositions(doc, nodesRef.current)
-    const next = dispatch({ op: 'batch', commands: fix.commands })
+    const next = dispatch({ op: 'batch', commands })
     if (!next) return
     const graph = documentToGraph(next)
     setNodes(graph.nodes)
     setEdges(graph.edges)
+    setSystemName(next.system.name)
   }
+  const applyFix = (fix: Fix) => applyAndRedraw(fix.commands)
   const shownResult: SimulationResult | null = simEngine === 'stochastic' ? stochResult : simResult
 
   // Auto-run in Simulate mode whenever the workload or document changes.
@@ -659,6 +726,13 @@ export function EditorApp({
     const outageIds = new Set(
       simFaults.filter((f) => f.kind === 'component_outage').map((f) => f.targetId),
     )
+    const doc = docRef.current
+    const placeFaults = simFaults.filter(isPlaceFault)
+    const lost = active && doc ? lostPlaces(doc, placeFaults) : new Set<string>()
+    if (doc && lost.size > 0) {
+      const left = new Set(applyFaults(doc, placeFaults).components.map((c) => c.id))
+      for (const c of doc.components) if (!left.has(c.id)) outageIds.add(c.id)
+    }
     const impacted =
       active && simEngine === 'analytical' && simFaults.length && simHealthy && simResult
         ? computeImpactedComponents(simHealthy, simResult)
@@ -666,6 +740,7 @@ export function EditorApp({
 
     setNodes((ns: ComponentNode[]) =>
       ns.map((n) => {
+        if (n.data.place) return Boolean(n.data.place.lost) === lost.has(n.id) ? n : { ...n, data: { ...n.data, place: { kind: n.data.place.kind, lost: lost.has(n.id) } } }
         const m = active ? metricsById.get(n.id) : undefined
         const sim = m ? { utilization: judgedUtilization(m), status: m.status } : undefined
         const fault: ComponentNode['data']['fault'] = !active
@@ -685,12 +760,55 @@ export function EditorApp({
   }, [shownResult, simResult, simHealthy, simFaults, simEngine, mode, setNodes])
 
   // --- Canvas event handlers ---
-  const handleNodesChange = useCallback<typeof onNodesChange>(
-    (changes) => {
-      onNodesChange(changes)
-      if (changes.some((c) => c.type === 'position' || c.type === 'remove')) markDirty()
+  /** A drag or resize in progress. What stands in a dragged box follows it. */
+  const moveRef = useRef<{ before: ComponentNode[]; followers: Map<string, ComponentNode[]> } | null>(null)
+  const startMove = useCallback(
+    (dragged: string[]) => {
+      recordBefore()
+      const before = nodesRef.current
+      const taken = new Set(dragged)
+      const followers = new Map<string, ComponentNode[]>()
+      for (const id of dragged) {
+        if (!before.find((n) => n.id === id)?.data.place) continue
+        const contents = contentsOf(id, before)
+        followers.set(id, before.filter((n) => contents.has(n.id) && !taken.has(n.id)))
+        for (const inside of contents) taken.add(inside)
+      }
+      moveRef.current = { before, followers }
     },
-    [onNodesChange, markDirty],
+    [recordBefore],
+  )
+  /** Whatever ended up in another box now runs there. Part of the same undo step as the move. */
+  const finishMove = useCallback(() => {
+    const doc = docRef.current
+    const move = moveRef.current
+    moveRef.current = null
+    if (!doc || !move) return
+    const commands = placeCommands(doc, move.before, nodesRef.current)
+    if (commands.length === 0) return
+    recordedTickRef.current = true
+    dispatch({ op: 'batch', commands })
+    recordedTickRef.current = false
+  }, [dispatch])
+
+  const handleNodesChange = useCallback<typeof onNodesChange>(
+    (incoming) => {
+      const changes = [...incoming]
+      const move = moveRef.current
+      for (const c of incoming) {
+        if (c.type !== 'position' || !c.position || !move?.followers.has(c.id)) continue
+        const start = move.before.find((n) => n.id === c.id)!.position
+        const [dx, dy] = [c.position.x - start.x, c.position.y - start.y]
+        for (const n of move.followers.get(c.id)!) changes.push({ id: n.id, type: 'position', position: { x: n.position.x + dx, y: n.position.y + dy }, dragging: c.dragging })
+      }
+      const resizing = incoming.find((c) => c.type === 'dimensions' && c.resizing !== undefined)
+      if (resizing?.type === 'dimensions' && resizing.resizing && !moveRef.current) startMove([])
+      nodesRef.current = applyNodeChanges(changes, nodesRef.current)
+      onNodesChange(changes)
+      if (resizing?.type === 'dimensions' && !resizing.resizing) finishMove()
+      if (resizing || changes.some((c) => c.type === 'position' || c.type === 'remove')) markDirty()
+    },
+    [onNodesChange, markDirty, startMove, finishMove],
   )
 
   const handleEdgesChange = useCallback<typeof onEdgesChange>(
@@ -702,14 +820,25 @@ export function EditorApp({
   )
 
   const handleAddComponent = useCallback(
-    (type: string, position: { x: number; y: number }) => {
+    (type: string, position: { x: number; y: number }, product?: string) => {
       const doc = docRef.current
       if (!doc) return
-      const component = createComponent(type, position, newId('comp'), doc.components.map((c) => c.name))
-      const next = dispatch({ op: 'addComponent', component })
+      const kind = placeKindOf(type)
+      if (kind) {
+        const group = newPlace(doc, kind, newId('place'), position)
+        const node = placeToNode({ ...group, kind })
+        const inside = placeCommands({ ...doc, groups: [...doc.groups, group] }, nodesRef.current, [...nodesRef.current, node])
+        if (dispatch({ op: 'batch', commands: [{ op: 'addGroup', group }, ...inside] })) setNodes((ns: ComponentNode[]) => [...ns, node])
+        return
+      }
+      const component = { ...createComponent(type, position, newId('comp'), doc.components.map((c) => c.name)), ...(product ? { product } : {}) }
+      const box = standsIn(componentToNode(component), nodesRef.current)
+      const commands: AalCommand[] = [{ op: 'addComponent', component }]
+      if (box) commands.push({ op: 'placeComponent', id: component.id, groupIds: [box] })
+      const next = dispatch({ op: 'batch', commands })
       if (!next) return
       setNodes((ns: ComponentNode[]) =>
-        ns.concat(documentToGraph({ ...next, components: [component], connections: [] }).nodes),
+        ns.concat(documentToGraph({ ...next, components: [component], connections: [], groups: [] }).nodes),
       )
     },
     [dispatch, setNodes],
@@ -740,9 +869,13 @@ export function EditorApp({
     async ({ nodes: delNodes, edges: delEdges }: { nodes: ComponentNode[]; edges: Edge[] }) => {
       const commands: AalCommand[] = [
         ...delEdges.map((e): AalCommand => ({ op: 'disconnect', id: e.id })),
-        ...delNodes.map((n): AalCommand => ({ op: 'removeComponent', id: n.id })),
+        ...delNodes.map((n): AalCommand => ({ op: n.data.place ? 'removeGroup' : 'removeComponent', id: n.id })),
       ]
       if (commands.length === 0) return true
+      const doc = docRef.current
+      const gone = new Set(delNodes.map((n) => n.id))
+      // What stood in a deleted zone now stands in its region.
+      if (doc && delNodes.some((n) => n.data.place)) commands.push(...placeCommands(doc, nodesRef.current, nodesRef.current.filter((n) => !gone.has(n.id))))
       return dispatch({ op: 'batch', commands }) !== null
     },
     [dispatch],
@@ -849,6 +982,16 @@ export function EditorApp({
     [dispatch, setNodes],
   )
 
+  const placeActions: PlaceActions = {
+    onRename: (id, name) => {
+      if (dispatch({ op: 'updateGroup', id, patch: { name } })) setNodes((ns: ComponentNode[]) => ns.map((n) => (n.id === id ? { ...n, data: { ...n.data, name } } : n)))
+    },
+    onMove: (id, regionId) => void dispatch({ op: 'updateGroup', id, patch: { parentId: regionId } }),
+    onCloud: (cloud, regionId) => void dispatch(regionId ? { op: 'updateGroup', id: regionId, patch: { cloud } } : { op: 'setCloud', cloud }),
+    onNetwork: (network) => void dispatch({ op: 'setNetwork', network }),
+    onPlace: (id, groupIds) => void dispatch({ op: 'placeComponent', id, groupIds }),
+  }
+
   const handleConnectionChange = useCallback(
     (id: string, patch: ConnectionPatch) => {
       const command: AalCommand = {
@@ -875,7 +1018,7 @@ export function EditorApp({
     (id: string) => {
       const doc = docRef.current
       if (!doc) return
-      const isComponent = doc.components.some((c) => c.id === id)
+      const isComponent = doc.components.some((c) => c.id === id) || placesOf(doc).some((p) => p.id === id)
       setNodes((ns: ComponentNode[]) => ns.map((n) => ({ ...n, selected: isComponent && n.id === id })))
       setEdges((es: Edge[]) => es.map((e) => ({ ...e, selected: !isComponent && e.id === id })))
     },
@@ -927,6 +1070,9 @@ export function EditorApp({
     onOpenArchitecture(arch.id)
   }, [handleSave, repo, onOpenArchitecture])
 
+  // --- Walkthrough ---
+  const walkthrough = readOnly ? undefined : walkthroughOf(docRef.current)
+
   // --- Snapshots (version history) ---
   /** Export exactly what the user sees: current doc incl. unsaved edits + live node positions. */
   const [exporting, setExporting] = useState(false)
@@ -938,6 +1084,13 @@ export function EditorApp({
       if (format === 'json') {
         const current = applyNodePositions(doc, nodes)
         downloadTextFile(exportFileName(current), exportArchitectureJson(current))
+        return
+      }
+      if (format === 'mermaid' || format === 'c4') {
+        const { toMermaid } = await import('../formats/mermaid')
+        const { toStructurizr } = await import('../formats/structurizr')
+        if (format === 'mermaid') downloadTextFile(exportFileName(doc, 'mmd'), toMermaid(doc), 'text/plain')
+        else downloadTextFile(exportFileName(doc, 'dsl'), toStructurizr(doc), 'text/plain')
         return
       }
       setExporting(true)
@@ -1026,8 +1179,10 @@ export function EditorApp({
     if (!doc) return null
     const nodeId = selIds.nodes[0]
     if (nodeId) {
-      const component = doc.components.find((c) => c.id === nodeId)
+      const component = doc.components.find((c) => selIds.nodes.includes(c.id))
       if (component) return { kind: 'component', component }
+      const place = placesOf(doc).find((p) => p.id === nodeId)
+      if (place) return { kind: 'place', place }
     }
     const edgeId = selIds.edges[0]
     if (edgeId) {
@@ -1070,6 +1225,12 @@ export function EditorApp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [docVersion, componentName])
 
+  const placeList = useMemo(
+    () => (docRef.current ? placesOf(docRef.current).map(({ id, name, kind }) => ({ id, name, kind })) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [docVersion],
+  )
+
   const scenarioList = useMemo(
     () => docRef.current?.scenarios.map((s) => ({ id: s.id, name: s.name })) ?? [],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1083,7 +1244,7 @@ export function EditorApp({
       if (comp) return comp.name
       const conn = doc?.connections.find((c) => c.id === id)
       if (conn) return `${componentName(conn.from)} → ${componentName(conn.to)}`
-      return id
+      return doc?.groups.find((g) => g.kind && g.id === id)?.name ?? id
     },
     [componentName],
   )
@@ -1120,6 +1281,7 @@ export function EditorApp({
           ...(saveState === 'dirty' || saveState === 'error' ? [action('Save', () => void handleSave())] : []),
           ...(canUndo ? [action('Undo', doUndo, '⌘Z')] : []),
           ...(canRedo ? [action('Redo', doRedo, '⇧⌘Z')] : []),
+          ...(challenge ? [] : [action('Compare with the code', compareWithCode, undefined, 'drift difference ingest')]),
           action('Auto-layout', () => canvasRef.current?.autoLayout(), undefined, 'arrange tidy'),
           action(showVersions ? 'Hide snapshots' : 'Show snapshots', toggleSnapshots, undefined, 'version history'),
         ]
@@ -1130,6 +1292,9 @@ export function EditorApp({
       action('Export AAL JSON', () => void handleExport('json'), undefined, 'download file'),
       action('Export PNG image', () => void handleExport('png'), undefined, 'download picture'),
       action('Export SVG image', () => void handleExport('svg'), undefined, 'download picture'),
+      action('Export Mermaid flowchart', () => void handleExport('mermaid'), undefined, 'download markdown github'),
+      action('Export C4 (Structurizr DSL)', () => void handleExport('c4'), undefined, 'download model'),
+      action(textOpen ? 'Hide the AAL text' : 'Show the AAL text', toggleText, undefined, 'json code source edit'),
       ...away,
       ...doc.components.map((c): Command => ({
         id: `go:${c.id}`,
@@ -1147,26 +1312,40 @@ export function EditorApp({
         label: f.name,
         hint: inView('jobs')(f) ? 'Job' : 'API',
         run: () => {
+          setTextOpen(false)
           setFlowView(inView('jobs')(f) ? 'jobs' : 'apis')
           setFlowId(f.id)
         },
       })),
       ...(readOnly
         ? []
-        : PALETTE_GROUPS.flatMap((group) =>
+        : [
+            ...(challenge ? [] : PLACE_ITEMS.map((item): Command => ({ id: `add:${item.type}`, group: 'Add', label: item.label, hint: 'Regions and zones', keywords: `new ${item.keywords}`, run: () => addInTheMiddle(item.type) }))),
+            ...PALETTE_GROUPS.flatMap((group) =>
             group.items.map((item): Command => ({ id: `add:${item.type}`, group: 'Add', label: item.label, hint: group.label, keywords: 'new component', run: () => addInTheMiddle(item.type) })),
-          )),
+            ),
+            ...PALETTE_GROUPS.flatMap((group) => group.items.flatMap((item) => productsFor(item.type).map((p): Command => ({ id: `add:${item.type}:${p.id}`, group: 'Add', label: p.name, hint: item.label, keywords: 'new component product', run: () => addInTheMiddle(item.type, p.id) })))),
+          ]),
     ]
   }
-  const addInTheMiddle = (type: string) => {
+  const compareWithCode = () => {
+    clearFlow()
+    setFlowView(null)
+    setMode('edit')
+    setTextOpen(false)
+    setComparingCode(true)
+  }
+  const addInTheMiddle = (type: string, product?: string) => {
     const middle = canvasRef.current?.center() ?? { x: 0, y: 0 }
-    const position = { x: Math.round(middle.x) - 90, y: Math.round(middle.y) - 28 }
+    const kind = placeKindOf(type)
+    const { width, height } = kind ? PLACE_SIZE[kind] : { width: 180, height: 56 }
+    const position = { x: Math.round(middle.x - width / 2), y: Math.round(middle.y - height / 2) }
     // Several in a row must not hide each other.
     while (nodesRef.current.some((n) => Math.abs(n.position.x - position.x) < 20 && Math.abs(n.position.y - position.y) < 20)) {
       position.x += 28
       position.y += 28
     }
-    handleAddComponent(type, position)
+    handleAddComponent(type, position, product)
   }
   const destinations = {
     openArchitecture: (id: string) => void leaveFor(() => onOpenArchitecture(id)),
@@ -1222,6 +1401,8 @@ export function EditorApp({
       onOpenProject={siblings && onOpenProject ? () => void leaveFor(() => onOpenProject(projectIdRef.current)) : undefined}
       snapshotsOpen={showVersions}
       onToggleSnapshots={toggleSnapshots}
+      textOpen={textOpen}
+      onToggleText={toggleText}
       flowCounts={flowCounts}
       flowView={flowView}
       onToggleFlows={toggleFlows}
@@ -1239,10 +1420,34 @@ export function EditorApp({
         />
       )}
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
-        {flowView ? (
+        {textOpen ? (
+          <SidePanel title="AAL text" width={430} onClose={toggleText}>
+            <TextPanel key={architectureId} doc={applyNodePositions(docRef.current!, nodes)} readOnly={readOnly} onApply={(document) => applyAndRedraw([{ op: 'replaceDocument', document }])} />
+          </SidePanel>
+        ) : flowView ? (
           <ApisPanel key={flowView} view={flowView} flows={flows.filter(inView(flowView))} selectedId={flowId} nameOf={componentName} onSelect={setFlowId} onSequence={onCode && ((flow) => onCode({ view: 'sequence', architecture: architectureId, flow: flow.id }))} onClose={() => toggleFlows(flowView)} />
+        ) : impactTarget && mode === 'edit' ? (
+          <SidePanel title="What a change affects" onClose={() => setImpactTarget(null)}>
+            {impact ? (
+              <ImpactList
+                impact={impact}
+                nameOf={(id) => (id === architectureId ? archName : (siblings?.architectures.find((a) => a.id === id)?.name ?? id))}
+                onOpen={(service, flow) => {
+                  if (service !== architectureId) return void leaveFor(() => onOpenArchitecture(service))
+                  setFlowView(inView('jobs')(flow) ? 'jobs' : 'apis')
+                  setFlowId(flow.id)
+                }}
+              />
+            ) : (
+              <p style={panelNote}>It is no longer in this design.</p>
+            )}
+          </SidePanel>
+        ) : comparingCode && mode === 'edit' ? (
+          <SidePanel title="Design and code" onClose={() => setComparingCode(false)}>
+            <DriftPanel key={architectureId} doc={docRef.current!} onAccept={applyAndRedraw} onFocusEntity={focusEntity} />
+          </SidePanel>
         ) : (
-          !readOnly && <Palette />
+          !readOnly && <Palette places={!challenge} />
         )}
         {challenge && (
           <ChallengePanel
@@ -1259,6 +1464,14 @@ export function EditorApp({
             }
           />
         )}
+        {walkthrough && (
+          <WalkthroughPanel
+            key={`${architectureId}:${walkthrough.id}`}
+            walkthrough={walkthrough}
+            state={{ doc: docRef.current!, mode, rate: simRate, result: simResult, faults: simFaults }}
+            onEnd={() => dispatch({ op: 'updateMetadata', patch: { walkthrough: null } })}
+          />
+        )}
         <ReactFlowProvider>
           <Canvas
             handle={canvasRef}
@@ -1269,12 +1482,13 @@ export function EditorApp({
             onConnect={handleConnect}
             onBeforeDelete={handleBeforeDelete}
             onSelectionChange={setSelIds}
-            onNodeDragStart={recordBefore}
+            onNodeDragStart={startMove}
+            onNodeDragStop={finishMove}
             onAddComponent={handleAddComponent}
             onDuplicateNodes={handleDuplicateNodes}
             onAutoLayout={handleAutoLayout}
             onPaneClick={clearFlow}
-            focusIds={path?.components}
+            focusIds={lit?.components}
             neighbours={hasNeighbours ? { shown: showNeighbours, key: neighbourKey, onToggle: () => setShowNeighbours((v) => !v) } : undefined}
             readOnly={readOnly}
           />
@@ -1285,6 +1499,7 @@ export function EditorApp({
             rate={simRate}
             components={componentList}
             connections={connectionList}
+            places={placeList}
             result={simResult}
             baseline={simFaults.length ? simHealthy : simBaseline}
             comparisonLabel={simFaults.length ? 'vs healthy' : 'vs baseline'}
@@ -1293,6 +1508,8 @@ export function EditorApp({
             evidence={evidence}
             availability={availability}
             cost={cost}
+            otherClouds={docRef.current ? otherClouds(docRef.current) : []}
+            recovery={<RecoveryCard recoveries={recoveries} criticalIds={availability?.criticalIds ?? []} stochastic={simEngine === 'stochastic'} onFocusEntity={focusEntity} />}
             faults={simFaults}
             labelFor={labelFor}
             onEntryChange={setSimEntry}
@@ -1345,6 +1562,11 @@ export function EditorApp({
             onConnectionChange={handleConnectionChange}
             onFocusEntity={focusEntity}
             onOpenCalculator={() => setCalculating(true)}
+            doc={docRef.current!}
+            places={placeActions}
+            onImpact={(component) => showImpact({ service: architectureId, component })}
+            onCompareWithCode={readOnly || challenge ? undefined : compareWithCode}
+            onDismissedChange={(dismissedChecks) => dispatch({ op: 'updateMetadata', patch: { dismissedChecks: dismissedChecks.length > 0 ? dismissedChecks : null } })}
             challenge={challenge !== undefined}
             readOnly={readOnly}
           />
@@ -1387,7 +1609,7 @@ export function EditorApp({
   return (
     <SourceLinksProvider architecture={architectureId} nameOf={(id) => siblings?.architectures.find((a) => a.id === id)?.name ?? archName}>
       <div inert={code !== undefined} style={{ display: 'contents' }}>{page}</div>
-      {code && codeSources && <CodeView at={code} sources={codeSources.sources} graph={codeSources.graph} root="System" onGo={onCode} />}
+      {code && codeSources && <CodeView at={code} sources={codeSources.sources} graph={codeSources.graph} root="System" onGo={onCode} onImpact={(target) => { showImpact(target); onCode(null) }} />}
       {overlays}
     </SourceLinksProvider>
   )
@@ -1410,6 +1632,8 @@ function Frame({
   onOpenProject,
   snapshotsOpen,
   onToggleSnapshots,
+  textOpen,
+  onToggleText,
   flowCounts,
   flowView,
   onToggleFlows,
@@ -1435,6 +1659,8 @@ function Frame({
   onOpenProject?: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
+  textOpen?: boolean
+  onToggleText?: () => void
   flowCounts: Record<FlowView, number>
   flowView: FlowView | null
   onToggleFlows: (view: FlowView) => void
@@ -1471,6 +1697,8 @@ function Frame({
         onOpenProject={onOpenProject}
         snapshotsOpen={snapshotsOpen}
         onToggleSnapshots={onToggleSnapshots}
+        textOpen={textOpen}
+        onToggleText={onToggleText}
         flowCounts={flowCounts}
         flowView={flowView}
         onToggleFlows={onToggleFlows}

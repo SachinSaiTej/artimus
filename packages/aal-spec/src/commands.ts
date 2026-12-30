@@ -29,10 +29,14 @@ import type {
   AalConnection,
   AalDocument,
   AalFault,
+  AalGroup,
+  AalNetwork,
   AalRequestType,
   AalScenario,
   AalWorkload,
+  Cloud,
   Position,
+  Size,
 } from './types'
 import type { ValidationIssue } from './validate'
 
@@ -41,6 +45,8 @@ export type RecordPatch = Record<string, unknown>
 export interface ComponentPatch {
   name?: string
   type?: string
+  /** `null` goes back to "not decided". */
+  product?: string | null
   config?: RecordPatch
   metadata?: RecordPatch
 }
@@ -64,6 +70,17 @@ export interface ScenarioPatch {
   metadata?: RecordPatch
 }
 
+export interface GroupPatch {
+  name?: string
+  /** `null` takes a zone out of its region. */
+  parentId?: string | null
+  /** `null`: the same as the design. */
+  cloud?: Cloud | null
+  position?: Position
+  size?: Size
+  metadata?: RecordPatch
+}
+
 export interface SystemPatch {
   name?: string
   /** `null` removes the description. */
@@ -84,9 +101,23 @@ export type AalCommand =
   | { op: 'addScenario'; scenario: AalScenario }
   | { op: 'updateScenario'; id: string; patch: ScenarioPatch }
   | { op: 'removeScenario'; id: string }
+  | { op: 'addGroup'; group: AalGroup }
+  | { op: 'updateGroup'; id: string; patch: GroupPatch }
+  /** What is inside stays; the zones of a region stand on their own then, and standby copies there are gone. */
+  | { op: 'removeGroup'; id: string }
+  /** Puts a component into exactly these regions and zones. Logical groups are left alone. */
+  | { op: 'placeComponent'; id: string; groupIds: string[] }
+  /** `null` goes back to the defaults. */
+  | { op: 'setNetwork'; network: AalNetwork | null }
+  /** `null` goes back to "not decided". */
+  | { op: 'setCloud'; cloud: Cloud | null }
   /** Replaces the whole list; an empty one removes it. */
   | { op: 'setRequestTypes'; requestTypes: AalRequestType[] }
   | { op: 'updateSystem'; patch: SystemPatch }
+  /** Notes on the whole design, such as dismissed design checks. */
+  | { op: 'updateMetadata'; patch: RecordPatch }
+  /** Everything at once, for a design edited as text. Parse it first: this only checks what every command checks. */
+  | { op: 'replaceDocument'; document: AalDocument }
   | { op: 'batch'; commands: AalCommand[] }
 
 export type AalCommandOp = AalCommand['op']
@@ -177,13 +208,18 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
       const { patch } = command
       return {
         ...doc,
-        components: replaceById(doc.components, command.id, 'component', (c) => ({
-          ...c,
-          ...(patch.name !== undefined && { name: patch.name }),
-          ...(patch.type !== undefined && { type: patch.type }),
-          config: patchRecord(c.config, patch.config),
-          metadata: patchRecord(c.metadata, patch.metadata),
-        })),
+        components: replaceById(doc.components, command.id, 'component', (c) => {
+          const next: AalComponent = {
+            ...c,
+            ...(patch.name !== undefined && { name: patch.name }),
+            ...(patch.type !== undefined && { type: patch.type }),
+            config: patchRecord(c.config, patch.config),
+            metadata: patchRecord(c.metadata, patch.metadata),
+          }
+          if (patch.product === null) delete next.product
+          else if (patch.product !== undefined) next.product = patch.product
+          return next
+        }),
       }
     }
 
@@ -222,7 +258,13 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
         taken.add(copy.name)
         return copy
       })
-      return { ...doc, components: [...doc.components, ...copies] }
+      const copiesOf = (ids: string[]) => command.items.filter((i) => ids.includes(i.sourceId)).map((i) => i.newId)
+      return {
+        ...doc,
+        components: [...doc.components, ...copies],
+        // A copy stands next to its original, so it is in the same region or zone.
+        groups: doc.groups.map((g) => (g.kind && copiesOf(g.componentIds).length > 0 ? { ...g, componentIds: [...g.componentIds, ...copiesOf(g.componentIds)] } : g)),
+      }
     }
 
     case 'connect':
@@ -281,6 +323,71 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
       requireExists(doc.scenarios, command.id, 'scenario')
       return { ...doc, scenarios: doc.scenarios.filter((s) => s.id !== command.id) }
 
+    case 'addGroup':
+      return { ...doc, groups: [...doc.groups, command.group] }
+
+    case 'updateGroup': {
+      const { patch } = command
+      return {
+        ...doc,
+        groups: replaceById(doc.groups, command.id, 'group', (g) => {
+          const next: AalGroup = {
+            ...g,
+            ...(patch.name !== undefined && { name: patch.name }),
+            ...(patch.position && { position: { ...patch.position } }),
+            ...(patch.size && { size: { ...patch.size } }),
+            metadata: patchRecord(g.metadata, patch.metadata),
+          }
+          if (patch.parentId === null) delete next.parentId
+          else if (patch.parentId !== undefined) next.parentId = patch.parentId
+          if (patch.cloud === null) delete next.cloud
+          else if (patch.cloud !== undefined) next.cloud = patch.cloud
+          return next
+        }),
+      }
+    }
+
+    case 'removeGroup': {
+      requireExists(doc.groups, command.id, 'group')
+      return {
+        ...doc,
+        components: doc.components.map((c) => (c.config.standby?.regionId === command.id ? { ...c, config: patchRecord(c.config, { standby: null }) } : c)),
+        groups: doc.groups.flatMap((g) => {
+          if (g.id === command.id) return []
+          if (g.parentId !== command.id) return [g]
+          const { parentId: _parentId, ...alone } = g
+          void _parentId
+          return [alone]
+        }),
+      }
+    }
+
+    case 'placeComponent': {
+      const { id, groupIds } = command
+      requireExists(doc.components, id, 'component')
+      for (const groupId of groupIds) requireExists(doc.groups.filter((g) => g.kind), groupId, 'region or zone')
+      return {
+        ...doc,
+        groups: doc.groups.map((g) => {
+          const wanted = groupIds.includes(g.id)
+          if (!g.kind || g.componentIds.includes(id) === wanted) return g
+          return { ...g, componentIds: wanted ? [...g.componentIds, id] : g.componentIds.filter((c) => c !== id) }
+        }),
+      }
+    }
+
+    case 'setNetwork': {
+      const { network: _previous, ...rest } = doc
+      void _previous
+      return command.network ? { ...rest, network: command.network } : rest
+    }
+
+    case 'setCloud': {
+      const { cloud: _previous, ...rest } = doc
+      void _previous
+      return command.cloud ? { ...rest, cloud: command.cloud } : rest
+    }
+
     case 'setRequestTypes': {
       const { requestTypes: _previous, ...rest } = doc
       void _previous
@@ -294,6 +401,12 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
       else if (patch.description !== undefined) system.description = patch.description
       return { ...doc, system }
     }
+
+    case 'updateMetadata':
+      return { ...doc, metadata: patchRecord(doc.metadata, command.patch) }
+
+    case 'replaceDocument':
+      return command.document
 
     case 'batch':
       return command.commands.reduce(reduce, doc)

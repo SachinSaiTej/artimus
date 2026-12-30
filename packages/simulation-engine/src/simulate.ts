@@ -13,6 +13,7 @@
  *  - Retries add load: a steady-state estimate of tries per call (retry-load.ts).
  *  - Request types: each type's share follows only its own connections (routes.ts).
  *  - Autoscaling: the number of copies it settles at under this load.
+ *  - Regions and zones: calls between them take longer (placement.ts).
  *  - Throughput is the entry rate scaled down by the tightest bottleneck (min 1/ρ).
  *
  * Deterministic ⇒ reproducible: same document + workload ⇒ identical result.
@@ -44,10 +45,11 @@ function serviceTimeOf(component: AalComponent): number {
   return typeof s === 'number' && s >= 0 ? s : 0
 }
 
-function componentMetrics(
+/** One component at a given load. */
+export function componentMetrics(
   component: AalComponent,
   arrivalRateRps: number,
-  warningUtilization: number,
+  warningUtilization: number = DEFAULT_WARNING_UTILIZATION,
 ): ComponentMetrics {
   const scaling = autoscalingOf(component)
   const copies = scaling ? settledCopies(scaling, arrivalRateRps) : 0
@@ -105,11 +107,12 @@ function endToEndLatency(
     let downstreamMax = 0
     for (const edge of route.outgoing.get(id) ?? []) {
       if (edge.type !== 'synchronous') continue
-      const child = visit(edge.to)
-      if (child === null) {
+      const answer = visit(edge.to)
+      if (answer === null) {
         memo.set(id, null)
         return null
       }
+      const child = answer + (edge.networkMs ?? 0)
       if (child > downstreamMax) downstreamMax = child
     }
     const total = own + downstreamMax

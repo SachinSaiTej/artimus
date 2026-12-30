@@ -5,6 +5,7 @@
  * architecture still yields a finite propagation (with a CYCLE_DETECTED warning).
  */
 import type { AalComponent, AalConnection, AalDocument, ConnectionType } from '@artimus/aal-spec'
+import { meanDelay, networkDelays } from './placement'
 import type { SimulationWarning } from './types'
 
 export interface SimEdge {
@@ -22,6 +23,8 @@ export interface SimEdge {
   /** The caller carries on when this dependency fails. */
   optional: boolean
   breaker?: BreakerSettings
+  /** Average extra time between zones and regions, there and back. Absent when there is none. */
+  networkMs?: number
 }
 
 export interface BreakerSettings {
@@ -71,6 +74,7 @@ export function buildGraph(doc: AalDocument): CompiledGraph {
   const outgoing = new Map<string, SimEdge[]>()
   for (const id of components.keys()) outgoing.set(id, [])
   const warnings: SimulationWarning[] = []
+  const delays = networkDelays(doc)
 
   for (const connection of doc.connections) {
     if (!components.has(connection.from) || !components.has(connection.to)) {
@@ -91,6 +95,7 @@ export function buildGraph(doc: AalDocument): CompiledGraph {
       ...(typeof connection.config.timeoutMs === 'number' && connection.config.timeoutMs > 0
         ? { timeoutMs: connection.config.timeoutMs }
         : {}),
+      ...(delays.has(connection.id) ? { networkMs: meanDelay(delays.get(connection.id)!) } : {}),
     })
   }
 

@@ -47,7 +47,7 @@ export function autoscalingOf(component: AalComponent): Autoscaling | null {
 /** Copies wanted after seeing `utilization` (0–1) with `copies` running. */
 export function wantedCopies(scaling: Autoscaling, copies: number, utilization: number): number {
   const ratio = utilization / scaling.targetUtilization
-  if (Math.abs(ratio - 1) <= TOLERANCE) return copies
+  if (Math.abs(ratio - 1) <= TOLERANCE) return clamp(copies, scaling.min, scaling.max)
   return clamp(Math.ceil(copies * ratio - 1e-9), scaling.min, scaling.max)
 }
 

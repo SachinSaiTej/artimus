@@ -8,28 +8,54 @@ import {
   baseAvailabilityOf,
   getComponentTypeDef,
   CONNECTION_TYPES,
+  NETWORK_DEFAULTS,
+  placements,
+  placesOf,
+  technologies,
   type AalComponent,
   type AalConnection,
+  type AalDocument,
+  type AalNetwork,
+  type AalPlace,
   type AutoscalingConfig,
+  type Cloud,
+  CLOUD_NAMES,
+  CLOUDS,
   type ConnectionType,
+  type DismissedCheck,
   type ValidationIssue,
 } from '@artimus/aal-spec'
-import { AUTOSCALING_DEFAULTS, autoscalingOf, CIRCUIT_BREAKER_DEFAULTS, DEFAULT_RETRY_BACKOFF_MS } from '@artimus/simulation-engine'
-import { AlertTriangle, Calculator, CircleAlert, CheckCircle2 } from 'lucide-react'
+import { AUTOSCALING_DEFAULTS, autoscalingOf, copiesOf, spreadCopies, CIRCUIT_BREAKER_DEFAULTS, DEFAULT_RETRY_BACKOFF_MS } from '@artimus/simulation-engine'
+import { AlertTriangle, Calculator, CircleAlert, CheckCircle2, GitCompare } from 'lucide-react'
 import { CATEGORY_PRESENTATION, getPresentation } from './presentation'
 import { DECISION_FIELDS, readDecision, withDecisionField } from './decision'
 import { readIngest, readSchedules } from './provenance'
+import { CheckField, NumberField, Row, SectionLabel, SelectField, TextAreaField, TextField } from './fields'
+import { togglePlace } from './places'
+import { ProductField, StandbyFields } from './ProductFields'
+import { logoOf, TypeIcon } from './technology'
+import { DesignChecks } from './DesignChecks'
+import { ImpactButton } from '../project/ImpactList'
 
-export type ComponentPatch = { name?: string; config?: Record<string, unknown>; metadata?: Record<string, unknown> }
+export type ComponentPatch = { name?: string; product?: string | null; config?: Record<string, unknown>; metadata?: Record<string, unknown> }
 export type ConnectionPatch = {
   type?: ConnectionType
   protocol?: string | undefined
   config?: Record<string, unknown>
 }
 
+export interface PlaceActions {
+  onRename: (id: string, name: string) => void
+  onMove: (id: string, regionId: string | null) => void
+  onNetwork: (network: AalNetwork | null) => void
+  onCloud: (cloud: Cloud | null, regionId?: string) => void
+  onPlace: (componentId: string, placeIds: string[]) => void
+}
+
 export type InspectorSelection =
   | { kind: 'component'; component: AalComponent }
   | { kind: 'connection'; connection: AalConnection }
+  | { kind: 'place'; place: AalPlace }
   | null
 
 export function Inspector({
@@ -41,6 +67,11 @@ export function Inspector({
   onConnectionChange,
   onFocusEntity,
   onOpenCalculator,
+  doc,
+  places,
+  onImpact,
+  onCompareWithCode,
+  onDismissedChange,
   challenge = false,
   readOnly = false,
 }: {
@@ -52,6 +83,11 @@ export function Inspector({
   onConnectionChange: (id: string, patch: ConnectionPatch) => void
   onFocusEntity: (id: string) => void
   onOpenCalculator: () => void
+  doc: AalDocument
+  places: PlaceActions
+  onImpact: (componentId: string) => void
+  onCompareWithCode?: () => void
+  onDismissedChange: (dismissed: DismissedCheck[]) => void
   /** A challenge fixes latency, availability, and price. */
   challenge?: boolean
   readOnly?: boolean
@@ -70,10 +106,14 @@ export function Inspector({
       }}
     >
       <fieldset disabled={readOnly} style={{ flex: 1, minWidth: 0, margin: 0, border: 0, overflowY: 'auto', padding: 14 }}>
-        {selection === null && <SummaryView summary={summary} readOnly={readOnly} />}
+        {selection === null && <SummaryView summary={summary} readOnly={readOnly} cloud={doc.cloud} onCloud={places.onCloud} />}
         {selection?.kind === 'component' && (
-          <ComponentForm component={selection.component} onChange={onComponentChange} challenge={challenge} />
+          <ComponentForm component={selection.component} onChange={onComponentChange} challenge={challenge} logo={logoOf(technologies(doc).get(selection.component.id)?.services ?? [])} product={<ProductField key={selection.component.id} doc={doc} component={selection.component} readOnly={readOnly} onChange={(product) => onComponentChange(selection.component.id, { product })} />}>
+            {!challenge && <RunsIn doc={doc} component={selection.component} onPlace={places.onPlace} />}
+            {!challenge && selection.component.type !== 'client' && <StandbyFields doc={doc} component={selection.component} onChange={(standby) => onComponentChange(selection.component.id, { config: { standby } })} />}
+          </ComponentForm>
         )}
+        {selection?.kind === 'place' && <PlaceForm key={selection.place.id} doc={doc} place={selection.place} actions={places} />}
         {selection?.kind === 'connection' && (
           <ConnectionForm
             connection={selection.connection}
@@ -82,13 +122,22 @@ export function Inspector({
           />
         )}
       </fieldset>
+      {selection?.kind === 'component' && selection.component.type !== 'client' && (
+        <div style={{ padding: '10px 14px 0', borderTop: '1px solid var(--color-line)' }}><ImpactButton onClick={() => onImpact(selection.component.id)} /></div>
+      )}
       {selection === null && (
-        <div style={{ padding: '0 14px 14px' }}>
+        <div style={{ padding: '0 14px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {onCompareWithCode && (
+            <button type="button" onClick={onCompareWithCode} title="See where this design and the code no longer match" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid var(--color-line)', background: 'var(--color-surface)', color: 'var(--color-muted)', fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
+              <GitCompare size={14} /> Compare with the code
+            </button>
+          )}
           <button type="button" onClick={onOpenCalculator} title="From users per day to requests, storage, and servers" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, width: '100%', padding: '8px 12px', borderRadius: 8, border: '1px solid var(--color-line)', background: 'var(--color-surface)', color: 'var(--color-muted)', fontFamily: 'var(--font-sans)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>
             <Calculator size={14} /> Calculator
           </button>
         </div>
       )}
+      {!challenge && <DesignChecks doc={doc} onFocusEntity={onFocusEntity} onChange={readOnly ? undefined : onDismissedChange} />}
       <IssuesPanel issues={issues} onFocusEntity={onFocusEntity} />
     </aside>
   )
@@ -99,9 +148,13 @@ export function Inspector({
 function SummaryView({
   summary,
   readOnly,
+  cloud,
+  onCloud,
 }: {
   summary: { systemName: string; componentCount: number; connectionCount: number }
   readOnly: boolean
+  cloud: Cloud | undefined
+  onCloud: PlaceActions['onCloud']
 }) {
   return (
     <div>
@@ -109,6 +162,9 @@ function SummaryView({
       <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 12 }}>{summary.systemName}</div>
       <Row label="Components" value={String(summary.componentCount)} />
       <Row label="Connections" value={String(summary.connectionCount)} />
+      <div style={{ height: 12 }} />
+      <SelectField label="Cloud" value={cloud ?? ''} options={['', ...CLOUDS]} labels={{ '': 'Not decided', ...CLOUD_NAMES }} onChange={(value) => onCloud((value || null) as Cloud | null)} />
+      <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: 'var(--color-subtle)' }}>Shows what each component is called there, such as Amazon RDS. A region can use another cloud.</p>
       <p style={{ marginTop: 16, fontSize: 12, color: 'var(--color-subtle)', lineHeight: 1.5 }}>
         {readOnly
           ? 'This is a shared design. Look around and simulate it, or save a copy to change it.'
@@ -122,10 +178,16 @@ function ComponentForm({
   component,
   onChange,
   challenge,
+  logo,
+  product,
+  children,
 }: {
   component: AalComponent
   onChange: (id: string, patch: ComponentPatch) => void
   challenge: boolean
+  logo?: string
+  product: React.ReactNode
+  children?: React.ReactNode
 }) {
   const schedules = readSchedules(component.metadata)
   const def = getComponentTypeDef(component.type)
@@ -134,19 +196,7 @@ function ComponentForm({
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}>
-        <span
-          style={{
-            display: 'grid',
-            placeItems: 'center',
-            width: 30,
-            height: 30,
-            borderRadius: 7,
-            background: `color-mix(in srgb, ${accent} 16%, transparent)`,
-            color: accent,
-          }}
-        >
-          <Icon size={17} />
-        </span>
+        <TypeIcon logo={logo} icon={Icon} accent={accent} />
         <div>
           <SectionLabel>Component</SectionLabel>
           <div style={{ fontSize: 12.5, color: 'var(--color-muted)' }}>
@@ -173,6 +223,7 @@ function ComponentForm({
         value={component.name}
         onCommit={(v) => onChange(component.id, { name: v || component.name })}
       />
+      {product}
       <NumberField
         label="Capacity (req/s)"
         value={component.config.capacityRps}
@@ -191,6 +242,7 @@ function ComponentForm({
         placeholder="1"
         onCommit={(v) => onChange(component.id, { config: { replicas: v } })}
       />
+      {children}
       {!challenge && def?.simulationBehavior !== 'source' && <AutoscalingFields component={component} onChange={(autoscaling) => onChange(component.id, { config: { autoscaling } })} />}
       {!challenge && (
         <NumberField
@@ -270,6 +322,88 @@ function AutoscalingFields({ component, onChange }: { component: AalComponent; o
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+/** The regions and zones a component has copies in. Only shown when the design has some. */
+function RunsIn({ doc, component, onPlace }: { doc: AalDocument; component: AalComponent; onPlace: PlaceActions['onPlace'] }) {
+  const places = placesOf(doc)
+  if (places.length === 0) return null
+  const current = placements(doc).get(component.id) ?? []
+  const ids = current.map((p) => p.id)
+  const regions = places.filter((p) => p.kind === 'region')
+  const inside = (id: string) => places.filter((p) => p.kind === 'zone' && p.parentId === id)
+  const alone = places.filter((p) => p.kind === 'zone' && !regions.some((r) => r.id === p.parentId))
+  const box = (place: AalPlace, label = place.name) => (
+    <CheckField key={place.id} label={label} checked={ids.includes(place.id)} onChange={() => onPlace(component.id, togglePlace(places, ids, place.id))} />
+  )
+  const copies = copiesOf(component)
+  const spread = spreadCopies(copies, current).filter((s) => s.copies > 0)
+  return (
+    <div data-testid="runs-in" style={{ margin: '4px 0 12px' }}>
+      <SectionLabel>Runs in</SectionLabel>
+      <div style={{ height: 8 }} />
+      {regions.map((region) => (
+        <div key={region.id}>
+          {box(region, inside(region.id).length > 0 ? `${region.name}, no particular zone` : region.name)}
+          <div style={{ paddingLeft: 16 }}>{inside(region.id).map((zone) => box(zone))}</div>
+        </div>
+      ))}
+      {alone.map((zone) => box(zone))}
+      <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: copies < current.length ? '#fbbf24' : 'var(--color-subtle)' }}>
+        {current.length === 0
+          ? 'In none of them: it never fails with a zone or region.'
+          : copies < current.length
+            ? `It has ${copies === 1 ? 'only 1 replica' : `only ${copies} replicas`}. Enter at least ${current.length} replicas to have a copy in each.`
+            : `Copies: ${spread.map((s) => `${s.copies} in ${s.place.name}`).join(', ')}.`}
+      </p>
+    </div>
+  )
+}
+
+function PlaceForm({ doc, place, actions }: { doc: AalDocument; place: AalPlace; actions: PlaceActions }) {
+  const regions = placesOf(doc).filter((p) => p.kind === 'region')
+  const zones = placesOf(doc).filter((p) => p.kind === 'zone' && p.parentId === place.id)
+  const members = new Set([place, ...zones].flatMap((p) => p.componentIds))
+  const names = doc.components.filter((c) => members.has(c.id)).map((c) => c.name)
+  const setNetwork = (patch: AalNetwork) => {
+    const next = Object.fromEntries(Object.entries({ ...doc.network, ...patch }).filter(([, v]) => v !== undefined))
+    actions.onNetwork(Object.keys(next).length > 0 ? next : null)
+  }
+  return (
+    <div data-testid="place-form">
+      <SectionLabel>{place.kind === 'region' ? 'Region' : 'Zone'}</SectionLabel>
+      <div style={{ height: 10 }} />
+      <TextField label="Name" value={place.name} onCommit={(name) => actions.onRename(place.id, name || place.name)} />
+      {place.kind === 'zone' && regions.length > 0 && (
+        <SelectField
+          label="Inside region"
+          value={regions.some((r) => r.id === place.parentId) ? place.parentId! : ''}
+          options={['', ...regions.map((r) => r.id)]}
+          labels={{ '': 'None', ...Object.fromEntries(regions.map((r) => [r.id, r.name])) }}
+          onChange={(id) => actions.onMove(place.id, id || null)}
+        />
+      )}
+      {place.kind === 'region' && (
+        <SelectField
+          label="Cloud"
+          value={place.cloud ?? ''}
+          options={['', ...CLOUDS]}
+          labels={{ '': `Same as the design (${doc.cloud ? CLOUD_NAMES[doc.cloud] : 'not decided'})`, ...CLOUD_NAMES }}
+          onChange={(value) => actions.onCloud((value || null) as Cloud | null, place.id)}
+        />
+      )}
+      <p style={{ margin: '0 0 16px', fontSize: 12, lineHeight: 1.5, color: 'var(--color-muted)' }}>
+        {names.length > 0 ? `Runs here: ${names.join(', ')}.` : 'Nothing runs here yet. Drag components into the box, or tick it on a component.'}
+      </p>
+      <SectionLabel>Extra time per call, there and back</SectionLabel>
+      <div style={{ height: 8 }} />
+      <NumberField label="Between zones of a region (ms)" value={doc.network?.betweenZonesMs} placeholder={String(NETWORK_DEFAULTS.betweenZonesMs)} onCommit={(v) => setNetwork({ betweenZonesMs: v })} />
+      <NumberField label="Between regions (ms)" value={doc.network?.betweenRegionsMs} placeholder={String(NETWORK_DEFAULTS.betweenRegionsMs)} onCommit={(v) => setNetwork({ betweenRegionsMs: v })} />
+      <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: 'var(--color-subtle)' }}>
+        For the whole design. Within a zone nothing is added. Regions far apart take longer: about 60 ms from one coast of the US to the other, 80 ms or more between continents.
+      </p>
     </div>
   )
 }
@@ -487,192 +621,4 @@ function IssuesPanel({
       )}
     </div>
   )
-}
-
-/* --------------------------------- Fields ---------------------------------- */
-
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        fontSize: 11,
-        textTransform: 'uppercase',
-        letterSpacing: 0.6,
-        color: 'var(--color-subtle)',
-      }}
-    >
-      {children}
-    </div>
-  )
-}
-
-function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div
-      style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        gap: 10,
-        padding: '6px 0',
-        fontSize: 12.5,
-        borderBottom: '1px solid var(--color-line)',
-      }}
-    >
-      <span style={{ color: 'var(--color-muted)' }}>{label}</span>
-      <span
-        style={{
-          color: 'var(--color-foreground)',
-          fontFamily: mono ? 'var(--font-mono)' : undefined,
-          fontSize: mono ? 11 : 12.5,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          maxWidth: 160,
-        }}
-      >
-        {value}
-      </span>
-    </div>
-  )
-}
-
-function TextField({
-  label,
-  value,
-  placeholder,
-  onCommit,
-}: {
-  label: string
-  value: string
-  placeholder?: string
-  onCommit: (value: string) => void
-}) {
-  return (
-    <label style={fieldStyle}>
-      <span style={fieldLabelStyle}>{label}</span>
-      <input
-        defaultValue={value}
-        key={value}
-        placeholder={placeholder}
-        onBlur={(e) => onCommit(e.target.value.trim())}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-        }}
-        style={inputStyle}
-      />
-    </label>
-  )
-}
-
-function TextAreaField({ label, value, placeholder, onCommit }: { label: string; value: string; placeholder: string; onCommit: (value: string) => void }) {
-  return (
-    <label style={fieldStyle}>
-      <span style={fieldLabelStyle}>{label}</span>
-      <textarea
-        defaultValue={value}
-        key={value}
-        rows={2}
-        placeholder={placeholder}
-        onBlur={(e) => {
-          if (e.target.value.trim() !== value) onCommit(e.target.value)
-        }}
-        style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.45, fieldSizing: 'content', minHeight: 50, maxHeight: 220 } as React.CSSProperties}
-      />
-    </label>
-  )
-}
-
-function NumberField({
-  label,
-  value,
-  placeholder = '—',
-  onCommit,
-}: {
-  label: string
-  value: number | undefined
-  placeholder?: string
-  onCommit: (value: number | undefined) => void
-}) {
-  return (
-    <label style={fieldStyle}>
-      <span style={fieldLabelStyle}>{label}</span>
-      <input
-        type="number"
-        min={0}
-        defaultValue={value ?? ''}
-        key={value ?? ''}
-        step="any"
-        placeholder={placeholder}
-        onBlur={(e) => {
-          const raw = e.target.value.trim()
-          if (raw === '') return onCommit(undefined)
-          const n = Number(raw)
-          onCommit(Number.isFinite(n) && n >= 0 ? n : undefined)
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-        }}
-        style={inputStyle}
-      />
-    </label>
-  )
-}
-
-function CheckField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
-  return (
-    <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 11, fontSize: 12, lineHeight: 1.4, color: 'var(--color-foreground)', cursor: 'pointer' }}>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} style={{ marginTop: 2, accentColor: 'var(--color-accent)' }} />
-      {label}
-    </label>
-  )
-}
-
-function SelectField({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string
-  value: string
-  options: readonly string[]
-  onChange: (value: string) => void
-}) {
-  return (
-    <label style={fieldStyle}>
-      <span style={fieldLabelStyle}>{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} style={inputStyle}>
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
-const fieldStyle: React.CSSProperties = {
-  display: 'block',
-  marginBottom: 11,
-}
-
-const fieldLabelStyle: React.CSSProperties = {
-  display: 'block',
-  fontSize: 11.5,
-  color: 'var(--color-muted)',
-  marginBottom: 4,
-}
-
-const inputStyle: React.CSSProperties = {
-  width: '100%',
-  padding: '7px 9px',
-  borderRadius: 7,
-  border: '1px solid var(--color-line)',
-  background: 'var(--color-surface)',
-  color: 'var(--color-foreground)',
-  fontSize: 12.5,
-  fontFamily: 'var(--font-sans)',
-  outline: 'none',
-  boxSizing: 'border-box',
 }

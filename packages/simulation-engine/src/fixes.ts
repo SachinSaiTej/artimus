@@ -12,10 +12,13 @@ import {
   type AalConnection,
   type AalDocument,
   type AalWorkload,
+  placements,
 } from '@artimus/aal-spec'
 import { autoscalingOf } from './autoscaling'
 import { estimateCost } from './cost'
 import type { Fault } from './faults'
+import { copiesLeft, lostPlaces } from './placement'
+import { withoutCopies } from './standby'
 import { simulateWorkload } from './simulate'
 import type { StochasticResult } from './stochastic'
 import { trafficOf } from './traffic'
@@ -94,6 +97,9 @@ function hotComponents(doc: AalDocument, workload: AalWorkload, result: Simulati
     simulateWorkload(doc, { ...workload, arrivalRatePerSec: workload.arrivalRatePerSec * peak }).components.map((m) => [m.componentId, m.arrivalRateRps - (m.retryRateRps ?? 0)]),
   )
   const flagged = new Set(result.summary.bottleneckIds)
+  const lost = lostPlaces(doc, faults)
+  const onStandby = new Set(withoutCopies(doc, lost).filter((g) => g.standby).map((g) => g.component.id))
+  const where = placements(doc)
   return doc.components
     .flatMap((component): (HotComponent & { load: number })[] => {
       const { capacityRps, replicas } = component.config
@@ -101,7 +107,10 @@ function hotComponents(doc: AalDocument, workload: AalWorkload, result: Simulati
       const scaling = autoscalingOf(component)
       const configured = typeof replicas === 'number' ? replicas : 1
       const copies = scaling ? scaling.max : configured
-      const left = faults.reduce((min, f) => (f.kind === 'capacity_degradation' && f.targetId === component.id ? Math.min(min, f.remainingFraction) : min), 1)
+      const places = scaling ? [] : (where.get(component.id) ?? [])
+      const remaining = onStandby.has(component.id) ? 1 : copiesLeft(configured, places, lost) / configured
+      if (remaining === 0) return []
+      const left = remaining * faults.reduce((min, f) => (f.kind === 'capacity_degradation' && f.targetId === component.id ? Math.min(min, f.remainingFraction) : min), 1)
       const perCopyRps = capacityRps / configured
       const demand = load.get(component.id) ?? 0
       const needed = Math.ceil(demand / (perCopyRps * left * TARGET_LOAD) - 1e-9)

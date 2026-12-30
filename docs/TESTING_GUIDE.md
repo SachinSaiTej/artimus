@@ -344,3 +344,114 @@ Use the sample design (**Load sample**) and open **Simulate**.
 **Unchanged**
 
 12. A design without any of this gives the same numbers as before. Challenges have neither request types nor suggested fixes.
+
+## Regions and zones
+
+Start with a new, empty design.
+
+**Drawing**
+
+1. Drag a **Region** onto the canvas, then two **Zones** into it. Drag a **Service** into the first zone: on the right, **Runs in** has that zone ticked.
+2. Drag the service into the other zone, then out of the region: the tick follows. ⌘Z takes back one move at a time.
+3. Drag the region by its name: everything in it moves along. Select a zone by its name and pull a corner to resize it.
+4. Rename a zone on the right. Delete a zone: what was in it stays, and now runs in the region.
+
+**Several zones**
+
+5. Put a service in a zone and tick the second zone too: it warns that there is only 1 replica. Enter 2 replicas: it says how many copies are in each, and the box shows **2 zones**.
+6. Click **Auto-layout**: components stay in their boxes. Save, reload, and export a PNG: the boxes are there.
+
+**Losing one**
+
+7. Connect a client to the service. Open **Simulate** with a rate that loads the service to about 40%. Under **Failures**, choose **Lose a zone** and add it: the zone turns red, and the load on the service doubles.
+8. Choose **Lose a region**: the service is **DOWN**.
+9. Choose **Stochastic**, remove the failures, and add **Lose a zone** starting at 20 for 15 seconds, with a rate that needs both zones. Run: the queue grows while the zone is gone and empties afterwards.
+10. Turn on **Autoscaling** for the service and run again: new copies start in the zone that is left.
+
+**Distance**
+
+11. Put a service in one region and its database in another. The end-to-end latency is 60 ms higher. Select a region by its name and change **Between regions**: the latency follows.
+
+**Unchanged**
+
+12. The sample design gives the same numbers as before. Challenges do not offer regions or zones.
+
+## Code insight
+
+**What a change affects**
+
+1. Open the sample project, click **catalog-service**, then **What does a change affect?**. The list has its own APIs first, then `POST /api/orders` of order-service, which calls it. What only receives a message later is listed below that. The rest of the picture is dimmed.
+2. Double-click **order-service**, go into **OrderService**, click `place(request)`, and choose **What does a change affect?**: you are back on the picture, with `POST /api/orders` in the list but not `GET /api/orders/{id}`.
+3. Open order-service, select **order-db**, and choose it again: the way to the database lights up. Click an API in the list to see its path. Esc lets go.
+4. In a design you drew yourself, select a database: the parts that lead to it are listed.
+
+**Compare with the code**
+
+5. Import `examples/from-code/shop.aal.json`, open it, and delete **orders-db**. With nothing selected, click **Compare with the code** and open the same file: orders-db is **Only in the code**, and nothing has changed yet.
+6. Click **Add to the design**: it is back with its connection, and the design matches. ⌘Z takes it back.
+7. Add a Cache and connect it to orders: it is **Only in the design**. Change the type of a connection: it is **Different**.
+
+**Design checks**
+
+8. Open the sample design (Load sample) and open **Design checks** at the bottom right. Click a line: it is selected on the diagram.
+9. Give **Orders DB** 2 replicas: its warning goes away.
+10. Dismiss a warning: it asks for a reason. Save and reload: it is still under **dismissed**, and **Bring back** restores it.
+11. Open a challenge: there are no design checks.
+
+## Whole-project simulation
+
+1. Open the sample project and click **Simulate**: 100 requests/s enter at `POST /api/orders`, and every service shows its load.
+2. Set the rate to 5000: order-service is **Overloaded**, and not all requests are handled. Set it back to 100.
+3. Under **How often each message is sent**, set `payment.failed` to 5: its number on the picture goes down to 5/s.
+4. Open a service with the arrow: its parts are listed, with * for default numbers.
+5. Take **inventory-service** down: orders are still accepted, `order.placed` piles up, and payment gets no traffic.
+6. Take **catalog-service** down too: every request fails, because an order needs the price.
+7. Click a service, then **Simulation**: your settings are still there. **Add traffic** adds a second API.
+8. Open order-service itself: nothing in it has changed.
+
+## Sharing and learning
+
+**Mermaid and C4**
+
+1. Open the sample design and choose **Export** → **Mermaid flowchart**. Paste the file into a GitHub comment preview or mermaid.live: it is the same design.
+2. Back on the dashboard, click **Import Mermaid** and paste the same text: 9 components, and every type is right. Create it.
+3. Import `flowchart LR; u((User)) --> o[Orders] --> r[(Redis)]`: Orders is listed first because its type is unclear. Change a type and create the design.
+4. Paste a `sequenceDiagram`: it says that only flowcharts can be imported.
+5. Choose **Export** → **C4 (Structurizr DSL)** and paste the file into the [Structurizr playground](https://playground.structurizr.com): it draws a context and a container view.
+
+**AAL text**
+
+6. Open a design and click **{ }** at the top. Change a name in the text: the diagram follows. ⌘Z outside the text takes it back.
+7. Delete a comma: the problem is shown, and the diagram stays as it was. **Back to the diagram's text** drops your change.
+8. Delete a component on the diagram: it disappears from the text.
+
+**Walkthroughs**
+
+9. On the dashboard, click **Walkthroughs** and do all three. Each step ticks itself off when you have done it.
+
+## Products and clouds
+
+**Products**
+
+1. In a new design, click the arrow next to **Message Queue** in the list: each product has a line on when to choose it. Drag **Kafka** onto the canvas: the box says Kafka.
+2. Search the list for "postgre" and drag **PostgreSQL** onto the canvas.
+3. Select the queue and click **Change** under **Product**: choose RabbitMQ, then "Not decided". Capacity and latency stay the same. ⌘Z works.
+
+**Clouds**
+
+4. Click an empty spot and set **Cloud** to AWS: the boxes show names such as Amazon RDS for PostgreSQL, with logos. Try Google Cloud and Azure.
+5. With Google Cloud chosen, give the queue the product RabbitMQ and select it: it says that Google Cloud has no service of its own for it.
+6. Click **Simulate**: the cost says that these are AWS prices.
+7. Export a PNG: the logos are in it.
+
+**Disaster recovery**
+
+8. Draw two regions and put a service and a database in the first. Connect a client to the service, and the service to the database. Give the second region another cloud: what you put there gets the names of that cloud.
+9. Select the database, tick **Standby copy in another region**, and enter 90 s for switching and 10 s for its data. Do the same for the service, with 30 s.
+10. Click **Simulate** and lose the first region. **Disaster recovery** says it is down for about 90 s and that the last 10 s of data are lost. The boxes say where they run now.
+11. Untick the standby copy of the database and lose the region again: requests fail until it is back.
+12. With both standby copies, switch to **Stochastic**, set the duration to 300 s, and lose the region from second 60 on: errors appear for about 90 s and then stop.
+
+**From code**
+
+13. Import a design read from code, such as `examples/from-code/`: databases and queues already show their products.

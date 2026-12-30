@@ -26,6 +26,19 @@ export interface ComponentConfig {
   monthlyCostUsd?: number
   /** AAL 1.3 — present = on; `{}` uses the defaults. */
   autoscaling?: AutoscalingConfig
+  /** AAL 1.5 — a copy in another region that takes over when the component's own region is lost. */
+  standby?: StandbyConfig
+  [key: string]: unknown
+}
+
+/** AAL 1.5 — `standbyOf` in the simulation engine fills the gaps. */
+export interface StandbyConfig {
+  /** A region the component does not run in. */
+  regionId: string
+  /** How long it takes until the standby copy works. */
+  switchSeconds?: number
+  /** How far behind its data is: what was written last is lost. */
+  lagSeconds?: number
   [key: string]: unknown
 }
 
@@ -44,6 +57,8 @@ export interface AalComponent {
   id: string
   /** Vendor-neutral type id (see catalogue). Unknown types are allowed (degrade). */
   type: string
+  /** AAL 1.5 — the real product, such as `kafka` (see products). Unknown ones are allowed. */
+  product?: string
   name: string
   position: Position
   config: ComponentConfig
@@ -97,7 +112,35 @@ export interface AalGroup {
   id: string
   name: string
   componentIds: string[]
+  /** AAL 1.4 — a place where copies run. Absent: a logical group, which nothing is drawn or simulated for. */
+  kind?: PlaceKind
+  /** AAL 1.4 — the region a zone is in. */
+  parentId?: string
+  /** AAL 1.5 — for a region on another cloud than the rest of the design. */
+  cloud?: Cloud
+  /** AAL 1.4 — top-left corner and size on the canvas. */
+  position?: Position
+  size?: Size
   metadata: Record<string, unknown>
+}
+
+/** AAL 1.5 */
+export const CLOUDS = ['aws', 'gcp', 'azure'] as const
+export type Cloud = (typeof CLOUDS)[number]
+
+/** AAL 1.4 */
+export const PLACE_KINDS = ['region', 'zone'] as const
+export type PlaceKind = (typeof PLACE_KINDS)[number]
+
+export interface Size {
+  width: number
+  height: number
+}
+
+/** AAL 1.4 — extra time a call takes there and back when it leaves its zone or region. */
+export interface AalNetwork {
+  betweenZonesMs?: number
+  betweenRegionsMs?: number
 }
 
 export interface AalWorkload {
@@ -163,5 +206,9 @@ export interface AalDocument {
   scenarios: AalScenario[]
   /** AAL 1.3 — absent or empty: every request uses every connection. */
   requestTypes?: AalRequestType[]
+  /** AAL 1.4 — absent: `NETWORK_DEFAULTS`. Only matters between regions and zones. */
+  network?: AalNetwork
+  /** AAL 1.5 — the cloud the design runs on; absent: not decided. */
+  cloud?: Cloud
   metadata: Record<string, unknown>
 }

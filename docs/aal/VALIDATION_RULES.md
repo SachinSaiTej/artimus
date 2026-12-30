@@ -17,7 +17,7 @@ blocks (so creative/in-progress designs aren't obstructed).
 | Code | Severity | Trigger | `entityIds` |
 |---|---|---|---|
 | `AAL_SCHEMA_INVALID` | error | Document fails structural (Zod) validation | `[]` (message names the path) |
-| `AAL_UNSUPPORTED_VERSION` | error | `aalVersion` is not a supported version (`1.0`, `1.1`, `1.2`, `1.3`) | `[]` |
+| `AAL_UNSUPPORTED_VERSION` | error | `aalVersion` is not a supported version (`1.0`, `1.1`, `1.2`, `1.3`, `1.4`, `1.5`) | `[]` |
 | `DUPLICATE_COMPONENT_ID` | error | Two components share an `id` | `[id]` |
 | `DUPLICATE_CONNECTION_ID` | error | Two connections share an `id` | `[id]` |
 | `DANGLING_CONNECTION_SOURCE` | error | `connection.from` is not a component id | `[connectionId, from]` |
@@ -29,6 +29,10 @@ blocks (so creative/in-progress designs aren't obstructed).
 | `ISOLATED_COMPONENT` | warning | A component has no connections (only checked when connections exist) | `[componentId]` |
 | `INGEST_STALE` | warning | A component or connection has `metadata.ingest.stale = true`: re-ingest no longer found it in the source. Never deleted automatically | `[componentId]` or `[connectionId]` |
 | `DANGLING_GROUP_MEMBER` | warning | A group references a missing component | `[groupId, componentId]` |
+| `DUPLICATE_PLACE_ID` | error | A region or zone has the id of another one, or of a component | `[groupId]` |
+| `PLACE_BAD_PARENT` | warning | A zone's `parentId` is not a region, or a region has one | `[groupId]` |
+| `FEWER_COPIES_THAN_PLACES` | warning | A component is in more zones or regions than it has replicas | `[componentId]` |
+| `STANDBY_BAD_REGION` | warning | A standby copy does nothing: its region does not exist, the component already runs there, or the component is in no region | `[componentId]` |
 
 ## Design notes
 

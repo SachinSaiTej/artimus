@@ -34,7 +34,7 @@ import { ScenarioRunsPanel } from './ScenarioRunsPanel'
 import type { LoadSweep } from './sweep'
 import { FixCard } from './FixCard'
 import type { FixSearchRun } from './try-fixes'
-import type { TrafficPattern, TrafficShape } from '@artimus/aal-spec'
+import type { PlaceKind, TrafficPattern, TrafficShape } from '@artimus/aal-spec'
 import type { SimulationRun } from '../persistence/repository'
 
 export type SimEngine = 'analytical' | 'stochastic'
@@ -73,6 +73,7 @@ export function SimulatePanel({
   rate,
   components,
   connections,
+  places,
   result,
   baseline,
   comparisonLabel,
@@ -81,6 +82,8 @@ export function SimulatePanel({
   evidence,
   availability,
   cost,
+  otherClouds,
+  recovery,
   faults,
   labelFor,
   onEntryChange,
@@ -122,6 +125,7 @@ export function SimulatePanel({
   rate: number
   components: { id: string; name: string }[]
   connections: { id: string; label: string }[]
+  places: { id: string; name: string; kind: PlaceKind }[]
   result: SimulationResult | null
   baseline: SimulationResult | null
   comparisonLabel: string
@@ -133,6 +137,9 @@ export function SimulatePanel({
   availability: AvailabilityReport | null
   /** Estimated monthly cost at the current rate. */
   cost: CostReport | null
+  otherClouds: string[]
+  /** What losing a zone or region means; empty without such a failure. */
+  recovery: React.ReactNode
   faults: Fault[]
   labelFor: (id: string) => string
   onEntryChange: (id: string) => void
@@ -329,12 +336,15 @@ export function SimulatePanel({
         faults={faults}
         components={components}
         connections={connections}
+        places={places}
         labelFor={labelFor}
         timed={isStochastic}
         onAdd={onAddFault}
         onRemove={onRemoveFault}
         onClear={onClearFaults}
       />
+
+      {recovery}
 
       {/* Results */}
       <div style={{ padding: 14, borderBottom: '1px solid var(--color-line)' }}>
@@ -349,7 +359,7 @@ export function SimulatePanel({
               onFocusEntity={onFocusEntity}
               fixes={fixes}
             />
-            {stochastic.result && cost && <CostCard report={cost} onFocusEntity={onFocusEntity} />}
+            {stochastic.result && cost && <CostCard report={cost} otherClouds={otherClouds} onFocusEntity={onFocusEntity} />}
           </>
         ) : !result ? (
           <div style={{ fontSize: 12.5, color: 'var(--color-subtle)' }}>
@@ -362,7 +372,7 @@ export function SimulatePanel({
             {fixes && needsFix(result) && <FixCard key={resultKey(result)} {...fixes} latencyLabel="Slowest path" />}
             {result.requestTypes && <TypeResults types={result.requestTypes} />}
             {availability && <AvailabilityCard report={availability} onFocusEntity={onFocusEntity} />}
-            {cost && <CostCard report={cost} onFocusEntity={onFocusEntity} />}
+            {cost && <CostCard report={cost} otherClouds={otherClouds} onFocusEntity={onFocusEntity} />}
             {sweep && sweep.points.length > 1 && (
               <div style={{ margin: '14px 0' }}>
                 <SweepChart sweep={sweep} currentRate={rate} />

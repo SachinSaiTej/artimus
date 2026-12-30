@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { createEmptyAalDocument, parseAalDocument, type AalComponent, type AalConnection, type AalDocument } from '@artimus/aal-spec'
-import { computeLayout, layoutDocument, DEFAULT_NODE_SIZE } from '../src/index'
+import { computeLayout, computeLayoutWithBoxes, layoutDocument, DEFAULT_NODE_SIZE } from '../src/index'
 
 const comp = (id: string): AalComponent => ({ id, type: 'service', name: id, position: { x: 0, y: 0 }, config: {}, metadata: {} })
 const conn = (from: string, to: string): AalConnection => ({ id: `${from}-${to}`, from, to, type: 'synchronous', config: {}, metadata: {} })
@@ -65,5 +65,23 @@ describe('layoutDocument', () => {
     expect(laidOut.components.map((c) => c.id)).toEqual(parsed.document.components.map((c) => c.id))
     const ps = laidOut.components.map((c) => c.position)
     for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) expect(overlaps(ps[i]!, ps[j]!)).toBe(false)
+  })
+})
+
+describe('computeLayoutWithBoxes', () => {
+  it('draws boxes around what is in them, zones inside their region', async () => {
+    const d = doc([comp('user'), comp('api'), comp('db'), comp('other')], [conn('user', 'api'), conn('api', 'db'), conn('db', 'other')])
+    const boxes = [{ id: 'eu', componentIds: ['db'] }, { id: 'a', parentId: 'eu', componentIds: ['api'] }, { id: 'empty', componentIds: [] }]
+    const r = await computeLayoutWithBoxes(d, boxes)
+    const rect = (id: string) => (r.boxes[id] ? { ...r.boxes[id]!.position, ...r.boxes[id]!.size } : { ...r.positions[id]!, ...DEFAULT_NODE_SIZE })
+    const inside = (id: string, box: string) => {
+      const [i, o] = [rect(id), rect(box)]
+      return i.x >= o.x && i.y >= o.y && i.x + i.width <= o.x + o.width && i.y + i.height <= o.y + o.height
+    }
+    expect([inside('api', 'a'), inside('a', 'eu'), inside('db', 'eu'), inside('db', 'a'), inside('user', 'eu'), inside('other', 'eu')]).toEqual([true, true, true, false, false, false])
+    expect(rect('empty').width).toBeGreaterThan(100)
+    const near = await computeLayoutWithBoxes(doc([comp('a'), comp('b')], [conn('a', 'b')]), [{ id: 'eu', componentIds: ['a', 'b'] }])
+    expect(near.positions.b!.x - near.positions.a!.x).toBe(DEFAULT_NODE_SIZE.width + 90)
+    expect((await computeLayoutWithBoxes(d, [])).positions).toEqual(await computeLayout(d))
   })
 })
