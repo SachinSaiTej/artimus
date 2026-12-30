@@ -11,6 +11,7 @@
  */
 import { z } from 'zod'
 import { CONNECTION_TYPES } from './catalogue'
+import { TRAFFIC_SHAPES } from './types'
 
 const metadataSchema = z.record(z.string(), z.unknown()).default({})
 
@@ -30,6 +31,20 @@ const componentConfigSchema = z
     queueCapacity: z.number().int().nonnegative().optional(),
     /** AAL 1.2 — replaces the built-in price estimate for the whole component. */
     monthlyCostUsd: z.number().nonnegative().optional(),
+    /** AAL 1.3 — add and remove copies with the load. Present = on; `{}` uses the defaults. */
+    autoscaling: z
+      .object({
+        minReplicas: z.number().int().min(1).optional(),
+        maxReplicas: z.number().int().min(1).optional(),
+        /** Load that adds a copy, 0–1. */
+        targetUtilization: z.number().positive().max(1).optional(),
+        startupSeconds: z.number().nonnegative().optional(),
+      })
+      .catchall(z.unknown())
+      .refine((a) => a.minReplicas === undefined || a.maxReplicas === undefined || a.minReplicas <= a.maxReplicas, {
+        message: 'minReplicas must not be more than maxReplicas',
+      })
+      .optional(),
   })
   .catchall(z.unknown())
   .default({})
@@ -97,6 +112,21 @@ const groupSchema = z.object({
 const workloadSchema = z.object({
   entryComponentId: z.string().min(1),
   arrivalRatePerSec: z.number().nonnegative(),
+  /** AAL 1.3 — how the rate changes over the run (stochastic mode); absent = steady. */
+  traffic: z
+    .object({
+      shape: z.enum(TRAFFIC_SHAPES),
+      peakMultiplier: z.number().min(1).max(100).optional(),
+    })
+    .optional(),
+})
+
+/** AAL 1.3 — one kind of request and the connections it uses. */
+const requestTypeSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  share: z.number().nonnegative(),
+  connectionIds: z.array(z.string()).default([]),
 })
 
 const faultSchema = z
@@ -128,5 +158,6 @@ export const aalDocumentSchema = z.object({
   connections: z.array(connectionSchema).default([]),
   groups: z.array(groupSchema).default([]),
   scenarios: z.array(scenarioSchema).default([]),
+  requestTypes: z.array(requestTypeSchema).optional(),
   metadata: metadataSchema,
 })

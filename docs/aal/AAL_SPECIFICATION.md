@@ -15,7 +15,7 @@ layout styling. Any renderer or provider mapping sits on top of it.
 ## Serialization & versioning
 
 - Canonical serialization is **JSON** (YAML deferred until JSON stabilizes).
-- Every document carries `aalVersion` (current: **`"1.2"`**; supported: `1.0`, `1.1`, `1.2`).
+- Every document carries `aalVersion` (current: **`"1.3"`**; supported: `1.0`, `1.1`, `1.2`, `1.3`).
 - **Unknown-field policy:** unknown keys inside `config` and `metadata` are
   **preserved**, not rejected — documents are forward-compatible.
 - **Unsupported version policy:** a document with an unknown `aalVersion` parses
@@ -34,6 +34,7 @@ layout styling. Any renderer or provider mapping sits on top of it.
 | 1.0 | 2026-12-06 | Initial AAL. |
 | 1.1 | 2026-12-25 | Optional component `config.replicas` (int ≥ 1; availability only — `capacityRps` stays the total), `config.availability` (0–1 per replica; default from the catalogue type), `config.queueCapacity` (int ≥ 0; stochastic mode drops beyond it). Optional fault `startSeconds` (≥ 0) and `durationSeconds` (> 0) for temporal faults/recovery in stochastic mode. |
 | 1.2 | 2026-12-29 | Optional connection `config.retryBackoffMs` (≥ 0), `config.optional` (boolean), `config.circuitBreaker` (`failureThreshold` 0–1, `windowSeconds`, `minimumCalls`, `openSeconds`; `{}` = on with defaults). Optional component `config.monthlyCostUsd` (≥ 0). `retries` and `timeoutMs` now affect both simulation modes. |
+| 1.3 | 2026-12-30 | Optional document `requestTypes` (`id`, `name`, `share` ≥ 0, `connectionIds`). Optional workload `traffic` (`shape`: `steady`, `spike`, or `day`; `peakMultiplier` 1–100). Optional component `config.autoscaling` (`minReplicas` and `maxReplicas` ≥ 1, `targetUtilization` 0–1, `startupSeconds` ≥ 0; `{}` = on with defaults). |
 
 - **Round-trip guarantee:** `parse(serialize(doc))` yields a document deep-equal
   to `doc`. Export → import never loses information (covered by tests).
@@ -48,6 +49,7 @@ layout styling. Any renderer or provider mapping sits on top of it.
   "connections": [ /* AalConnection[] */ ],
   "groups":      [ /* AalGroup[]  (optional) */ ],
   "scenarios":   [ /* AalScenario[] (optional) */ ],
+  "requestTypes": [ /* AalRequestType[] (optional) */ ],
   "metadata":    { /* open; `flows` (API paths) and `codeMap` (classes, methods, calls) are written by ingest, see docs/ingest/INGEST.md */ }
 }
 ```
@@ -107,6 +109,16 @@ Logical grouping of components (e.g. a bounded context or deployment boundary).
 | `componentIds` | string[] | | `[]` |
 | `metadata` | object | | `{}` |
 
+### `requestType` (`AalRequestType`, optional)
+One kind of request and its own path. Without any, every request uses every connection.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `id` | string | ✓ | unique within the document |
+| `name` | string | ✓ | such as "Place order" |
+| `share` | number ≥ 0 | ✓ | a weight among all types |
+| `connectionIds` | string[] | | the connections it uses; removing a connection removes it here |
+
 ### `scenario` (`AalScenario`, optional)
 A simulation run configuration, kept **separate** from the architecture topology.
 
@@ -114,7 +126,7 @@ A simulation run configuration, kept **separate** from the architecture topology
 |---|---|---|---|---|
 | `id` | string | ✓ | | |
 | `name` | string | ✓ | | |
-| `workload` | `{entryComponentId, arrivalRatePerSec}` | | | entry component must exist |
+| `workload` | `{entryComponentId, arrivalRatePerSec, traffic?}` | | | entry component must exist; `traffic` is `{shape, peakMultiplier?}` |
 | `durationSeconds` | number > 0 | | | |
 | `seed` | integer | | | fixed seed → reproducible runs |
 | `faults` | array | | `[]` | shape intentionally open in v1; concrete fault catalogue is in the simulation engine |

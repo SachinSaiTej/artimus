@@ -7,6 +7,7 @@ const KIND_LABEL: Record<DiffEntityRef['kind'], string> = {
   component: 'Component',
   connection: 'Connection',
   group: 'Group',
+  requestType: 'Request type',
   scenario: 'Scenario',
 }
 

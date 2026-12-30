@@ -34,10 +34,12 @@ export function estimateRetries(
   order: readonly string[],
   backEdges: ReadonlySet<string>,
   metricsAt: (component: AalComponent, tries: ReadonlyMap<string, number>) => ComponentMetrics,
+  /** Part of the requests at the caller that use a connection, 0–1. Below 1 only with request types. */
+  usage: (edge: SimEdge) => number = () => 1,
 ): Map<string, EdgeRetryEstimate> {
   const estimates = new Map<string, EdgeRetryEstimate>()
   const tries = new Map<string, number>()
-  const forward = (id: string): SimEdge[] => (graph.outgoing.get(id) ?? []).filter((e) => e.type === 'synchronous' && !backEdges.has(e.id))
+  const forward = (id: string): SimEdge[] => (graph.outgoing.get(id) ?? []).filter((e) => e.type === 'synchronous' && !backEdges.has(e.id) && usage(e) > 0)
 
   for (let round = 0; round < MAX_ROUNDS; round++) {
     let change = 0
@@ -58,7 +60,7 @@ export function estimateRetries(
         const late = edge.timeoutMs === undefined ? 0 : target.timeMs === Infinity ? 1 : target.timeMs === 0 ? 0 : Math.exp(-edge.timeoutMs / target.timeMs)
         const failureChance = 1 - (1 - late) * (1 - target.failure)
         const previous = estimates.get(edge.id)
-        const callRate = m.arrivalRateRps * edge.callsPerRequest
+        const callRate = m.arrivalRateRps * edge.callsPerRequest * usage(edge)
         const breakerTrips = previous?.breakerTrips || (edge.breaker !== undefined && failureChance >= edge.breaker.failureThreshold && callRate * edge.breaker.windowSeconds >= edge.breaker.minimumCalls)
         let expected = 0
         for (let i = 0; i <= (breakerTrips ? 0 : edge.retries); i++) expected += failureChance ** i
@@ -67,7 +69,7 @@ export function estimateRetries(
         change = Math.max(change, Math.abs(next - (previous?.tries ?? 1)))
         estimates.set(edge.id, { connectionId: edge.id, tries: next, failureChance, breakerTrips })
         tries.set(edge.id, next)
-        if (!edge.optional) success *= 1 - failureChance ** (breakerTrips ? 1 : edge.retries + 1)
+        if (!edge.optional) success *= 1 - usage(edge) * failureChance ** (breakerTrips ? 1 : edge.retries + 1)
         slowest = Math.max(slowest, Math.min(target.timeMs, edge.timeoutMs ?? Infinity))
       }
       answer.set(id, { timeMs: ownTime + slowest, failure: 1 - success })

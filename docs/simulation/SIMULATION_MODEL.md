@@ -51,10 +51,11 @@ one is clamped to what its bottleneck admits.
 ## Assumptions
 
 - **Steady state / open model.** Rates are averages; we don't model warm-up,
-  bursts, or closed-loop feedback.
+  bursts, or closed-loop feedback. Changing traffic needs stochastic mode.
 - **M/M/1 per station.** Poisson arrivals + exponential service, single server.
   Real components with parallelism or different service distributions will differ.
-- **One call per edge per request** unless `callsPerRequest` says otherwise.
+- **One call per edge per request** unless `callsPerRequest` says otherwise. Request types
+  (below) limit which edges a request follows at all.
 - **Independent stations.** No shared resources or contention across components.
 
 ## Limitations (today)
@@ -136,7 +137,8 @@ six challenges are data in `apps/web/src/challenges/challenges.ts`.
   seconds (shorter for very busy designs) with fixed seeds. The worst run counts.
 - **Calculated:** no overloaded component, availability, and cost, as described above.
 - **Fixed:** processing latency, availability, and prices come from the catalogue;
-  values in the document are ignored, and a cleared capacity means the default.
+  values in the document are ignored, and a cleared capacity means the default. Request types
+  and autoscaling are left out.
 - **Hit rate:** at most 90% for a cache or CDN, read from `callsPerRequest` behind it.
 - **Required parts** must be reached by a minimum share of the incoming requests. Where
   the user's answer depends on the part, only synchronous, non-optional calls count.
@@ -152,7 +154,7 @@ press **Run**, because a run takes up to ~2 s. Engine entry point:
 
 | Aspect | Rule |
 |---|---|
-| Arrivals | Poisson at the entry, rate = workload arrival rate |
+| Arrivals | Poisson at the entry, rate = workload arrival rate, changing over the run if `traffic` says so |
 | Station | Capped component = M/M/c: `c = max(1, round(capacityRps × S/1000))` workers, exponential service with mean `c / capacityRps`, so total capacity is exactly `capacityRps` (mean ≈ S). Uncapped = pure delay with mean S |
 | Queue | FIFO. `queueCapacity` bounds the waiting line; arrivals beyond it are **dropped** (request fails). Unset = unbounded |
 | Fan-out | After its own service a request calls each dependency. `callsPerRequest` is sampled: 2.3 ⇒ 2 calls plus a 3rd with probability 0.3; 0.05 ⇒ a call 5% of the time |
@@ -185,6 +187,60 @@ overlay works unchanged.
   - analytical reports ∞ latency at ρ ≥ 1;
   - stochastic shows a queue growing for the length of the run (unbounded), or
     drops plus errors (bounded).
+
+## Request types, changing traffic, and autoscaling (AAL 1.3)
+
+A design that uses none of these gives exactly the results it gave before they existed.
+
+### Request types
+
+`requestTypes` on the document: each has a name, a `share` (a weight; 90 and 10 mean 90% and 10%), and
+the `connectionIds` it uses. Without types, every request uses every connection.
+
+- **Analytical:** each type's part of the rate follows its own connections, and the loads are added up per component. Throughput is worked out per type, from the bottlenecks on its own path, and added up. End-to-end latency is that of the slowest type.
+- **Stochastic:** each arriving request is given a type at random by share. Everything it causes, asynchronous work included, follows that type's connections.
+- A type counts as a path of its own, so two types that cross in opposite directions are not a cycle.
+- Types with share 0 are left out. `REQUEST_TYPE_STOPS_AT_ENTRY` warns when a type uses no connection that starts where traffic enters.
+- Availability counts every component on any synchronous path, whichever types use it.
+
+### Changing traffic (stochastic mode only)
+
+`workload.traffic`: a `shape` and a `peakMultiplier` (default 3). `arrivalRatePerSec` is the quiet rate.
+
+| Shape | Rate over the run |
+|---|---|
+| `steady` | Constant |
+| `spike` | The middle third of the run is at the peak, from one moment to the next |
+| `day` | Rises to the peak at the middle of the run and falls again: `1 + (peak − 1) × sin²(π × progress)` |
+
+Arrivals stay random (Poisson) around that rate. Averages over such a run hide the busy part, so a
+component's status and colour come from its **busiest 5 seconds**.
+
+### Autoscaling
+
+`config.autoscaling` on a component: `minReplicas`, `maxReplicas`, `targetUtilization`, `startupSeconds`.
+`{}` = from the configured replicas up to 4 times as many, 0.7, and 30 seconds.
+
+- `capacityRps` belongs to the configured `replicas`, so one copy handles `capacityRps ÷ replicas`.
+- **Stochastic:** every 5 seconds, wanted copies = running copies × load ÷ target load, rounded up (the rule Kubernetes uses; within 10% of the target nothing changes). New copies work after `startupSeconds`. Copies are removed only when none of the last 30 seconds needed them, and running work is finished first.
+- **Analytical:** the number of copies it settles at for the given rate.
+- **Cost:** the copies needed at the average rate, a third of the simulated one, as for prices by request. **Availability** counts the minimum copies.
+
+### How do I fix this?
+
+`possibleFixes` proposes changes by fixed rules, each one is simulated with the same traffic, seed, and
+failures, and `rankFixes` shows at most three that clearly helped: over 1 percentage point more requests
+answered, or latency at least 10% lower.
+
+| Proposed | When |
+|---|---|
+| More copies, sized for 70% load | A component is at 80% load or more. Also all of them together when there are several |
+| Autoscaling | The same, with changing traffic |
+| A cache in front | The component stores data and a service calls it directly. Assumes 80% of requests are found in the cache |
+| No retries, a circuit breaker, carrying on without the answer | More than 5% of the calls on a connection fail. Databases and object storage are never made optional |
+
+They change what the simulator knows about, which is not everything: a cache may serve old data, and
+copies of a database do not help writes. That is why each one says what it assumes.
 
 ## Retries, circuit breakers, and optional dependencies (AAL 1.2)
 

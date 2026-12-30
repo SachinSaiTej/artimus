@@ -42,12 +42,13 @@ not array index, so an issue keeps its identity when other entities are added/re
 | `addComponent` | `component` | Build with `createComponent(type, position, id, existingNames)`. |
 | `updateComponent` | `id`, `patch: { name?, type?, config?, metadata? }` | |
 | `moveComponent` | `id`, `position` | The editor keeps live positions in the canvas and folds them in on save/undo/export; ingestion/AI use this. |
-| `removeComponent` | `id` | Cascades: its connections and group memberships. Rejected if a scenario enters traffic there. |
+| `removeComponent` | `id` | Cascades: its connections (from request types too) and group memberships. Rejected if a scenario enters traffic there. |
 | `duplicateComponents` | `items: [{ sourceId, newId }]` | Unique names (`Service 2`), offset by `DUPLICATE_OFFSET`; connections not copied. |
 | `connect` | `connection` | Endpoints must exist. |
 | `updateConnection` | `id`, `patch: { type?, protocol?, config?, metadata? }` | |
 | `disconnect` | `id` | |
 | `addScenario` / `updateScenario` / `removeScenario` | `scenario` / `id, patch` / `id` | |
+| `setRequestTypes` | `requestTypes: AalRequestType[]` | Replaces the whole list; empty removes it. |
 | `updateSystem` | `patch: { name?, description? }` | |
 | `batch` | `commands: AalCommand[]` | Applied in order; only the **final** state is checked, so intermediate inconsistency (connect-before-add) is fine. Nestable. |
 

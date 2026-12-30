@@ -7,9 +7,11 @@
  *    is assumed to handle (the catalogue's default capacity).
  *  - By request: monthly requests × a price per million. The simulated rate is taken
  *    as the peak; the monthly average is assumed to be a third of it.
+ * With autoscaling, the copies needed at that average rate are paid for.
  * Storage size and data transfer are not included.
  */
 import { getComponentTypeDef, type AalComponent, type AalDocument, type AalWorkload } from '@artimus/aal-spec'
+import { autoscalingOf, settledCopies } from './autoscaling'
 import { simulateWorkload } from './simulate'
 
 /** AWS public price list, US East (N. Virginia), on demand, rounded. */
@@ -84,6 +86,13 @@ function instancesOf(component: AalComponent, price: PriceEntry): number {
   return Math.max(wanted, Math.ceil(capacityRps / perInstance))
 }
 
+function instancesAt(component: AalComponent, price: PriceEntry, averageRps: number): number {
+  const scaling = autoscalingOf(component)
+  if (!scaling) return instancesOf(component, price)
+  const oneCopy = { ...component, config: { ...component.config, replicas: 1, capacityRps: scaling.perCopyRps } }
+  return settledCopies(scaling, averageRps) * instancesOf(oneCopy, price)
+}
+
 export function componentCost(component: AalComponent, peakRps: number): ComponentCost {
   const base = { componentId: component.id, name: component.name, type: component.type }
   const entered = component.config.monthlyCostUsd
@@ -97,7 +106,7 @@ export function componentCost(component: AalComponent, peakRps: number): Compone
   const latencyMs = component.config.processingLatencyMs ?? def?.defaultConfig.processingLatencyMs ?? 0
   const perMillion = (price.perMillionRequests ?? 0) + (price.perMillionRequestsPerMs ?? 0) * latencyMs
   const millions = peakRps * AVERAGE_TO_PEAK * MILLIONS_PER_MONTH_PER_RPS
-  const instances = price.perInstance === undefined ? undefined : instancesOf(component, price)
+  const instances = price.perInstance === undefined ? undefined : instancesAt(component, price, peakRps * AVERAGE_TO_PEAK)
   return {
     ...base,
     monthlyUsd: (instances ?? 0) * (price.perInstance ?? 0) + millions * perMillion,

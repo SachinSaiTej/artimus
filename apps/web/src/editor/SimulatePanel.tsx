@@ -16,11 +16,15 @@ import {
   type CostReport,
   type Fault,
   type MetricKey,
+  type RequestTypeMetrics,
   type SimulationResult,
   type StochasticComponentMetrics,
   type StochasticResult,
+  type Fix,
+  DEFAULT_PEAK_MULTIPLIER,
+  needsFix,
 } from '@artimus/simulation-engine'
-import { STATUS_COLOR, formatUtilization } from './sim-view'
+import { STATUS_COLOR, formatUtilization, judgedUtilization } from './sim-view'
 import { CostCard } from './CostCard'
 import { SweepChart } from './SweepChart'
 import { TimeSeriesChart, type ShadedWindow } from './TimeSeriesChart'
@@ -28,6 +32,9 @@ import { describeFault } from './fault-view'
 import { FaultsEditor } from './FaultsEditor'
 import { ScenarioRunsPanel } from './ScenarioRunsPanel'
 import type { LoadSweep } from './sweep'
+import { FixCard } from './FixCard'
+import type { FixSearchRun } from './try-fixes'
+import type { TrafficPattern, TrafficShape } from '@artimus/aal-spec'
 import type { SimulationRun } from '../persistence/repository'
 
 export type SimEngine = 'analytical' | 'stochastic'
@@ -43,7 +50,11 @@ export interface StochasticPanelState {
   durationSeconds: number
   onSeedChange: (seed: number) => void
   onDurationChange: (seconds: number) => void
+  traffic: TrafficPattern
+  onTrafficChange: (traffic: TrafficPattern) => void
 }
+
+const TRAFFIC_LABELS: Record<TrafficShape, string> = { steady: 'Steady', spike: 'Sudden spike', day: 'A day: quiet, busy, quiet' }
 
 function fmt(n: number | null, unit = ''): string {
   if (n === null) return '∞'
@@ -95,7 +106,13 @@ export function SimulatePanel({
   onEngineChange,
   stochastic,
   readOnly = false,
+  requestTypes,
+  fixes,
 }: {
+  /** The request type editor. */
+  requestTypes: React.ReactNode
+  /** Absent in a challenge: finding the fix is the exercise. */
+  fixes?: { onFind: () => FixSearchRun | null; onApply?: (fix: Fix) => void }
   engine: SimEngine
   onEngineChange: (engine: SimEngine) => void
   /** A shared design: simulate freely, save nothing. */
@@ -228,6 +245,34 @@ export function SimulatePanel({
 
         {isStochastic && (
           <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+            <label style={{ flex: 1, minWidth: 0 }}>
+              <span style={labelStyle}>Traffic</span>
+              <select aria-label="Traffic shape" value={stochastic.traffic.shape} onChange={(e) => stochastic.onTrafficChange({ ...stochastic.traffic, shape: e.target.value as TrafficShape })} style={inputStyle}>
+                {(Object.keys(TRAFFIC_LABELS) as TrafficShape[]).map((shape) => (
+                  <option key={shape} value={shape}>
+                    {TRAFFIC_LABELS[shape]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {stochastic.traffic.shape !== 'steady' && (
+              <label style={{ width: 96 }} title="The arrival rate above is the quiet one">
+                <span style={labelStyle}>Peak (times)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  step={0.5}
+                  value={stochastic.traffic.peakMultiplier ?? DEFAULT_PEAK_MULTIPLIER}
+                  onChange={(e) => stochastic.onTrafficChange({ ...stochastic.traffic, peakMultiplier: Math.min(100, Math.max(1, Number(e.target.value) || 1)) })}
+                  style={inputStyle}
+                />
+              </label>
+            )}
+          </div>
+        )}
+        {isStochastic && (
+          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
             <label style={{ flex: 1 }}>
               <span style={labelStyle}>Duration (s)</span>
               <input
@@ -278,6 +323,8 @@ export function SimulatePanel({
         </div>
       </div>
 
+      {requestTypes}
+
       <FaultsEditor
         faults={faults}
         components={components}
@@ -300,6 +347,7 @@ export function SimulatePanel({
               selected={selected as StochasticComponentMetrics | null}
               selectedComponentId={selectedComponentId}
               onFocusEntity={onFocusEntity}
+              fixes={fixes}
             />
             {stochastic.result && cost && <CostCard report={cost} onFocusEntity={onFocusEntity} />}
           </>
@@ -311,6 +359,8 @@ export function SimulatePanel({
           <>
             {selected && <DrillDown metrics={selected} evidence={evidence} />}
             <Summary result={result} baseline={baseline} comparisonLabel={comparisonLabel} />
+            {fixes && needsFix(result) && <FixCard key={resultKey(result)} {...fixes} latencyLabel="Slowest path" />}
+            {result.requestTypes && <TypeResults types={result.requestTypes} />}
             {availability && <AvailabilityCard report={availability} onFocusEntity={onFocusEntity} />}
             {cost && <CostCard report={cost} onFocusEntity={onFocusEntity} />}
             {sweep && sweep.points.length > 1 && (
@@ -371,6 +421,44 @@ export function SimulatePanel({
           : 'λ=arrival, μ=capacity, ρ=utilization, Rc=response time. Steady-state M/M/1 approximation — a design aid, not a production prediction.'}
       </div>
     </aside>
+  )
+}
+
+const resultKeys = new WeakMap<SimulationResult, number>()
+let nextResultKey = 0
+/** A new result starts the search for fixes over. */
+function resultKey(result: SimulationResult): number {
+  if (!resultKeys.has(result)) resultKeys.set(result, nextResultKey++)
+  return resultKeys.get(result)!
+}
+
+function TypeResults({ types }: { types: RequestTypeMetrics[] }) {
+  const measured = types.some((t) => t.errorRate !== undefined)
+  const cell: React.CSSProperties = { textAlign: 'right', padding: '4px 0 4px 8px', whiteSpace: 'nowrap', verticalAlign: 'top' }
+  return (
+    <table data-testid="type-results" style={{ width: '100%', borderCollapse: 'collapse', margin: '14px 0', fontSize: 11.5 }}>
+      <thead>
+        <tr style={{ color: 'var(--color-subtle)' }}>
+          <th style={{ textAlign: 'left', fontWeight: 400 }}>Request type</th>
+          <th style={{ ...cell, fontWeight: 400 }}>Answered</th>
+          <th style={{ ...cell, fontWeight: 400 }}>{measured ? 'p95' : 'Latency'}</th>
+          {measured && <th style={{ ...cell, fontWeight: 400 }}>Errors</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {types.map((t) => {
+          const latency = measured ? t.p95Ms ?? null : t.endToEndLatencyMs
+          return (
+            <tr key={t.typeId} style={{ borderTop: '1px solid var(--color-line)' }}>
+              <th scope="row" style={{ textAlign: 'left', fontWeight: 600, padding: '4px 0', overflowWrap: 'anywhere' }}>{t.name}</th>
+              <td style={cell}>{fmt(t.throughputRps, ' rps')}</td>
+              <td style={{ ...cell, color: latency === null ? '#f87171' : undefined }}>{latency === null && measured ? '—' : fmt(latency, ' ms')}</td>
+              {measured && <td style={{ ...cell, color: t.errorRate ? '#f87171' : undefined }}>{pct(t.errorRate ?? 0)}</td>}
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }
 
@@ -492,6 +580,7 @@ function DrillDown({ metrics, evidence }: { metrics: ComponentMetrics; evidence:
       <Metric metric="arrivalRateRps" label="Arrival (λ)" value={fmt(metrics.arrivalRateRps, ' rps')} delta={null} />
       <Metric metric="serviceRateRps" label="Capacity (μ)" value={metrics.serviceRateRps === null ? '— (uncapped)' : fmt(metrics.serviceRateRps, ' rps')} delta={null} />
       <Metric metric="utilization" label="Utilization (ρ)" value={formatUtilization(metrics.utilization)} delta={null} />
+      {metrics.copies && <Metric label="Copies (autoscaling)" value={String(metrics.copies.max)} delta={null} />}
       <Metric metric="waitTimeMs" label="Wait (Wq)" value={fmt(metrics.waitTimeMs, ' ms')} delta={null} />
       <Metric metric="responseTimeMs" label="Response (Rc)" value={fmt(metrics.responseTimeMs, ' ms')} delta={null} />
       {evidence && <Evidence evidence={evidence} />}
@@ -543,7 +632,7 @@ function ComponentList({
   const bottlenecks = new Set(result.summary.bottleneckIds)
   return (
     <div style={{ marginTop: 12 }}>
-      <div style={{ ...labelStyle, marginBottom: 6 }}>Components</div>
+      <div style={{ ...labelStyle, marginBottom: 6 }}>{result.components.some((c) => 'peakUtilization' in c) ? 'Components, load in their busiest 5 seconds' : 'Components'}</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         {result.components.map((c) => (
           <button
@@ -586,7 +675,7 @@ function ComponentList({
                       : 'var(--color-muted)',
               }}
             >
-              ρ {formatUtilization(c.utilization)}
+              ρ {formatUtilization(judgedUtilization(c))}
             </span>
             <span
               style={{
@@ -697,6 +786,7 @@ const secondaryBtn: React.CSSProperties = {
 
 /* ------------------------------------------------------------- stochastic UI */
 
+const COPY_COLORS = ['#a78bfa', '#34d399', '#fbbf24', '#60a5fa', '#f472b6']
 const pct = (v: number) => `${Math.round(v * 1000) / 10}%`
 const WARMUP_SHADE = 'color-mix(in srgb, var(--color-subtle) 14%, transparent)'
 const FAULT_SHADE = 'color-mix(in srgb, #f87171 16%, transparent)'
@@ -709,7 +799,9 @@ function StochasticResults({
   selected,
   selectedComponentId,
   onFocusEntity,
+  fixes,
 }: {
+  fixes?: { onFind: () => FixSearchRun | null; onApply?: (fix: Fix) => void }
   state: StochasticPanelState
   faults: Fault[]
   labelFor: (id: string) => string
@@ -750,6 +842,8 @@ function StochasticResults({
     .filter((c) => c.maxQueueDepth > 0)
     .sort((x, y) => y.maxQueueDepth - x.maxQueueDepth)
     .slice(0, 3)
+  const copies = Object.entries(r.timeSeries.copies ?? {})
+  const changing = r.traffic !== undefined
   const QUEUE_COLORS = ['#f87171', '#fbbf24', '#60a5fa']
   const anyErrors = b.some((x) => x.errorRate > 0)
 
@@ -784,6 +878,8 @@ function StochasticResults({
       {s.retriedCalls > 0 && <Metric label="Retries" value={s.retriedCalls.toLocaleString('en-US')} delta={null} />}
       {s.rejectedCalls > 0 && <Metric label="Rejected by circuit breakers" value={s.rejectedCalls.toLocaleString('en-US')} delta={null} />}
       {s.degradedRequests > 0 && <Metric label="Answered without an optional part" value={pct(s.degradedRequests / Math.max(1, s.offeredRequests))} delta={null} />}
+      {fixes && !state.stale && !state.running && needsFix(r) && <FixCard key={resultKey(r)} {...fixes} latencyLabel="Latency p95" />}
+      {r.requestTypes && <TypeResults types={r.requestTypes} />}
 
       <TimeSeriesChart
         testId="chart-latency"
@@ -800,13 +896,27 @@ function StochasticResults({
       />
       <TimeSeriesChart
         testId="chart-throughput"
-        title="Successful requests / sec"
+        title={changing ? 'Requests / sec' : 'Successful requests / sec'}
         unit=" rps"
         bucketSeconds={r.timeSeries.bucketSeconds}
         totalSeconds={total}
         windows={windows}
-        series={[{ label: 'throughput', color: '#34d399', values: b.map((x) => x.throughputRps) }]}
+        series={[
+          ...(changing ? [{ label: 'arriving', color: '#60a5fa', values: b.map((x) => x.offeredRps), dashed: true }] : []),
+          { label: changing ? 'answered' : 'throughput', color: '#34d399', values: b.map((x) => (changing ? x.answeredRps : x.throughputRps)) },
+        ]}
       />
+      {copies.length > 0 && (
+        <TimeSeriesChart
+          testId="chart-copies"
+          title="Copies running"
+          unit=""
+          bucketSeconds={r.timeSeries.bucketSeconds}
+          totalSeconds={total}
+          windows={windows}
+          series={copies.slice(0, COPY_COLORS.length).map(([id, values], i) => ({ label: labelFor(id), color: COPY_COLORS[i]!, values }))}
+        />
+      )}
       {anyErrors && (
         <TimeSeriesChart
           testId="chart-errors"
@@ -910,6 +1020,8 @@ function StochasticDrillDown({ metrics }: { metrics: StochasticComponentMetrics 
       <Metric label="Workers (c)" value={metrics.workers === null ? '— (uncapped)' : String(metrics.workers)} delta={null} />
       <Metric label="Arrivals" value={fmt(metrics.arrivalRateRps, ' rps')} delta={null} />
       <Metric label="Utilization" value={formatUtilization(metrics.utilization)} delta={null} />
+      {metrics.peakUtilization !== undefined && <Metric label="Busiest 5 seconds" value={formatUtilization(metrics.peakUtilization)} delta={null} />}
+      {metrics.copies && <Metric label="Copies min / max / average" value={`${metrics.copies.min} / ${metrics.copies.max} / ${fmt(metrics.copies.average)}`} delta={null} />}
       <Metric label="Latency p50 / p95 / p99" value={l ? `${fmt(l.p50Ms)} / ${fmt(l.p95Ms)} / ${fmt(l.p99Ms)} ms` : '—'} delta={null} />
       <Metric label="Queue mean / max" value={`${fmt(metrics.meanQueueDepth)} / ${metrics.maxQueueDepth}`} delta={null} />
       <Metric label="Dropped · failed" value={`${metrics.dropped} · ${metrics.failed}`} delta={null} />

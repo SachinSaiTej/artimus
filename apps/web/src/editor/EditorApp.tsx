@@ -23,7 +23,11 @@ import {
   type AalCommand,
   type AalConnection,
   type AalDocument,
+  type AalFlow,
+  type AalRequestType,
   type AalScenario,
+  type AalWorkload,
+  type TrafficPattern,
   type ValidationIssue,
 } from '@artimus/aal-spec'
 import { newId } from '../persistence/ids'
@@ -74,6 +78,7 @@ import {
   explainComponent,
   simulateWorkload,
   type Fault,
+  type Fix,
   type SimulationResult,
   type StochasticResult,
 } from '@artimus/simulation-engine'
@@ -91,12 +96,18 @@ import { codeOf } from '../code/code-graph'
 import { CodeView } from '../code/CodeView'
 import type { CodeLocation } from '../code/location'
 import { SourceLinksProvider } from '../code/SourceLinks'
-import { DEFAULT_ARRIVAL_RATE_RPS, pickDefaultEntry } from './sim-view'
+import { DEFAULT_ARRIVAL_RATE_RPS, judgedUtilization, pickDefaultEntry } from './sim-view'
 import { computeImpactedComponents } from './fault-view'
+import { RequestTypes } from './RequestTypes'
+import { connectionsOf, reachableConnections, typePath } from './request-types'
+import { findFixes, type FixSearchRun } from './try-fixes'
 import { computeLoadSweep, type LoadSweep } from './sweep'
 
 type SelIds = { nodes: string[]; edges: string[] }
 type EditorMode = 'edit' | 'simulate'
+const STEADY: TrafficPattern = { shape: 'steady' }
+/** Shorter, and a new copy starts after the peak is over. */
+const CHANGING_TRAFFIC_SECONDS = 180
 
 export function EditorApp({
   repo,
@@ -161,6 +172,9 @@ export function EditorApp({
   const [stochError, setStochError] = useState<string | null>(null)
   const [stochSeed, setStochSeed] = useState(42)
   const [stochDuration, setStochDuration] = useState(60)
+  const [simTraffic, setSimTraffic] = useState<TrafficPattern>(STEADY)
+  /** Request type whose path is shown. */
+  const [typeId, setTypeId] = useState<string | null>(null)
   const [stochRunKey, setStochRunKey] = useState<string | null>(null)
   const stochRunRef = useRef<StochasticRun | null>(null)
 
@@ -213,6 +227,8 @@ export function EditorApp({
         setSimBaseline(null)
         setSimSweep(null)
         setSimFaults([])
+        setSimTraffic(STEADY)
+        setTypeId(null)
         setSimHealthy(null)
         setShowVersions(false)
         setCompareVersionId(null)
@@ -474,9 +490,12 @@ export function EditorApp({
   }, [docVersion])
   const path = useMemo(() => {
     const doc = docRef.current
+    const type = mode === 'simulate' ? doc?.requestTypes?.find((t) => t.id === typeId) : undefined
+    if (doc && type) return typePath(doc, type)
     const flow = flows.find((f) => f.id === flowId)
     return doc && flow ? flowPath(doc, flow) : null
-  }, [flows, flowId])
+    // `flows` changes with the document.
+  }, [flows, flowId, typeId, mode])
   const projectGraph = useMemo(() => {
     const doc = docRef.current
     if (!siblings || !doc) return null
@@ -512,20 +531,23 @@ export function EditorApp({
   }, [nodes, edges, path, projectGraph, showNeighbours, mode, architectureId, flows, flowId, zooms])
   const neighbourKey = shownNodes.filter((n) => n.data.neighbour?.lines).map((n) => n.id).join('|')
   const hasNeighbours = projectGraph !== null && mode === 'edit' && (!showNeighbours || shownNodes.some((n) => n.data.neighbour))
-  const clearFlow = useCallback(() => setFlowId(null), [])
+  const clearFlow = useCallback(() => {
+    setFlowId(null)
+    setTypeId(null)
+  }, [])
   const flowCounts = useMemo(() => ({ apis: flows.filter(inView('apis')).length, jobs: flows.filter(inView('jobs')).length }), [flows])
   const toggleFlows = useCallback((view: FlowView) => {
     setFlowView((open) => (open === view ? null : view))
     setFlowId(null)
   }, [])
   useEffect(() => {
-    if (!flowId) return
+    if (!flowId && !typeId) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFlowId(null)
+      if (e.key === 'Escape') clearFlow()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [flowId])
+  }, [flowId, typeId, clearFlow])
 
   // --- Simulation ---
   const runSimulation = useCallback(() => {
@@ -544,19 +566,26 @@ export function EditorApp({
     setSimSweep(computeLoadSweep(doc, entry, { referenceRate: simRate }))
   }, [simEntry, simRate, simFaults])
 
+  const stochWorkload = (entry: string): AalWorkload => ({ entryComponentId: entry, arrivalRatePerSec: simRate, ...(simTraffic.shape === 'steady' ? {} : { traffic: simTraffic }) })
+  const changeTraffic = (traffic: TrafficPattern) => {
+    if (simTraffic.shape === 'steady' && traffic.shape !== 'steady') setStochDuration((seconds) => Math.max(seconds, CHANGING_TRAFFIC_SECONDS))
+    setSimTraffic(traffic)
+  }
+
   // --- Stochastic simulation (explicit runs, in a Web Worker) ---
-  const stochInputsKey = `${docVersion}|${simEntry}|${simRate}|${stochSeed}|${stochDuration}|${JSON.stringify(simFaults)}`
-  const runStochasticNow = useCallback(() => {
+  const stochKey = (entry: string | null) => `${docVersion}|${entry}|${simRate}|${stochSeed}|${stochDuration}|${JSON.stringify([simFaults, simTraffic])}`
+  const stochInputsKey = stochKey(simEntry)
+  const runStochasticNow = () => {
     const doc = docRef.current
     if (!doc) return
     const entry = simEntry ?? pickDefaultEntry(doc)
     if (!entry) return
     if (entry !== simEntry) setSimEntry(entry)
     stochRunRef.current?.cancel()
-    const key = `${docVersion}|${entry}|${simRate}|${stochSeed}|${stochDuration}|${JSON.stringify(simFaults)}`
+    const key = stochKey(entry)
     const run = runStochastic({
       doc,
-      workload: { entryComponentId: entry, arrivalRatePerSec: simRate },
+      workload: stochWorkload(entry),
       options: { seed: stochSeed, durationSeconds: stochDuration, faults: simFaults },
     })
     stochRunRef.current = run
@@ -575,7 +604,7 @@ export function EditorApp({
         setStochRunning(false)
       },
     )
-  }, [simEntry, simRate, simFaults, stochSeed, stochDuration, docVersion])
+  }
 
   // Never leave a worker running after the editor unmounts.
   useEffect(() => () => stochRunRef.current?.cancel(), [])
@@ -589,6 +618,31 @@ export function EditorApp({
     durationSeconds: stochDuration,
     onSeedChange: setStochSeed,
     onDurationChange: setStochDuration,
+    traffic: simTraffic,
+    onTrafficChange: changeTraffic,
+  }
+
+  // --- Request types and suggested fixes ---
+  const simEntryId = simEntry ?? (docRef.current ? pickDefaultEntry(docRef.current) : null)
+  const changeRequestTypes = (requestTypes: AalRequestType[]) => dispatch({ op: 'setRequestTypes', requestTypes })
+  const searchFixes = (): FixSearchRun | null => {
+    const doc = docRef.current
+    const result = simEngine === 'stochastic' ? stochResult : simResult
+    if (!doc || !result) return null
+    const entry = result.summary.entryComponentId
+    const workload = simEngine === 'stochastic' ? stochWorkload(entry) : { entryComponentId: entry, arrivalRatePerSec: simRate }
+    return findFixes(applyNodePositions(doc, nodesRef.current), workload, result, { seed: stochSeed, faults: simFaults })
+  }
+  const applyFix = (fix: Fix) => {
+    const doc = docRef.current
+    if (!doc) return
+    // A fix may add a component: start from the positions on screen, as auto-layout does.
+    docRef.current = applyNodePositions(doc, nodesRef.current)
+    const next = dispatch({ op: 'batch', commands: fix.commands })
+    if (!next) return
+    const graph = documentToGraph(next)
+    setNodes(graph.nodes)
+    setEdges(graph.edges)
   }
   const shownResult: SimulationResult | null = simEngine === 'stochastic' ? stochResult : simResult
 
@@ -613,7 +667,7 @@ export function EditorApp({
     setNodes((ns: ComponentNode[]) =>
       ns.map((n) => {
         const m = active ? metricsById.get(n.id) : undefined
-        const sim = m ? { utilization: m.utilization, status: m.status } : undefined
+        const sim = m ? { utilization: judgedUtilization(m), status: m.status } : undefined
         const fault: ComponentNode['data']['fault'] = !active
           ? undefined
           : outageIds.has(n.id)
@@ -742,7 +796,9 @@ export function EditorApp({
       const scenario: AalScenario = {
         id: newId('scn'),
         name,
-        workload: entry ? { entryComponentId: entry, arrivalRatePerSec: simRate } : undefined,
+        workload: entry
+          ? { entryComponentId: entry, arrivalRatePerSec: simRate, ...(simEngine === 'stochastic' && simTraffic.shape !== 'steady' ? { traffic: simTraffic } : {}) }
+          : undefined,
         faults: simFaults.map((f) => ({ ...f })),
         ...(simEngine === 'stochastic' ? { seed: stochSeed, durationSeconds: stochDuration } : {}),
         overrides: {},
@@ -750,7 +806,7 @@ export function EditorApp({
       }
       dispatch({ op: 'addScenario', scenario })
     },
-    [simEntry, simRate, simFaults, simEngine, stochSeed, stochDuration, dispatch],
+    [simEntry, simRate, simFaults, simEngine, simTraffic, stochSeed, stochDuration, dispatch],
   )
 
   const applyScenario = useCallback((id: string) => {
@@ -759,6 +815,9 @@ export function EditorApp({
     if (scenario.workload) {
       setSimEntry(scenario.workload.entryComponentId)
       setSimRate(scenario.workload.arrivalRatePerSec)
+      setSimTraffic(scenario.workload.traffic ?? STEADY)
+      // The shape is only visible, and only used, there.
+      if (scenario.workload.traffic) setSimEngine('stochastic')
     }
     setSimFaults(scenario.faults as unknown as Fault[])
     if (typeof scenario.seed === 'number') setStochSeed(scenario.seed)
@@ -1244,6 +1303,22 @@ export function EditorApp({
             onEngineChange={setSimEngine}
             stochastic={stochasticState}
             readOnly={readOnly}
+            fixes={challenge ? undefined : { onFind: searchFixes, onApply: readOnly ? undefined : applyFix }}
+            requestTypes={
+              !challenge && docRef.current ? (
+                <RequestTypes
+                  types={docRef.current.requestTypes ?? []}
+                  apis={flows.filter((f) => f.kind === 'http' || f.kind === 'grpc')}
+                  reachable={reachableConnections(docRef.current, simEntryId)}
+                  labelFor={labelFor}
+                  selectedId={typeId}
+                  onSelect={setTypeId}
+                  connectionsOfApi={(api: AalFlow) => connectionsOf(docRef.current!, api, flows)}
+                  onChange={changeRequestTypes}
+                  readOnly={readOnly}
+                />
+              ) : null
+            }
             onFocusEntity={focusEntity}
             onSetBaseline={() => setSimBaseline(simResult)}
             onClearBaseline={() => setSimBaseline(null)}

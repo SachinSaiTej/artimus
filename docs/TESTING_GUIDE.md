@@ -316,3 +316,31 @@ Projects opened before this change have no code map. Start from a new one:
 
 11. Click an empty spot on the diagram, then **Calculator** (bottom right). Change **Users per day** and check a sum by hand.
 12. **Simulate … requests/s** opens Simulate with that rate.
+
+## Realistic simulation
+
+Use the sample design (**Load sample**) and open **Simulate**.
+
+**Request types**
+
+1. Under **Request types**, choose **New, then choose its path**. Name it `View product` and untick `Orders Service → Orders DB` and `Orders Service → Fulfilment Queue`. The diagram shows its path.
+2. Add a second one, `Place order`, and set the shares to 90 and 10. The results list both, each with its own latency.
+3. Save and reload the page: both are still there. Remove one and press ⌘Z.
+4. Open a design made from code: its APIs are offered in the same list.
+
+**Changing traffic and autoscaling**
+
+5. In **Edit**, select `Orders Service` and tick **Autoscaling**. Set **A new copy starts in** to 5.
+6. In **Simulate**, choose **Stochastic**, a rate of 500, **Sudden spike**, and a peak of 5. Run: **Requests / sec** shows the spike, and **Copies running** goes up after it starts and down after it ends.
+7. Set the start time to 60 and run again: the copies come too late.
+8. Try **A day: quiet, busy, quiet**. Save it as a scenario, change everything, and apply the scenario: the traffic is back.
+
+**How do I fix this?**
+
+9. Choose **Analytical** and a rate of 5000. Click **How do I fix this?** and compare before, after, and cost. Do the suggestions make sense to you?
+10. **Apply** one: the design changes and the result improves. ⌘Z takes it back in one step.
+11. Do the same in **Stochastic** with a failure added. It takes a few seconds, because every fix is a run of its own.
+
+**Unchanged**
+
+12. A design without any of this gives the same numbers as before. Challenges have neither request types nor suggested fixes.

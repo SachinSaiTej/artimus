@@ -24,6 +24,19 @@ export interface ComponentConfig {
   queueCapacity?: number
   /** AAL 1.2 — replaces the built-in price estimate for the whole component. */
   monthlyCostUsd?: number
+  /** AAL 1.3 — present = on; `{}` uses the defaults. */
+  autoscaling?: AutoscalingConfig
+  [key: string]: unknown
+}
+
+/** AAL 1.3 — every field optional; `autoscalingOf` in the simulation engine fills the gaps. */
+export interface AutoscalingConfig {
+  minReplicas?: number
+  maxReplicas?: number
+  /** Load that adds a copy, 0–1. */
+  targetUtilization?: number
+  /** How long a new copy takes before it can work. */
+  startupSeconds?: number
   [key: string]: unknown
 }
 
@@ -91,6 +104,28 @@ export interface AalWorkload {
   /** Component where traffic enters the system. */
   entryComponentId: string
   arrivalRatePerSec: number
+  /** AAL 1.3 — stochastic mode; absent = steady. */
+  traffic?: TrafficPattern
+}
+
+/** AAL 1.3 */
+export const TRAFFIC_SHAPES = ['steady', 'spike', 'day'] as const
+export type TrafficShape = (typeof TRAFFIC_SHAPES)[number]
+
+export interface TrafficPattern {
+  shape: TrafficShape
+  /** The highest rate, as a multiple of `arrivalRatePerSec`. */
+  peakMultiplier?: number
+}
+
+/** AAL 1.3 — one kind of request, such as "Place order", and its own path through the design. */
+export interface AalRequestType {
+  id: string
+  name: string
+  /** Weight among all types; 90 and 10 mean 90% and 10%. */
+  share: number
+  /** The connections it uses. */
+  connectionIds: string[]
 }
 
 /**
@@ -126,5 +161,7 @@ export interface AalDocument {
   connections: AalConnection[]
   groups: AalGroup[]
   scenarios: AalScenario[]
+  /** AAL 1.3 — absent or empty: every request uses every connection. */
+  requestTypes?: AalRequestType[]
   metadata: Record<string, unknown>
 }

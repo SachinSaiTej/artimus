@@ -12,7 +12,7 @@ import { aalDocumentSchema } from './schema'
 import type { AalDocument } from './types'
 import { validateAalDocument, type ValidationIssue } from './validate'
 
-const COLLECTIONS = ['components', 'connections', 'groups', 'scenarios'] as const
+const COLLECTIONS = ['components', 'connections', 'groups', 'scenarios', 'requestTypes'] as const
 
 export function checkAalDocument(doc: AalDocument): ValidationIssue[] {
   return [...structuralIssues(doc), ...validateAalDocument(doc)]
@@ -39,9 +39,9 @@ function describePath(
   const [head, index, ...rest] = path
   const collection = COLLECTIONS.find((c) => c === head)
   if (collection && typeof index === 'number') {
-    const entity = doc[collection][index] as { id?: unknown } | undefined
+    const entity = doc[collection]?.[index] as { id?: unknown } | undefined
     const id = typeof entity?.id === 'string' && entity.id ? entity.id : `#${index}`
-    const singular = collection.slice(0, -1)
+    const singular = collection === 'requestTypes' ? 'request type' : collection.slice(0, -1)
     const tail = rest.map(String).join('.')
     return {
       label: `${singular} "${id}"${tail ? `.${tail}` : ''}`,

@@ -17,12 +17,14 @@ blocks (so creative/in-progress designs aren't obstructed).
 | Code | Severity | Trigger | `entityIds` |
 |---|---|---|---|
 | `AAL_SCHEMA_INVALID` | error | Document fails structural (Zod) validation | `[]` (message names the path) |
-| `AAL_UNSUPPORTED_VERSION` | error | `aalVersion` is not a supported version (`1.0`, `1.1`, `1.2`) | `[]` |
+| `AAL_UNSUPPORTED_VERSION` | error | `aalVersion` is not a supported version (`1.0`, `1.1`, `1.2`, `1.3`) | `[]` |
 | `DUPLICATE_COMPONENT_ID` | error | Two components share an `id` | `[id]` |
 | `DUPLICATE_CONNECTION_ID` | error | Two connections share an `id` | `[id]` |
 | `DANGLING_CONNECTION_SOURCE` | error | `connection.from` is not a component id | `[connectionId, from]` |
 | `DANGLING_CONNECTION_TARGET` | error | `connection.to` is not a component id | `[connectionId, to]` |
 | `SCENARIO_BAD_ENTRY` | error | A scenario's `workload.entryComponentId` is not a component (message names the scenario) | `[scenarioId, entryId]` |
+| `DUPLICATE_REQUEST_TYPE_ID` | error | Two request types share an id | `[typeId]` |
+| `REQUEST_TYPE_MISSING_CONNECTION` | warning | A request type uses a connection that does not exist | `[typeId, ...connectionIds]` |
 | `UNKNOWN_COMPONENT_TYPE` | warning | `component.type` is not in the catalogue (renders as fallback) | `[componentId]` |
 | `ISOLATED_COMPONENT` | warning | A component has no connections (only checked when connections exist) | `[componentId]` |
 | `INGEST_STALE` | warning | A component or connection has `metadata.ingest.stale = true`: re-ingest no longer found it in the source. Never deleted automatically | `[componentId]` or `[connectionId]` |

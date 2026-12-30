@@ -29,6 +29,7 @@ import type {
   AalConnection,
   AalDocument,
   AalFault,
+  AalRequestType,
   AalScenario,
   AalWorkload,
   Position,
@@ -73,7 +74,7 @@ export type AalCommand =
   | { op: 'addComponent'; component: AalComponent }
   | { op: 'updateComponent'; id: string; patch: ComponentPatch }
   | { op: 'moveComponent'; id: string; position: Position }
-  /** Also removes the component's connections and group memberships. */
+  /** Also removes the component's connections (from request types too) and group memberships. */
   | { op: 'removeComponent'; id: string }
   /** Copies (no connections) with unique names, offset by DUPLICATE_OFFSET. */
   | { op: 'duplicateComponents'; items: { sourceId: string; newId: string }[] }
@@ -83,6 +84,8 @@ export type AalCommand =
   | { op: 'addScenario'; scenario: AalScenario }
   | { op: 'updateScenario'; id: string; patch: ScenarioPatch }
   | { op: 'removeScenario'; id: string }
+  /** Replaces the whole list; an empty one removes it. */
+  | { op: 'setRequestTypes'; requestTypes: AalRequestType[] }
   | { op: 'updateSystem'; patch: SystemPatch }
   | { op: 'batch'; commands: AalCommand[] }
 
@@ -158,6 +161,13 @@ function requireExists(items: { id: string }[], id: string, kind: string) {
   if (!items.some((item) => item.id === id)) unknownEntity(kind, id)
 }
 
+/** Request types without the connections that are gone. */
+function keptPaths(doc: AalDocument, connections: AalConnection[]): Pick<AalDocument, 'requestTypes'> {
+  if (!doc.requestTypes) return {}
+  const left = new Set(connections.map((k) => k.id))
+  return { requestTypes: doc.requestTypes.map((t) => (t.connectionIds.every((id) => left.has(id)) ? t : { ...t, connectionIds: t.connectionIds.filter((id) => left.has(id)) })) }
+}
+
 function reduce(doc: AalDocument, command: AalCommand): AalDocument {
   switch (command.op) {
     case 'addComponent':
@@ -189,10 +199,12 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
     case 'removeComponent': {
       const { id } = command
       requireExists(doc.components, id, 'component')
+      const connections = doc.connections.filter((k) => k.from !== id && k.to !== id)
       return {
         ...doc,
+        ...keptPaths(doc, connections),
         components: doc.components.filter((c) => c.id !== id),
-        connections: doc.connections.filter((k) => k.from !== id && k.to !== id),
+        connections,
         groups: doc.groups.map((g) =>
           g.componentIds.includes(id)
             ? { ...g, componentIds: g.componentIds.filter((cid) => cid !== id) }
@@ -234,9 +246,11 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
       }
     }
 
-    case 'disconnect':
+    case 'disconnect': {
       requireExists(doc.connections, command.id, 'connection')
-      return { ...doc, connections: doc.connections.filter((k) => k.id !== command.id) }
+      const connections = doc.connections.filter((k) => k.id !== command.id)
+      return { ...doc, ...keptPaths(doc, connections), connections }
+    }
 
     case 'addScenario':
       return { ...doc, scenarios: [...doc.scenarios, command.scenario] }
@@ -266,6 +280,12 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
     case 'removeScenario':
       requireExists(doc.scenarios, command.id, 'scenario')
       return { ...doc, scenarios: doc.scenarios.filter((s) => s.id !== command.id) }
+
+    case 'setRequestTypes': {
+      const { requestTypes: _previous, ...rest } = doc
+      void _previous
+      return command.requestTypes.length > 0 ? { ...rest, requestTypes: command.requestTypes } : rest
+    }
 
     case 'updateSystem': {
       const { patch } = command
