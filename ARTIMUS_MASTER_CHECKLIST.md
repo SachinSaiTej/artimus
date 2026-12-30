@@ -35,7 +35,7 @@
 | **M9** — Learner I (§36) | ✅ Complete — owner verified 2026-12-29 | Templates, PNG/SVG export, stochastic mode, availability + SPOF | — |
 | **M10** — Phase 2: Codebase intelligence (§37) | ✅ Complete — owner verified 2026-12-29 | Python + Java source and compose / k8s / Terraform → components, connections, API paths; APIs view in the editor; re-ingest merge. No AI. Owner test list: `docs/TESTING_GUIDE.md`. |
 | **M11** — Learner II (§38) | ✅ Complete — owner verified 2026-12-30 | Scheduled jobs, retries/timeouts/breakers, cost model, challenge mode, share links | `milestone-11` |
-| **M13** — Phase 4: HLD→LLD zoom (§40) | 🧪 Built on `milestone-13`, awaiting owner test | Zoom from a service into its classes, methods, and call sequences. Python + Java. No AI. | — |
+| **M13** — Phase 4: HLD→LLD zoom (§40) | ✅ Complete — owner verified 2026-12-30 | Zoom from a service into its classes, methods, and call sequences. Python + Java. No AI. | — |
 | **M12** — Phase 3: AI (§39) | ⏸ Moved after M13 (owner, 2026-12-30) | FastAPI + Claude, client-run tools, BYOK, evals + tracing | — |
 
 **Legend:** ✅ done · 🚧 in progress · ⬜ not started.
@@ -106,7 +106,7 @@ behave under traffic, capacity constraints, and failures.
     service, its classes and methods, and the sequence of calls behind an API.
 
 **Current scope (2026-12-30):** Phases 1 and 2 are done. **Phase 4 (M13, §40) is
-built and awaiting the owner's test; Phase 3 (AI, M12, §39) comes after it.** The phase numbers are kept so older notes
+done; Phase 3 (AI, M12, §39) is next, on the owner's word.** The phase numbers are kept so older notes
 still make sense.
 
 ### Product principles
@@ -1456,6 +1456,7 @@ Use this section to record meaningful progress over time.
 | 2026-12-30 | Project view verified | Owner tested `feat/multi-repo-sample` and asked for the merge to `main`. | Owner test. | README and AAL guide for new users. |
 | 2026-12-30 | Roadmap order changed (owner) | HLD→LLD zoom (M13, §40) comes before AI (M12, §39). Plan and slices proposed in §40; roadmap pages updated. | Docs only. Existing reader measured on 12 Python/Java projects (§40). | Owner answers the M13 design questions. |
 | 2026-12-30 | M13 built (branch `milestone-13`) | Code map in `ingest`; service, class, and method levels; calls in order across services; VS Code links. Sample files ingested again. | Unit and browser tests; looked at on the sample shop and piggymetrics. | Owner test (`docs/TESTING_GUIDE.md`, M13). |
+| 2026-12-30 | M13 verified | Owner tested `milestone-13`, including the camera move between levels, and asked for the merge to `main`. | Owner test. | M12 (AI), when the owner says so. |
 
   --------------------------------------------------------------------------
   Date           Milestone /    What changed   Tests /        Next step
@@ -1673,7 +1674,7 @@ Use this section to record meaningful progress over time.
 
 ## 40. Milestone 13 --- Phase 4: HLD→LLD zoom
 
-> **Decided 2026-12-30** (PART H). Built on `milestone-13`; boxes are ticked after the owner's test.
+> **Decided 2026-12-30** (PART H). Complete, owner verified 2026-12-30.
 > Full scope: `PHASE_4_DEEP_CODE_INTELLIGENCE_AND_LLD_SCOPE.md`.
 
 **Goal:** from the project view, go into a service, then a class, then a method, and back,
@@ -1697,10 +1698,10 @@ local Spanner Omni container (Docker, about 4 GB of memory per CPU). Decided: Ar
 reader now; SpannerCG stays a possible later source behind the same code map.
 
 **Slices** (all on `milestone-13`)
--   [ ] Slice 1 `feat/code-map`: `ingest` saves classes, methods, signatures, calls, and file/line. *Accept:* no source text or secrets in the output (test with a planted secret); older files still open; share links leave the map out.
--   [ ] Slice 2 `feat/service-zoom`: zoom from a service into its entry points, business logic, and data access, with breadcrumbs and Back. *Accept:* going back restores position and selection; works from the keyboard.
--   [ ] Slice 3 `feat/class-view`: a class with its methods, what it extends or implements, callers and callees. *Accept:* several possible targets are shown as "one of"; every item has its file and line.
--   [ ] Slice 4 `feat/sequence-view`: sequence diagram for an API or job, down to methods and across services. *Accept:* labelled as read from code, not observed at runtime; gaps are shown.
+-   [x] Slice 1 `feat/code-map`: `ingest` saves classes, methods, signatures, calls, and file/line. *Accept:* no source text or secrets in the output (test with a planted secret); older files still open; share links leave the map out.
+-   [x] Slice 2 `feat/service-zoom`: zoom from a service into its entry points, business logic, and data access, with breadcrumbs and Back. *Accept:* going back restores position and selection; works from the keyboard.
+-   [x] Slice 3 `feat/class-view`: a class with its methods, what it extends or implements, callers and callees. *Accept:* several possible targets are shown as "one of"; every item has its file and line.
+-   [x] Slice 4 `feat/sequence-view`: sequence diagram for an API or job, down to methods and across services. *Accept:* labelled as read from code, not observed at runtime; gaps are shown.
 
 **Not in M13:** AI questions, change impact, drift between design and code, LLD for hand-drawn
 designs, more languages, SpannerCG.
