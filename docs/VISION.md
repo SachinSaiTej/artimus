@@ -41,11 +41,20 @@ In this order. AI is last.
 | **3. Regions and zones** | Draw them as containers, then lose a whole zone |
 | **4. Code insight** | What a change affects, where design and code have drifted apart, and design checks with fixed rules |
 | **5. Whole project** | Simulate all services of a project together |
-| **6. Sharing and learning** | Mermaid import and export, C4 export, the AAL text beside the diagram, guided walkthroughs |
+| **6. Sharing and learning** | Mermaid import and export, C4 export, the AAL text beside the diagram, a Features page with a guided live example for each feature |
 | **7. Products and clouds** | Choose which product a component is, each with its logo and a line on when to use it, and which cloud it runs on. With the zones and regions of step 3: losing a whole region, and disaster recovery. [Details](#products-and-clouds) |
+| **8. Users and authentication** | Sign in, and designs kept with your account. [Details](#users-and-authentication) |
 | **Last. AI** | Generate, explain, review, and improve designs in plain language. The AI proposes changes, the same checks as for your own edits apply, and you approve them. Notes about the product, kept with the project, tell it what to design for. You bring your own API key. [What is planned](AI_INTEGRATION.md) |
 
-Steps 1 to 7 are built.
+Steps 1 to 7 are built. Step 8 is next.
+
+### Users and authentication
+
+- **The hint about the Features page is shown once per account**, after the first login, and never again: not
+  after a refresh, and not on another computer. Until then, it is shown once per browser.
+- **Finished live examples belong to the account** too, instead of the browser.
+- **Account and settings** go to the bottom left of the projects page, next to Features.
+- Designs are kept with the account and are the same on every computer.
 
 ### Products and clouds
 
@@ -69,7 +78,6 @@ The type stays neutral and the product is a choice on top, so changing the produ
 
 Not planned, only written down so that they are not forgotten.
 
-- Accounts and sync.
 - Reading more languages, Helm, and Kustomize.
 - Real latency from OpenTelemetry traces.
 - Splitting a hand-drawn design into services, with classes of its own.

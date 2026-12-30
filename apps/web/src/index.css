@@ -128,17 +128,15 @@ body {
   transition: x 0.25s ease, y 0.25s ease, width 0.25s ease, height 0.25s ease;
 }
 .guide-ring {
-  animation: guide-ring 1.6s ease-in-out infinite;
-}
-@keyframes guide-ring {
-  50% {
-    stroke-opacity: 0.35;
-  }
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--color-accent);
+  border-radius: 10px;
+  transition: left 0.25s ease, top 0.25s ease, width 0.25s ease, height 0.25s ease;
 }
 @media (prefers-reduced-motion: reduce) {
   .guide-hole,
   .guide-ring {
     transition: none;
-    animation: none;
   }
 }

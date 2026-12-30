@@ -35,7 +35,8 @@ export interface GuideStep {
 /** What the live example opens. Always a copy that lives only in that tab. */
 export type GuideStart =
   | { open: 'project' }
-  | { open: 'service'; name: string }
+  /** `change` prepares the copy, for features the shop itself does not use. */
+  | { open: 'service'; name: string; change?: (doc: AalDocument) => AalDocument }
   | { open: 'design'; design: () => AalDocument }
 
 export interface Guide {

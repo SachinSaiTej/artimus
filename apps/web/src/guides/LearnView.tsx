@@ -23,8 +23,9 @@ async function practice({ start }: Guide): Promise<{ repo: ArtimusRepository; pl
   for (const raw of documents) {
     const result = parseAalText(JSON.stringify(raw))
     if (!result.ok) throw new Error(result.errors.map((e) => e.message).join('; '))
-    const { id } = await repo.createArchitecture({ projectId: project.id, name: result.aal.system.name, aal: result.aal })
-    ids.set(result.aal.system.name, id)
+    const { name } = result.aal.system
+    const aal = start.open === 'service' && start.name === name && start.change ? start.change(result.aal) : result.aal
+    ids.set(name, (await repo.createArchitecture({ projectId: project.id, name, aal })).id)
   }
   if (start.open === 'project') return { repo, place: { name: 'project', projectId: project.id } }
   const architectureId = start.open === 'service' ? ids.get(start.name) : [...ids.values()][0]

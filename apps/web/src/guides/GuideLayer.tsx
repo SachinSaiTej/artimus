@@ -3,11 +3,12 @@
  * says what to do. The app underneath stays fully usable; only the card takes clicks.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react'
 import { bringIntoView, find, placeCard, valueOf, visibleBox, type Box } from './find'
 import type { EditorState, Guide, GuideView } from './types'
 
-const LOOK_EVERY_MS = 120
+const LOOK_EVERY_MS = 160
 /** Long enough to notice that the step worked. */
 const TICK_MS = 750
 const LOST_AFTER_MS = 2500
@@ -18,6 +19,8 @@ export function GuideLayer({ guide, next, editorState, onFinished, onAgain }: { 
   const [boxes, setBoxes] = useState<Box[]>([])
   const [passed, setPassed] = useState<'no' | 'now' | 'before'>('no')
   const [lost, setLost] = useState(false)
+  /** A modal dialog lies above everything outside it, so the guide moves in. */
+  const [host, setHost] = useState<Element>(document.body)
   const [failed, setFailed] = useState<string | null>(null)
   const step = guide.steps[at]
   const go = (to: number) => {
@@ -29,9 +32,11 @@ export function GuideLayer({ guide, next, editorState, onFinished, onAgain }: { 
 
   // Looks at the page instead of being told by every part of the app.
   useEffect(() => {
+    const moveIn = () => setHost(document.querySelector('dialog:modal') ?? document.body)
     if (!step) {
       setBoxes([])
-      return
+      const timer = setInterval(moveIn, LOOK_EVERY_MS)
+      return () => clearInterval(timer)
     }
     const view: GuideView = { get editor() { return editorState() }, see: (t) => find(t) !== null, value: valueOf }
     const scrolledTo = new Set<Element>()
@@ -39,6 +44,7 @@ export function GuideLayer({ guide, next, editorState, onFinished, onAgain }: { 
     let over = false
     let missingSince: number | null = null
     const look = () => {
+      moveIn()
       const targets = typeof step.target === 'function' ? step.target(view) : (step.target ?? [])
       const elements = targets.map(find).filter((e) => e !== null)
       for (const e of elements) {
@@ -81,12 +87,12 @@ export function GuideLayer({ guide, next, editorState, onFinished, onAgain }: { 
     const observer = new ResizeObserver(() => card.current && setSize({ width: card.current.offsetWidth, height: card.current.offsetHeight }))
     observer.observe(card.current)
     return () => observer.disconnect()
-  }, [])
+  }, [host])
   const place = placeCard(boxes, size, { width: innerWidth, height: innerHeight })
   const holes = boxes.map((b) => ({ x: b.x - MARGIN, y: b.y - MARGIN, width: b.width + 2 * MARGIN, height: b.height + 2 * MARGIN }))
   const explains = step && !step.done
 
-  return (
+  return createPortal(
     <div data-guide style={{ position: 'fixed', inset: 0, zIndex: 1000, pointerEvents: 'none', fontFamily: 'var(--font-sans)', viewTransitionName: 'guide' }}>
       <svg aria-hidden width="100%" height="100%" style={{ position: 'absolute', inset: 0 }}>
         <defs>
@@ -96,13 +102,15 @@ export function GuideLayer({ guide, next, editorState, onFinished, onAgain }: { 
           </mask>
         </defs>
         {holes.length > 0 && <rect data-testid="guide-shade" width="100%" height="100%" fill="rgba(3,4,8,.62)" mask="url(#guide-holes)" />}
-        {holes.map((h, i) => <rect key={i} data-testid="guide-target" className="guide-hole guide-ring" {...h} rx={10} fill="none" stroke="var(--color-accent)" strokeWidth={2} />)}
       </svg>
+      {holes.map((h, i) => <div key={i} data-testid="guide-target" className="guide-ring" style={{ left: h.x, top: h.y, width: h.width, height: h.height }} />)}
 
       <section
         ref={card}
         aria-label="Guide"
         data-testid="guide"
+        // Menus of the app close on a press outside them; this one is not meant for them.
+        onPointerDown={(e) => e.stopPropagation()}
         style={{ position: 'absolute', left: 0, top: 0, transform: `translate(${place.x}px, ${place.y}px)`, transition: 'transform .28s cubic-bezier(.3,.7,.2,1)', boxSizing: 'border-box', width: 330, maxWidth: 'calc(100vw - 32px)', padding: 16, borderRadius: 14, border: '1px solid var(--color-accent)', background: 'var(--color-elevated)', color: 'var(--color-foreground)', boxShadow: '0 18px 50px rgba(0,0,0,.55)', pointerEvents: 'auto' }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: 11.5, color: 'var(--color-muted)' }}>
@@ -146,7 +154,8 @@ export function GuideLayer({ guide, next, editorState, onFinished, onAgain }: { 
         </footer>
         {at === 0 && !finished && <p style={{ ...note, color: 'var(--color-subtle)' }}>This is a practice copy. Nothing here touches your projects, and refreshing starts it again.</p>}
       </section>
-    </div>
+    </div>,
+    host,
   )
 }
 

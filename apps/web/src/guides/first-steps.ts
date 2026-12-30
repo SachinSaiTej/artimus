@@ -1,6 +1,7 @@
 /** The three guides to start with: each is a small design of its own, not the retail shop. */
 import { AAL_VERSION, placements, type AalComponent, type AalConnection, type AalDocument } from '@artimus/aal-spec'
 import { computeAvailability, lostPlaces } from '@artimus/simulation-engine'
+import { FAILURE, node, palette, RATE } from './targets'
 import type { EditorState, Guide, GuideStep } from './types'
 
 const ofType = (doc: AalDocument, type: string) => doc.components.filter((c) => c.type === type)
@@ -44,10 +45,6 @@ const design = (id: string, name: string, components: AalComponent[], connection
 
 /** For steps that only look at the design and the simulator. */
 const editor = (check: (state: EditorState) => boolean): GuideStep['done'] => (view) => view.editor !== null && check(view.editor)
-const RATE = '[data-testid="simulate-scroll"] >> has:Arrival rate'
-const FAILURE = ['[aria-label="What fails"]', '[aria-label="Where"]', 'text:Add failure']
-const node = (id: string) => `.react-flow__node[data-id="${id}"]`
-const palette = (name: string) => `[title="Drag to add a ${name}"]`
 
 export const FIRST_STEPS: Guide[] = [
   {
@@ -82,7 +79,7 @@ export const FIRST_STEPS: Guide[] = [
       { title: 'Run it', target: ['text:Simulate'], text: 'Click Simulate. With 500 requests a second, everything is fine.', done: editor((s) => s.mode === 'simulate' && s.result !== null) },
       { title: 'Break it', target: [RATE, '.react-flow'], text: 'A sale starts: set the arrival rate to 3000. The parts that cannot keep up turn red.', done: editor((s) => s.rate >= 3000 && overloaded(s)) },
       { title: 'Fix it', target: ['[data-testid="fixes"]'], text: 'Click “How do I fix this?” in the results. Every suggestion was tried in the simulator first. Apply one, and repeat until nothing is red.', done: editor((s) => s.rate >= 3000 && calm(s)) },
-      { title: 'Take the database down', target: FAILURE, text: 'Under “What fails”, choose a component outage and Orders DB, then add the failure. Look at what else is affected.', done: editor((s) => down(s, 'relational_database')) },
+      { title: 'Take the database down', target: FAILURE, text: 'Under “What fails”, choose a component outage and Orders DB, then add the failure. It is marked DOWN.', done: editor((s) => down(s, 'relational_database')) },
       { title: 'Bring it back', target: ['[title="Remove"]'], text: 'Remove the failure again.', done: editor((s) => s.faults.length === 0) },
       { title: 'Remove single points of failure', target: ({ editor }) => (editor?.mode === 'edit' ? ['text:Replicas', '.react-flow'] : ['text:Edit', '[data-testid="availability"]']), text: 'A part with one copy stops everything when it fails. The results list them. Click Edit, select each one, and set its replicas to 2.', done: editor((s) => singlePoints(s.doc).length === 0) },
     ],

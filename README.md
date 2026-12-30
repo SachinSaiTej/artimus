@@ -30,6 +30,8 @@ Open <http://127.0.0.1:5173>. Use this address, not `localhost`, which may not c
 
 ### 1. Follow an order through a whole company
 
+Prefer to be guided? Click **Features** at the bottom left and choose a **Live example**.
+
 1. On the first screen, click **Open the sample project**. (If you already have a project:
    **Templates** → **Retail shop**.) You see six services, connected by Kafka topics and APIs.
 2. On the right, click `POST /api/orders`. The path lights up, with each step listed.
