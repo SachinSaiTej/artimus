@@ -168,6 +168,24 @@ export function validateAalDocument(doc: AalDocument): ValidationIssue[] {
     }
   }
 
+  // Request types: ids are references, and a missing connection silently shortens a path.
+  const typeIds = new Set<string>()
+  for (const t of doc.requestTypes ?? []) {
+    if (typeIds.has(t.id)) {
+      issues.push({ severity: 'error', code: 'DUPLICATE_REQUEST_TYPE_ID', message: `Duplicate request type id "${t.id}".`, entityIds: [t.id] })
+    }
+    typeIds.add(t.id)
+    const missing = t.connectionIds.filter((id) => !connectionIds.has(id))
+    if (missing.length > 0) {
+      issues.push({
+        severity: 'warning',
+        code: 'REQUEST_TYPE_MISSING_CONNECTION',
+        message: `Request type "${t.name}" uses ${missing.length === 1 ? 'a connection that does' : `${missing.length} connections that do`} not exist: ${missing.join(', ')}.`,
+        entityIds: [t.id, ...missing],
+      })
+    }
+  }
+
   return issues
 }
 

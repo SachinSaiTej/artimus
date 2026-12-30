@@ -59,7 +59,7 @@ A snapshot of what the application does today. All features are **local-first**
 ## Architecture language (AAL)
 
 - Canonical vendor-neutral JSON: `system`, `components`, `connections`,
-  `groups`, `scenarios`, `metadata`, `aalVersion` (1.2; 1.0 and 1.1 files still open).
+  `groups`, `scenarios`, `metadata`, `requestTypes`, `aalVersion` (1.3; older 1.x files still open).
 - 19-type **component catalogue** with `defaultConfig` (capacity/latency) and a
   `simulationBehavior` (source / router / compute / datastore / queue / stream /
   group).
@@ -101,6 +101,20 @@ A snapshot of what the application does today. All features are **local-first**
 - **Sample project:** the retail shop, six services, in one click from **Templates**.
 - `--merge previous.aal.json` re-ingests into a hand-edited document: your edits
   win, new services are added, vanished ones are marked STALE (never deleted).
+
+## Realistic simulation
+
+- **Request types**: kinds of requests with a share of the traffic and a path of their own, such as
+  90% "View product" and 10% "Place order". Choose the path by ticking connections, or take an API read
+  from the code. Selecting a type shows its path on the diagram, and results are listed per type. They
+  belong to the design: saved, exported, and undone with it.
+- **Changing traffic** (Stochastic): steady, a sudden spike, or a day with quiet and busy hours, up to a
+  peak you choose. Components are judged by their busiest 5 seconds.
+- **Autoscaling** per component: minimum and maximum copies, the load that adds one, and how long a new
+  one takes to start. A chart shows the copies running over time, and cost follows the average traffic.
+- **How do I fix this?** appears when something is overloaded, running hot, or failing. It tries more
+  copies, autoscaling, a cache, a circuit breaker, and more in the simulator, and shows up to three that
+  helped, with before, after, and cost. **Apply** is one step you can undo. Not in challenges.
 
 ## Simulation (analytical engine)
 

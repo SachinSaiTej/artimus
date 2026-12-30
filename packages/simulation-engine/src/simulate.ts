@@ -11,17 +11,22 @@
  *  - Latency follows SYNCHRONOUS edges only (async/replication decouple the caller);
  *    end-to-end latency is the slowest synchronous path from the entry.
  *  - Retries add load: a steady-state estimate of tries per call (retry-load.ts).
+ *  - Request types: each type's share follows only its own connections (routes.ts).
+ *  - Autoscaling: the number of copies it settles at under this load.
  *  - Throughput is the entry rate scaled down by the tightest bottleneck (min 1/ρ).
  *
  * Deterministic ⇒ reproducible: same document + workload ⇒ identical result.
  */
 import type { AalComponent, AalDocument, AalScenario, AalWorkload } from '@artimus/aal-spec'
+import { autoscalingOf, settledCopies } from './autoscaling'
 import { applyFaults } from './faults'
-import { buildGraph, topologicalOrder, type CompiledGraph } from './graph'
+import { buildGraph, topologicalOrder, type CompiledGraph, type SimEdge } from './graph'
 import { estimateRetries, usesRetries } from './retry-load'
+import { addLoads, buildRoutes, cycleWarnings, routeLoad, type Route } from './routes'
 import type {
   ComponentMetrics,
   ComponentStatus,
+  RequestTypeMetrics,
   SimulationOptions,
   SimulationResult,
   SimulationWarning,
@@ -39,34 +44,14 @@ function serviceTimeOf(component: AalComponent): number {
   return typeof s === 'number' && s >= 0 ? s : 0
 }
 
-/** Offered load per component via topological flow propagation (back-edges skipped). */
-function propagateLoad(
-  graph: CompiledGraph,
-  order: string[],
-  backEdges: Set<string>,
-  entry: string,
-  entryRate: number,
-  tries: ReadonlyMap<string, number> = new Map(),
-): Map<string, number> {
-  const load = new Map<string, number>()
-  for (const id of graph.components.keys()) load.set(id, 0)
-  load.set(entry, entryRate)
-  for (const id of order) {
-    const incoming = load.get(id) ?? 0
-    for (const edge of graph.outgoing.get(id) ?? []) {
-      if (backEdges.has(edge.id)) continue
-      load.set(edge.to, (load.get(edge.to) ?? 0) + incoming * edge.callsPerRequest * (tries.get(edge.id) ?? 1))
-    }
-  }
-  return load
-}
-
 function componentMetrics(
   component: AalComponent,
   arrivalRateRps: number,
   warningUtilization: number,
 ): ComponentMetrics {
-  const serviceRateRps = capacityOf(component)
+  const scaling = autoscalingOf(component)
+  const copies = scaling ? settledCopies(scaling, arrivalRateRps) : 0
+  const serviceRateRps = scaling ? scaling.perCopyRps * copies : capacityOf(component)
   const serviceTimeMs = serviceTimeOf(component)
 
   let utilization: number | null = null
@@ -98,13 +83,13 @@ function componentMetrics(
     waitTimeMs,
     responseTimeMs,
     status,
+    ...(scaling ? { copies: { min: copies, max: copies, average: copies } } : {}),
   }
 }
 
 /** Longest synchronous path of response time from `entry`; null if that path saturates. */
 function endToEndLatency(
-  graph: CompiledGraph,
-  backEdges: Set<string>,
+  route: Route,
   entry: string,
   responseById: Map<string, number | null>,
 ): number | null {
@@ -118,8 +103,8 @@ function endToEndLatency(
     }
     memo.set(id, own) // guard against cycles mid-DFS
     let downstreamMax = 0
-    for (const edge of graph.outgoing.get(id) ?? []) {
-      if (edge.type !== 'synchronous' || backEdges.has(edge.id)) continue
+    for (const edge of route.outgoing.get(id) ?? []) {
+      if (edge.type !== 'synchronous') continue
       const child = visit(edge.to)
       if (child === null) {
         memo.set(id, null)
@@ -209,26 +194,28 @@ export function simulateWorkload(
     return emptyResult(scenarioId, seed, entry, entryRate, components, warnings)
   }
 
-  const { order, backEdges } = topologicalOrder(graph, entry)
-  if (backEdges.size > 0) {
-    warnings.push({
-      code: 'CYCLE_DETECTED',
-      message: 'Architecture contains a cycle; back-edges were ignored for flow and latency.',
-      entityIds: [...backEdges],
-    })
-  }
+  const { routes, warnings: routeWarnings } = buildRoutes(effectiveDoc, graph, entry)
+  warnings.push(...cycleWarnings(routes, 'Architecture contains a cycle; back-edges were ignored for flow and latency.'), ...routeWarnings)
 
-  const normalLoad = propagateLoad(graph, order, backEdges, entry, entryRate)
+  const loadWith = (tries?: ReadonlyMap<string, number>) => addLoads(routes.map((route) => routeLoad(route, entry, entryRate, tries)))
+  const normal = loadWith()
+  const normalLoad = normal.byComponent
   let load = normalLoad
   let retries: SimulationResult['retries']
   if (usesRetries(graph)) {
     let computedFor = ''
-    const estimates = estimateRetries(graph, order, backEdges, (component, tries) => {
+    const { order, backEdges } = topologicalOrder(graph, entry)
+    const metricsAt = (component: AalComponent, tries: ReadonlyMap<string, number>) => {
       const key = [...tries.values()].join()
-      if (key !== computedFor) [load, computedFor] = [propagateLoad(graph, order, backEdges, entry, entryRate, tries), key]
+      if (key !== computedFor) [load, computedFor] = [loadWith(tries).byComponent, key]
       return componentMetrics(component, load.get(component.id) ?? 0, warningUtilization)
-    })
-    load = propagateLoad(graph, order, backEdges, entry, entryRate, new Map([...estimates].map(([id, e]) => [id, e.tries])))
+    }
+    const usage = (edge: SimEdge) => {
+      const callers = normalLoad.get(edge.from) ?? 0
+      return callers > 0 ? (normal.byConnection.get(edge.id) ?? 0) / (callers * edge.callsPerRequest) : 0
+    }
+    const estimates = estimateRetries(graph, order, backEdges, metricsAt, routes[0]!.type ? usage : undefined)
+    load = loadWith(new Map([...estimates].map(([id, e]) => [id, e.tries]))).byComponent
     retries = [...estimates.values()].filter((e) => e.tries > 1 + 1e-9 || e.breakerTrips)
   }
   const components = effectiveDoc.components.map((c) => {
@@ -238,18 +225,27 @@ export function simulateWorkload(
   })
   warnings.push(...retryWarnings(components, retries ?? [], graph))
 
-  // Throughput: scale the entry rate by the tightest capped bottleneck (min 1/ρ).
-  let minInverseRho = Infinity
-  for (const m of components) {
-    if (m.serviceRateRps !== null && m.arrivalRateRps > 0) {
-      minInverseRho = Math.min(minInverseRho, m.serviceRateRps / m.arrivalRateRps)
-    }
-  }
-  const throughputRps =
-    minInverseRho === Infinity ? entryRate : entryRate * Math.min(1, minInverseRho)
-
+  // Throughput: scale each route's rate by its tightest capped bottleneck (min 1/ρ).
+  const metricsById = new Map(components.map((m) => [m.componentId, m]))
   const responseById = new Map(components.map((m) => [m.componentId, m.responseTimeMs]))
-  const endToEndLatencyMs = endToEndLatency(graph, backEdges, entry, responseById)
+  const byRoute = routes.map((route) => {
+    let minInverseRho = Infinity
+    for (const id of route.order) {
+      const m = metricsById.get(id)!
+      if (m.serviceRateRps !== null && m.arrivalRateRps > 0) minInverseRho = Math.min(minInverseRho, m.serviceRateRps / m.arrivalRateRps)
+    }
+    const rate = entryRate * route.share
+    return {
+      route,
+      entryRateRps: rate,
+      throughputRps: minInverseRho === Infinity ? rate : rate * Math.min(1, minInverseRho),
+      endToEndLatencyMs: endToEndLatency(route, entry, responseById),
+    }
+  })
+  const throughputRps = byRoute.reduce((sum, r) => sum + r.throughputRps, 0)
+  const latencies = byRoute.map((r) => r.endToEndLatencyMs)
+  const endToEndLatencyMs = latencies.some((l) => l === null) ? null : Math.max(...(latencies as number[]))
+  const requestTypes = byRoute.flatMap(({ route, ...metrics }): RequestTypeMetrics[] => (route.type ? [{ typeId: route.type.id, name: route.type.name, share: route.share, ...metrics }] : []))
 
   const saturated = components.some((m) => m.utilization !== null && m.utilization >= 1)
   const bottleneckIds = components
@@ -271,6 +267,7 @@ export function simulateWorkload(
     components,
     warnings,
     ...(retries?.length ? { retries } : {}),
+    ...(requestTypes.length ? { requestTypes } : {}),
   }
 }
 

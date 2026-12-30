@@ -22,9 +22,9 @@ limited capacity, and failures, and see the design of code that already exists.
 |---|---|
 | **Design** | Build an architecture from an empty canvas or a template. Add, connect, configure, and check components |
 | **Keep** | Projects, saved designs, snapshots that can be compared and restored, import and export |
-| **Load** | Set the traffic and see throughput, latency, queues, errors, utilization, and bottlenecks |
+| **Load** | Set the traffic, steady or changing, with several kinds of requests, and see throughput, latency, queues, errors, utilization, and bottlenecks |
 | **Break** | Take components or connections down, slow them, or reduce their capacity, and see what else is hit and how it recovers |
-| **Explain** | See why a result is what it is: the formula, its inputs, and its assumptions |
+| **Explain** | See why a result is what it is: the formula, its inputs, and its assumptions. Get fixes that were tried in the simulator and helped |
 | **Decide** | Compare runs, availability, single points of failure, and estimated cost |
 | **Practise** | Solve challenges with targets and get a reason for every one missed |
 | **Read code** | Turn Python and Java repositories, docker-compose, Kubernetes, and Terraform into diagrams, with APIs, scheduled jobs, and events |

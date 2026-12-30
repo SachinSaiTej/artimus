@@ -20,18 +20,25 @@
  *  - A `circuitBreaker` rejects calls to a failing dependency for a while (breaker.ts).
  *  - Faults may carry a time window (startSeconds / durationSeconds) to show
  *    degradation and recovery over time.
+ *  - Request types: each request belongs to one type and follows only its connections.
+ *  - The arrival rate may change over the run (traffic.ts), and components may add
+ *    and remove copies with their load (autoscaling.ts).
  *  - Metrics exclude a warm-up period; time series cover the whole run.
  */
-import type { AalComponent, AalDocument, AalScenario, AalWorkload } from '@artimus/aal-spec'
+import type { AalComponent, AalDocument, AalScenario, AalWorkload, TrafficPattern } from '@artimus/aal-spec'
+import { autoscalingOf, SCALE_CHECK_SECONDS, SCALE_DOWN_WAIT_SECONDS, wantedCopies, type Autoscaling } from './autoscaling'
 import { CircuitBreaker } from './breaker'
 import { EventQueue, type TimedEvent } from './event-queue'
 import { Fifo } from './fifo'
 import type { Fault } from './faults'
-import { buildGraph, topologicalOrder, type SimEdge } from './graph'
+import { buildGraph, type SimEdge } from './graph'
 import { createRng, type Rng } from './rng'
+import { buildRoutes, cycleWarnings, routeLoad, type Route } from './routes'
+import { trafficOf } from './traffic'
 import type {
   ComponentMetrics,
   ComponentStatus,
+  RequestTypeMetrics,
   SimulationResult,
   SimulationSummary,
   SimulationWarning,
@@ -71,6 +78,8 @@ export interface StochasticComponentMetrics extends ComponentMetrics {
   meanQueueDepth: number
   maxQueueDepth: number
   latency: LatencyStats | null
+  /** Busiest 5 seconds, 0–1. Only when traffic or copies change during the run. */
+  peakUtilization?: number
 }
 
 export interface StochasticSummary extends SimulationSummary {
@@ -108,8 +117,12 @@ export interface ConnectionOutcome {
 export interface TimeBucket {
   /** Bucket start (s). */
   t: number
-  /** Successful end-to-end completions per second. */
+  /** Requests that arrived, per second. */
+  offeredRps: number
+  /** Of the requests that arrived in this bucket, those answered in the end; per second. */
   throughputRps: number
+  /** Answers given in this bucket, whenever the request arrived; per second. */
+  answeredRps: number
   errorRate: number
   p50Ms: number | null
   p95Ms: number | null
@@ -126,11 +139,15 @@ export interface StochasticResult extends SimulationResult {
   simulatedSeconds: number
   warmupSeconds: number
   eventsProcessed: number
+  /** Absent when the traffic was steady. */
+  traffic?: TrafficPattern
   timeSeries: {
     bucketSeconds: number
     buckets: TimeBucket[]
     /** Queue depth sampled at the end of each bucket, per component. */
     queueDepth: Record<string, number[]>
+    /** Running copies at the end of each bucket, for components with autoscaling. */
+    copies?: Record<string, number[]>
   }
 }
 
@@ -151,7 +168,7 @@ interface Station {
   meanServiceMs: number
   busy: number
   queue: Fifo<Call>
-  outgoing: SimEdge[]
+  scaler: Scaler | null
   // stats (measured window only, except the queue samples)
   arrivals: number
   completed: number
@@ -164,7 +181,27 @@ interface Station {
   responseTimes: number[]
 }
 
+/** State of one autoscaled component. */
+interface Scaler {
+  rule: Autoscaling
+  copies: number
+  starting: number
+  /** Whole run, not only the measured window. */
+  busyMs: number
+  workerMs: number
+  /** Totals at the last check. */
+  seenBusyMs: number
+  seenWorkerMs: number
+  wanted: { t: number; copies: number }[]
+  // measured window
+  measuredWorkerMs: number
+  measuredCopyMs: number
+  min: number
+  max: number
+}
+
 interface Call {
+  route: Route
   station: Station
   /** The dependency of the caller this is a try for; null when nobody waits. */
   dependency: Dependency | null
@@ -195,6 +232,8 @@ type SimEvent =
   | (TimedEvent & { kind: 'timeout'; call: Call })
   | (TimedEvent & { kind: 'retry'; dependency: Dependency })
   | (TimedEvent & { kind: 'sample' })
+  | (TimedEvent & { kind: 'scaleCheck' })
+  | (TimedEvent & { kind: 'copiesReady'; station: Station; count: number })
 
 function workersFor(component: AalComponent): { workers: number | null; meanServiceMs: number } {
   const cap = component.config.capacityRps
@@ -204,6 +243,15 @@ function workersFor(component: AalComponent): { workers: number | null; meanServ
   const workers = Math.max(1, Math.round((cap * serviceMs) / 1000))
   return { workers, meanServiceMs: (workers * 1000) / cap }
 }
+
+function scalerFor(component: AalComponent): Scaler | null {
+  const rule = autoscalingOf(component)
+  if (!rule) return null
+  const copies = rule.initial
+  return { rule, copies, starting: 0, busyMs: 0, workerMs: 0, seenBusyMs: 0, seenWorkerMs: 0, wanted: [], measuredWorkerMs: 0, measuredCopyMs: 0, min: copies, max: copies }
+}
+
+const withCapacity = (component: AalComponent, capacityRps: number): AalComponent => ({ ...component, config: { ...component.config, capacityRps } })
 
 function exponential(rng: Rng, mean: number): number {
   if (mean <= 0) return 0
@@ -310,12 +358,13 @@ export function simulateStochastic(
 
   const stations = new Map<string, Station>()
   for (const component of doc.components) {
+    const scaler = scalerFor(component)
     stations.set(component.id, {
       component,
-      ...workersFor(component),
+      ...workersFor(scaler ? withCapacity(component, scaler.rule.perCopyRps * scaler.copies) : component),
+      scaler,
       busy: 0,
       queue: new Fifo(),
-      outgoing: [],
       arrivals: 0,
       completed: 0,
       dropped: 0,
@@ -336,31 +385,17 @@ export function simulateStochastic(
     })
   }
 
-  const { order, backEdges } = stations.has(entry)
-    ? topologicalOrder(graph, entry)
-    : { order: [] as string[], backEdges: new Set<string>() }
-  if (backEdges.size > 0) {
-    warnings.push({
-      code: 'CYCLE_DETECTED',
-      message: 'Architecture contains a cycle; back-edges were ignored.',
-      entityIds: [...backEdges],
-    })
-  }
-  for (const [id, station] of stations) {
-    station.outgoing = (graph.outgoing.get(id) ?? []).filter((e) => !backEdges.has(e.id))
-  }
+  const { routes, warnings: routeWarnings } = buildRoutes(doc, graph, entry)
+  warnings.push(...cycleWarnings(routes, 'Architecture contains a cycle; back-edges were ignored.'), ...routeWarnings)
+  const traffic = trafficOf(workload.traffic)
+  const scaled = [...stations.values()].filter((s) => s.scaler)
+  /** Averages over the run hide the busy part. */
+  const changing = !traffic.steady || scaled.length > 0
 
   // Event budget: shorten the run (never below MIN_DURATION_SECONDS) when needed.
   let callsPerSecond = 0
-  {
-    const load = new Map<string, number>([[entry, rate]])
-    for (const id of order) {
-      const incoming = load.get(id) ?? 0
-      callsPerSecond += incoming
-      for (const edge of stations.get(id)?.outgoing ?? []) {
-        load.set(edge.to, (load.get(edge.to) ?? 0) + incoming * edge.callsPerRequest)
-      }
-    }
+  if (stations.has(entry)) {
+    for (const route of routes) for (const calls of routeLoad(route, entry, rate * traffic.average).byComponent.values()) callsPerSecond += calls
   }
   const requestedSeconds = options.durationSeconds ?? DEFAULT_DURATION_SECONDS
   const affordableSeconds = callsPerSecond > 0 ? maxEvents / (callsPerSecond * EVENTS_PER_CALL) : Infinity
@@ -402,13 +437,22 @@ export function simulateStochastic(
   const bucketRetries = new Array<number>(bucketCount).fill(0)
   const breakers = new Map<string, CircuitBreaker>()
   const outcomes = new Map<string, ConnectionOutcome>()
-  for (const station of stations.values()) {
-    for (const edge of station.outgoing) {
-      if (edge.type !== 'synchronous') continue
+  for (const id of stations.keys()) {
+    for (const edge of graph.outgoing.get(id) ?? []) {
+      if (edge.type !== 'synchronous' || !routes.some((r) => r.outgoing.get(id)?.some((e) => e.id === edge.id))) continue
       outcomes.set(edge.id, { connectionId: edge.id, calls: 0, failed: 0, timedOut: 0, retries: 0, rejected: 0 })
       if (edge.breaker) breakers.set(edge.id, new CircuitBreaker(edge.breaker))
     }
   }
+
+  const bucketAnswered = new Array<number>(bucketCount).fill(0)
+  const bucketOffered = new Array<number>(bucketCount).fill(0)
+  const byRoute = new Map(routes.map((route) => [route, { offered: 0, failed: 0, latencies: [] as number[] }]))
+  const copySamples: Record<string, number[]> = {}
+  for (const station of scaled) copySamples[station.component.id] = []
+  /** Busy share of each bucket, per component; only filled when `changing`. */
+  const busySamples = new Map<string, number[]>([...stations.keys()].map((id) => [id, []]))
+  const bucketBusy = new Map<Station, { busyMs: number; workerMs: number }>([...stations.values()].map((s) => [s, { busyMs: 0, workerMs: 0 }]))
 
   const measured = (t: number) => t >= warmupMs
 
@@ -420,6 +464,20 @@ export function simulateStochastic(
       const busy = station.workers === null ? 0 : station.busy
       station.busyTimeMs += busy * (to - from)
       station.queueArea += station.queue.length * (to - from)
+      if (station.scaler) {
+        station.scaler.measuredWorkerMs += (station.workers ?? 0) * (to - from)
+        station.scaler.measuredCopyMs += station.scaler.copies * (to - from)
+      }
+    }
+    if (changing && station.workers !== null) {
+      const elapsed = Math.max(0, Math.min(now, endMs) - station.lastChange)
+      const sample = bucketBusy.get(station)!
+      sample.busyMs += station.busy * elapsed
+      sample.workerMs += station.workers * elapsed
+      if (station.scaler) {
+        station.scaler.busyMs += station.busy * elapsed
+        station.scaler.workerMs += station.workers * elapsed
+      }
     }
     station.lastChange = now
   }
@@ -438,6 +496,7 @@ export function simulateStochastic(
       const bucket = Math.min(bucketCount - 1, Math.floor(call.start / bucketMs))
       if (ok) {
         bucketOk[bucket]!++
+        bucketAnswered[Math.min(bucketCount - 1, Math.floor(now / bucketMs))]!++
         bucketLatencies[bucket]!.push(now - call.start)
       } else bucketFail[bucket]!++
       if (measured(call.start)) {
@@ -445,7 +504,11 @@ export function simulateStochastic(
           completedRoots++
           if (call.degraded) degradedRoots++
           e2eLatencies.push(now - call.start)
-        } else failedRoots++
+          byRoute.get(call.route)!.latencies.push(now - call.start)
+        } else {
+          failedRoots++
+          byRoute.get(call.route)!.failed++
+        }
       }
     }
     report(call, ok)
@@ -500,7 +563,7 @@ export function simulateStochastic(
       }
     }
     if (measured(now)) outcome.calls++
-    startCall(target, dependency, edge, permission === 'trial')
+    startCall(target, dependency.parent.route, dependency, edge, permission === 'trial')
   }
 
   const beginService = (call: Call): void => {
@@ -515,8 +578,8 @@ export function simulateStochastic(
     schedule({ kind: 'serviceDone', time: now + serviceMs, call, serviceMs })
   }
 
-  const startCall = (station: Station, dependency: Dependency | null, edge: SimEdge | null, trial = false): void => {
-    const call: Call = { station, dependency, pending: 0, start: now, settled: false, reported: false, root: edge === null, degraded: false, trial }
+  const startCall = (station: Station, route: Route, dependency: Dependency | null, edge: SimEdge | null, trial = false): void => {
+    const call: Call = { station, route, dependency, pending: 0, start: now, settled: false, reported: false, root: edge === null, degraded: false, trial }
     if (measured(now)) station.arrivals++
     if (edge && edge.type === 'synchronous' && edge.timeoutMs !== undefined) {
       schedule({ kind: 'timeout', time: now + edge.timeoutMs, call })
@@ -544,12 +607,13 @@ export function simulateStochastic(
     const station = call.station
     touch(station)
     station.busy--
-    const next = station.queue.shift()
+    // After copies were removed, the work that was already running finishes first.
+    const next = station.workers === null || station.busy < station.workers ? station.queue.shift() : undefined
     if (next) beginService(next)
 
     if (call.settled) return // a sync dependency already failed it, or it timed out upstream
     call.pending = 1 // stays open until every dependency has been started
-    for (const edge of station.outgoing) {
+    for (const edge of call.route.outgoing.get(station.component.id) ?? []) {
       const target = stations.get(edge.to)
       if (!target) continue
       const n = sampleCalls(rng, edge.callsPerRequest)
@@ -557,16 +621,65 @@ export function simulateStochastic(
         if (edge.type === 'synchronous') {
           call.pending++
           tryDependency({ parent: call, edge, target, tries: 0 })
-        } else startCall(target, null, edge)
+        } else startCall(target, call.route, null, edge)
         if (call.settled) return
       }
     }
     if (--call.pending === 0) settle(call, true)
   }
 
+  const setCopies = (station: Station, copies: number): void => {
+    const scaler = station.scaler!
+    touch(station)
+    scaler.copies = copies
+    if (measured(now)) {
+      scaler.min = Math.min(scaler.min, copies)
+      scaler.max = Math.max(scaler.max, copies)
+    }
+    Object.assign(station, workersFor(withCapacity(station.component, scaler.rule.perCopyRps * copies)))
+    while (station.busy < station.workers!) {
+      const next = station.queue.shift()
+      if (!next) break
+      beginService(next)
+    }
+  }
+
+  const checkScale = (station: Station): void => {
+    const scaler = station.scaler!
+    touch(station)
+    const workerMs = scaler.workerMs - scaler.seenWorkerMs
+    const utilization = workerMs > 0 ? Math.min(1, (scaler.busyMs - scaler.seenBusyMs) / workerMs) : 0
+    scaler.seenBusyMs = scaler.busyMs
+    scaler.seenWorkerMs = scaler.workerMs
+    if (clock.componentDown(station.component.id, now)) return // no load to judge by
+    const wanted = wantedCopies(scaler.rule, scaler.copies, utilization)
+    scaler.wanted = [...scaler.wanted.filter((w) => w.t > now - SCALE_DOWN_WAIT_SECONDS * 1000), { t: now, copies: wanted }]
+    const missing = wanted - scaler.copies - scaler.starting
+    if (missing > 0) {
+      scaler.starting += missing
+      schedule({ kind: 'copiesReady', time: now + scaler.rule.startupSeconds * 1000, station, count: missing })
+    } else if (wanted < scaler.copies && scaler.starting === 0 && now >= SCALE_DOWN_WAIT_SECONDS * 1000) {
+      const needed = Math.max(...scaler.wanted.map((w) => w.copies))
+      if (needed < scaler.copies) setCopies(station, needed)
+    }
+  }
+
+  /** Time of the next arrival; with changing traffic, candidates at the peak rate are thinned out. */
+  const nextArrival = (): number => {
+    let time = now + exponential(rng, 1000 / (rate * traffic.peak))
+    while (!traffic.steady && time < endMs && rng() * traffic.peak >= traffic.at(time / endMs)) time += exponential(rng, 1000 / (rate * traffic.peak))
+    return time
+  }
+  const pickRoute = (): Route => {
+    if (routes.length === 1) return routes[0]!
+    let left = rng()
+    return routes.find((r) => (left -= r.share) < 0) ?? routes[routes.length - 1]!
+  }
+
   // Seed the event list.
   const entryStation = stations.get(entry)
-  if (entryStation && rate > 0) schedule({ kind: 'arrival', time: exponential(rng, 1000 / rate) })
+  if (entryStation && rate > 0) schedule({ kind: 'arrival', time: nextArrival() })
+  if (scaled.length > 0) schedule({ kind: 'scaleCheck', time: SCALE_CHECK_SECONDS * 1000 })
   for (let b = 1; b <= bucketCount; b++) schedule({ kind: 'sample', time: Math.min(b * bucketMs, endMs) })
 
   let events = 0
@@ -583,9 +696,14 @@ export function simulateStochastic(
     now = event.time
     switch (event.kind) {
       case 'arrival': {
-        offered += measured(now) ? 1 : 0
-        startCall(entryStation!, null, null)
-        schedule({ kind: 'arrival', time: now + exponential(rng, 1000 / rate) })
+        const route = pickRoute()
+        bucketOffered[Math.min(bucketCount - 1, Math.floor(now / bucketMs))]!++
+        if (measured(now)) {
+          offered++
+          byRoute.get(route)!.offered++
+        }
+        startCall(entryStation!, route, null, null)
+        schedule({ kind: 'arrival', time: nextArrival() })
         break
       }
       case 'serviceDone':
@@ -605,6 +723,22 @@ export function simulateStochastic(
         break
       case 'sample':
         for (const [id, station] of stations) queueSamples[id]!.push(station.queue.length)
+        for (const station of scaled) copySamples[station.component.id]!.push(station.scaler!.copies)
+        if (changing) {
+          for (const [station, sample] of bucketBusy) {
+            touch(station)
+            busySamples.get(station.component.id)!.push(sample.workerMs > 0 ? sample.busyMs / sample.workerMs : 0)
+            sample.busyMs = sample.workerMs = 0
+          }
+        }
+        break
+      case 'scaleCheck':
+        for (const station of scaled) checkScale(station)
+        schedule({ kind: 'scaleCheck', time: now + SCALE_CHECK_SECONDS * 1000 })
+        break
+      case 'copiesReady':
+        event.station.scaler!.starting -= event.count
+        setCopies(event.station, event.station.scaler!.copies + event.count)
         break
     }
   }
@@ -620,18 +754,35 @@ export function simulateStochastic(
   const simulatedMs = capped ? now : endMs
   const windowMs = Math.max(1, simulatedMs - warmupMs)
 
+  const smoothing = Math.max(1, Math.round(5 / bucketSeconds))
+  const busiest = (samples: number[]): number => {
+    const from = Math.floor(warmupMs / bucketMs)
+    let peak = 0
+    for (let i = from; i < samples.length; i++) {
+      const window = samples.slice(Math.max(from, i - smoothing + 1), i + 1)
+      if (window.length === smoothing) peak = Math.max(peak, window.reduce((sum, v) => sum + v, 0) / smoothing)
+    }
+    return Math.min(1, peak)
+  }
+
   // Per-component metrics (ComponentMetrics-compatible so the canvas overlay is shared).
   const components: StochasticComponentMetrics[] = doc.components.map((component) => {
     const station = stations.get(component.id)!
-    const capacity = typeof component.config.capacityRps === 'number' && component.config.capacityRps > 0
-      ? component.config.capacityRps
-      : null
+    const { scaler } = station
+    const averageCopies = scaler ? scaler.measuredCopyMs / windowMs : 0
+    const capacity = scaler
+      ? scaler.rule.perCopyRps * averageCopies
+      : typeof component.config.capacityRps === 'number' && component.config.capacityRps > 0
+        ? component.config.capacityRps
+        : null
     const latency = latencyStats(station.responseTimes)
-    const utilization = station.workers === null ? null : station.busyTimeMs / (station.workers * windowMs)
+    const utilization = station.workers === null ? null : station.busyTimeMs / (scaler ? Math.max(1, scaler.measuredWorkerMs) : station.workers * windowMs)
+    const peakUtilization = changing && utilization !== null ? Math.max(utilization, busiest(busySamples.get(component.id)!)) : undefined
+    const judged = peakUtilization ?? utilization
     const serviceTimeMs = typeof component.config.processingLatencyMs === 'number' ? component.config.processingLatencyMs : 0
     let status: ComponentStatus = 'ok'
-    if (utilization !== null && (utilization >= 0.98 || station.dropped > 0)) status = 'overloaded'
-    else if (utilization !== null && utilization >= warningUtilization) status = 'warning'
+    if (judged !== null && (judged >= 0.98 || station.dropped > 0)) status = 'overloaded'
+    else if (judged !== null && judged >= warningUtilization) status = 'warning'
     return {
       componentId: component.id,
       name: component.name,
@@ -650,6 +801,8 @@ export function simulateStochastic(
       meanQueueDepth: station.queueArea / windowMs,
       maxQueueDepth: station.maxQueue,
       latency,
+      ...(peakUtilization !== undefined ? { peakUtilization } : {}),
+      ...(scaler ? { copies: { min: scaler.min, max: scaler.max, average: averageCopies } } : {}),
     }
   })
 
@@ -660,7 +813,9 @@ export function simulateStochastic(
     const sorted = [...bucketLatencies[b]!].sort((x, y) => x - y)
     buckets.push({
       t: b * bucketSeconds,
+      offeredRps: bucketOffered[b]! / bucketSeconds,
       throughputRps: ok / bucketSeconds,
+      answeredRps: bucketAnswered[b]! / bucketSeconds,
       errorRate: ok + fail > 0 ? fail / (ok + fail) : 0,
       p50Ms: sorted.length ? percentile(sorted, 50) : null,
       p95Ms: sorted.length ? percentile(sorted, 95) : null,
@@ -669,11 +824,29 @@ export function simulateStochastic(
     })
   }
 
+  const requestTypes = routes.flatMap((route): RequestTypeMetrics[] => {
+    if (!route.type) return []
+    const seen = byRoute.get(route)!
+    const latency = latencyStats(seen.latencies)
+    return [
+      {
+        typeId: route.type.id,
+        name: route.type.name,
+        share: route.share,
+        entryRateRps: (seen.offered * 1000) / windowMs,
+        throughputRps: (seen.latencies.length * 1000) / windowMs,
+        endToEndLatencyMs: latency?.meanMs ?? null,
+        p95Ms: latency?.p95Ms ?? null,
+        errorRate: seen.offered > 0 ? seen.failed / seen.offered : 0,
+      },
+    ]
+  })
+
   const e2e = latencyStats(e2eLatencies)
   const droppedRequests = components.reduce((sum, c) => sum + c.dropped, 0)
   const bottleneckIds = components
     .filter((c) => c.status !== 'ok')
-    .sort((a, b) => (b.utilization ?? 0) - (a.utilization ?? 0))
+    .sort((a, b) => (b.peakUtilization ?? b.utilization ?? 0) - (a.peakUtilization ?? a.utilization ?? 0))
     .map((c) => c.componentId)
 
   return {
@@ -683,6 +856,7 @@ export function simulateStochastic(
     simulatedSeconds: simulatedMs / 1000,
     warmupSeconds: warmupMs / 1000,
     eventsProcessed: events,
+    ...(!traffic.steady && workload.traffic ? { traffic: workload.traffic } : {}),
     summary: {
       entryComponentId: entry,
       entryRateRps: rate,
@@ -707,7 +881,8 @@ export function simulateStochastic(
       return breaker ? { ...o, breakerOpen: breaker.openings.map((w) => ({ fromSeconds: w.startMs / 1000, toSeconds: Math.min(w.endMs ?? simulatedMs, simulatedMs) / 1000 })) } : o
     }),
     warnings,
-    timeSeries: { bucketSeconds, buckets, queueDepth: queueSamples },
+    timeSeries: { bucketSeconds, buckets, queueDepth: queueSamples, ...(scaled.length > 0 ? { copies: copySamples } : {}) },
+    ...(requestTypes.length > 0 ? { requestTypes } : {}),
   }
 }
 

@@ -10,7 +10,8 @@
  */
 import type { AalDocument } from '@artimus/aal-spec'
 import { applyFaults, type Fault } from './faults'
-import { buildGraph, topologicalOrder } from './graph'
+import { buildGraph } from './graph'
+import { addLoads, buildRoutes, routeLoad } from './routes'
 import type { ComponentMetrics, ComponentStatus, SimulationResult } from './types'
 
 export const METRIC_KEYS = [
@@ -104,6 +105,7 @@ export const MODEL_ASSUMPTIONS: string[] = [
   'Fan-out copies every request to each dependency (callsPerRequest scales it); fan-in sums load.',
   'Only synchronous connections add latency; asynchronous and replication connections decouple the caller.',
   'Retries add an estimated extra load; timeouts matter only for that estimate. Connection latency is not modelled in this mode.',
+  'Changing traffic and copies being added over time need Stochastic mode; here autoscaling has already settled.',
   'Circuit breakers opening and closing, and errors users see, need Stochastic mode.',
   'Cycles are broken by ignoring back-edges for flow and latency.',
   'An approximation for design exploration — not a production performance prediction.',
@@ -147,17 +149,17 @@ export function explainComponent(
   const warningUtilization = options.warningUtilization ?? 0.8
   const effectiveDoc = options.faults?.length ? applyFaults(doc, options.faults) : doc
   const entryId = result.summary.entryComponentId
-  const loadById = new Map(result.components.map((m) => [m.componentId, m.arrivalRateRps]))
   const nameById = new Map(result.components.map((m) => [m.componentId, m.name]))
 
   const graph = buildGraph(effectiveDoc)
-  const backEdges = graph.components.has(entryId) ? topologicalOrder(graph, entryId).backEdges : new Set<string>()
   const inflows: Inflow[] = []
   const tries = new Map(result.retries?.map((e) => [e.connectionId, e.tries]))
+  const { routes } = buildRoutes(effectiveDoc, graph, entryId)
+  const { byConnection } = addLoads(routes.map((route) => routeLoad(route, entryId, result.summary.entryRateRps, tries)))
   for (const [fromId, edges] of graph.outgoing) {
     for (const edge of edges) {
-      if (edge.to !== componentId || backEdges.has(edge.id)) continue
-      const rateRps = (loadById.get(fromId) ?? 0) * edge.callsPerRequest * (tries.get(edge.id) ?? 1)
+      if (edge.to !== componentId) continue
+      const rateRps = byConnection.get(edge.id) ?? 0
       if (rateRps <= 0) continue
       inflows.push({ fromId, fromName: nameById.get(fromId) ?? fromId, connectionId: edge.id, rateRps, share: 0 })
     }
@@ -221,6 +223,7 @@ function reasons(
     out.push(`Fan-in: load from ${inflows.length} callers sums to ${n(m.arrivalRateRps)} rps (largest: ${inflows[0]!.fromName}, ${Math.round(inflows[0]!.share * 100)}%).`)
   }
 
+  if (m.copies) out.push(`Autoscaling settles at ${m.copies.max} ${m.copies.max === 1 ? 'copy' : 'copies'} under this load.`)
   if (m.retryRateRps) out.push(`${n(m.retryRateRps)} of its ${n(m.arrivalRateRps)} rps are retries of failed or late calls.`)
 
   if (m.serviceRateRps === null) {

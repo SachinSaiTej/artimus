@@ -42,9 +42,10 @@ In this order. AI is last.
 | **4. Code insight** | What a change affects, where design and code have drifted apart, and design checks with fixed rules |
 | **5. Whole project** | Simulate all services of a project together |
 | **6. Sharing and learning** | Mermaid import and export, C4 export, the AAL text beside the diagram, guided walkthroughs |
+| **7. Products and clouds** | Say which product a component is, such as MySQL or PostgreSQL for a database, and which cloud it runs on: AWS, Google Cloud, or Azure. The type stays neutral, the product is a choice on top. With the zones and regions of step 3: several regions, losing a whole region, and disaster recovery |
 | **Last. AI** | Generate, explain, review, and improve designs in plain language. The AI proposes changes, the same checks as for your own edits apply, and you approve them. You bring your own API key. [What is planned](AI_INTEGRATION.md) |
 
-Step 1 is built.
+Steps 1 and 2 are built.
 
 ## Ideas for later
 

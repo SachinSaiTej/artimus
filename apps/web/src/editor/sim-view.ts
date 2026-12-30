@@ -4,9 +4,14 @@
  * Kept free of React so they can be unit-tested directly.
  */
 import { getComponentTypeDef, type AalDocument } from '@artimus/aal-spec'
-import type { ComponentStatus } from '@artimus/simulation-engine'
+import type { ComponentMetrics, ComponentStatus, StochasticComponentMetrics } from '@artimus/simulation-engine'
 
 /** Predefined default arrival rate the Simulate panel pre-fills (editable per run). */
+/** The load a component is judged by: its busiest moment when traffic or copies change, else the average. */
+export function judgedUtilization(metrics: ComponentMetrics): number | null {
+  return (metrics as Partial<StochasticComponentMetrics>).peakUtilization ?? metrics.utilization
+}
+
 export const DEFAULT_ARRIVAL_RATE_RPS = 1000
 
 /**

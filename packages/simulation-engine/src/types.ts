@@ -26,6 +26,23 @@ export interface ComponentMetrics {
   status: ComponentStatus
   /** Analytical mode: how much of the arrival rate is retries. Absent when there are none. */
   retryRateRps?: number
+  /** Copies running, for components with autoscaling. One number in analytical mode. */
+  copies?: { min: number; max: number; average: number }
+}
+
+/** Results for one kind of request. */
+export interface RequestTypeMetrics {
+  typeId: string
+  name: string
+  /** Part of all requests, 0–1. */
+  share: number
+  entryRateRps: number
+  throughputRps: number
+  /** Analytical: slowest synchronous path. Stochastic: average. null when saturated or nothing succeeded. */
+  endToEndLatencyMs: number | null
+  /** Stochastic mode only. */
+  p95Ms?: number | null
+  errorRate?: number
 }
 
 export interface SimulationSummary {
@@ -56,6 +73,8 @@ export interface SimulationResult {
   warnings: SimulationWarning[]
   /** Analytical mode: estimated tries per call on connections with retries. */
   retries?: EdgeRetryEstimate[]
+  /** One entry per request type; absent when the design has none. */
+  requestTypes?: RequestTypeMetrics[]
 }
 
 import type { Fault } from './faults'

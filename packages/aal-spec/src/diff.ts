@@ -15,7 +15,7 @@
  */
 import type { AalDocument } from './types'
 
-export type DiffEntityKind = 'document' | 'system' | 'component' | 'connection' | 'group' | 'scenario'
+export type DiffEntityKind = 'document' | 'system' | 'component' | 'connection' | 'group' | 'scenario' | 'requestType'
 
 export interface DiffEntityRef {
   kind: DiffEntityKind
@@ -57,6 +57,7 @@ const COLLECTIONS = [
   ['connections', 'connection'],
   ['groups', 'group'],
   ['scenarios', 'scenario'],
+  ['requestTypes', 'requestType'],
 ] as const
 
 export function diffDocuments(before: AalDocument, after: AalDocument, options: DiffOptions = {}): AalDiff {
@@ -76,8 +77,8 @@ export function diffDocuments(before: AalDocument, after: AalDocument, options: 
   }
 
   for (const [key, kind] of COLLECTIONS) {
-    const beforeItems = before[key] as unknown as Entity[]
-    const afterItems = after[key] as unknown as Entity[]
+    const beforeItems = (before[key] ?? []) as unknown as Entity[]
+    const afterItems = (after[key] ?? []) as unknown as Entity[]
     const beforeById = new Map(beforeItems.map((e) => [e.id, e]))
     const afterIds = new Set(afterItems.map((e) => e.id))
 

@@ -6,6 +6,7 @@
  *    else the catalogue default — flagged `assumed`).
  *  - With `replicas` = r independent instances and perfect failover, the component
  *    is up unless all are down: A_eff = 1 − (1 − A)^r.
+ *    With autoscaling, r is the minimum number of copies: only those are always there.
  *  - A request needs every component it reaches over SYNCHRONOUS connections
  *    (fan-out calls all dependencies), so system availability is the product of
  *    A_eff over the components synchronously reachable from the entry. Async,
@@ -15,6 +16,7 @@
  *  - SPOF: a component on that synchronous path with a single replica.
  */
 import { getComponentTypeDef, baseAvailabilityOf, type AalDocument } from '@artimus/aal-spec'
+import { autoscalingOf } from './autoscaling'
 import { buildGraph } from './graph'
 
 export interface ComponentAvailability {
@@ -73,7 +75,7 @@ export function computeAvailability(doc: AalDocument, entryComponentId: string):
 
   const components = doc.components.map((c): ComponentAvailability => {
     const { value: base, assumed } = baseAvailabilityOf(c.type, c.config.availability)
-    const replicas = replicasOf(c.config.replicas)
+    const replicas = autoscalingOf(c)?.min ?? replicasOf(c.config.replicas)
     const effective = 1 - (1 - base) ** replicas
     const behavior = getComponentTypeDef(c.type)?.simulationBehavior
     const critical = reachable.has(c.id) && !(behavior && EXCLUDED_BEHAVIORS.has(behavior))

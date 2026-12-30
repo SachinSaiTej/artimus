@@ -4,6 +4,8 @@
  * Fair comparison rules (documented in SIMULATION_MODEL.md):
  *  - Latency, availability, and prices are the catalogue's; values entered in the
  *    document are ignored. Capacity, replicas, connections, and retries count.
+ *  - Every request uses the whole design (request types are left out), and the copies
+ *    are the ones entered (autoscaling is left out).
  *  - A cache or CDN may absorb at most 90% of requests.
  *  - Required parts must be reached by a minimum share of requests, so a design
  *    cannot pass by leaving the work out or by hiding it behind an optional call.
@@ -75,12 +77,13 @@ export function challengeEntry(doc: AalDocument): AalComponent | undefined {
   return doc.components.find((c) => c.type === 'client')
 }
 
-/** The document as it is graded: catalogue latency and availability, no entered prices. */
+/** The document as it is graded: catalogue latency and availability, no entered prices, request types, or autoscaling. */
 export function applyChallengeRules(doc: AalDocument): AalDocument {
+  const { requestTypes: _requestTypes, ...rest } = doc
   return {
-    ...doc,
+    ...rest,
     components: doc.components.map((c) => {
-      const { availability: _availability, monthlyCostUsd: _price, ...config } = c.config
+      const { availability: _availability, monthlyCostUsd: _price, autoscaling: _autoscaling, ...config } = c.config
       return { ...c, config: { ...getComponentTypeDef(c.type)?.defaultConfig, ...config, ...lockedLatency(c.type) } }
     }),
   }

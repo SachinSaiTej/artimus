@@ -10,16 +10,17 @@ import {
   CONNECTION_TYPES,
   type AalComponent,
   type AalConnection,
+  type AutoscalingConfig,
   type ConnectionType,
   type ValidationIssue,
 } from '@artimus/aal-spec'
-import { CIRCUIT_BREAKER_DEFAULTS, DEFAULT_RETRY_BACKOFF_MS } from '@artimus/simulation-engine'
+import { AUTOSCALING_DEFAULTS, autoscalingOf, CIRCUIT_BREAKER_DEFAULTS, DEFAULT_RETRY_BACKOFF_MS } from '@artimus/simulation-engine'
 import { AlertTriangle, Calculator, CircleAlert, CheckCircle2 } from 'lucide-react'
 import { CATEGORY_PRESENTATION, getPresentation } from './presentation'
 import { DECISION_FIELDS, readDecision, withDecisionField } from './decision'
 import { readIngest, readSchedules } from './provenance'
 
-export type ComponentPatch = { name?: string; config?: Record<string, number | undefined>; metadata?: Record<string, unknown> }
+export type ComponentPatch = { name?: string; config?: Record<string, unknown>; metadata?: Record<string, unknown> }
 export type ConnectionPatch = {
   type?: ConnectionType
   protocol?: string | undefined
@@ -190,6 +191,7 @@ function ComponentForm({
         placeholder="1"
         onCommit={(v) => onChange(component.id, { config: { replicas: v } })}
       />
+      {!challenge && def?.simulationBehavior !== 'source' && <AutoscalingFields component={component} onChange={(autoscaling) => onChange(component.id, { config: { autoscaling } })} />}
       {!challenge && (
         <NumberField
           label="Availability (0–1, per replica)"
@@ -235,6 +237,39 @@ function ComponentForm({
       <Row label="Type id" value={component.type} mono />
       <Row label="ID" value={component.id} mono />
       <ProvenanceCard metadata={component.metadata} />
+    </div>
+  )
+}
+
+function AutoscalingFields({ component, onChange }: { component: AalComponent; onChange: (autoscaling: AutoscalingConfig | undefined) => void }) {
+  const { autoscaling, capacityRps, replicas } = component.config
+  const set = (patch: AutoscalingConfig) => onChange(Object.fromEntries(Object.entries({ ...autoscaling, ...patch }).filter(([, v]) => v !== undefined)))
+  const copies = replicas ?? 1
+  const wholeNumber = (v: number | undefined) => (v ? Math.max(1, Math.round(v)) : undefined)
+  // The limits in use, with the gaps filled as the simulator fills them.
+  const rule = autoscalingOf(component)
+  return (
+    <div data-testid="autoscaling">
+      <CheckField label="Autoscaling: add copies when busy" checked={autoscaling !== undefined} onChange={(on) => onChange(on ? {} : undefined)} />
+      {autoscaling && (
+        <div style={{ paddingLeft: 12, marginBottom: 11, borderLeft: '2px solid var(--color-line)' }}>
+          {!capacityRps && <p style={{ margin: '0 0 8px', fontSize: 11.5, lineHeight: 1.5, color: '#fbbf24' }}>Enter a capacity first: without one it never gets busy.</p>}
+          <NumberField label="Minimum copies" value={autoscaling.minReplicas} placeholder={String(rule?.min ?? copies)} onCommit={(v) => set({ minReplicas: wholeNumber(v) })} />
+          <NumberField label="Maximum copies" value={autoscaling.maxReplicas} placeholder={String(rule?.max ?? copies * AUTOSCALING_DEFAULTS.maxFactor)} onCommit={(v) => set({ maxReplicas: wholeNumber(v) })} />
+          <NumberField
+            label="Add a copy above (% load)"
+            value={autoscaling.targetUtilization === undefined ? undefined : Math.round(autoscaling.targetUtilization * 100)}
+            placeholder={String(AUTOSCALING_DEFAULTS.targetUtilization * 100)}
+            onCommit={(v) => set({ targetUtilization: v ? Math.min(100, v) / 100 : undefined })}
+          />
+          <NumberField label="A new copy starts in (s)" value={autoscaling.startupSeconds} placeholder={String(AUTOSCALING_DEFAULTS.startupSeconds)} onCommit={(v) => set({ startupSeconds: v })} />
+          {rule && (
+            <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.5, color: 'var(--color-subtle)' }}>
+              One copy handles {Math.round(rule.perCopyRps * 10) / 10} requests/s: the capacity above is for {copies === 1 ? '1 replica' : `${copies} replicas`}.
+            </p>
+          )}
+        </div>
+      )}
     </div>
   )
 }
