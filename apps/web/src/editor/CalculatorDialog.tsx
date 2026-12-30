@@ -31,7 +31,10 @@ export function CalculatorDialog({ input, onChange, onSimulate, onClose }: { inp
     <dialog
       ref={ref}
       aria-label="Calculator"
-      onClose={(e) => !e.currentTarget.open && onClose()}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
       onKeyDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()

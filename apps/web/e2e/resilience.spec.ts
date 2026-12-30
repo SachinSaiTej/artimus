@@ -57,7 +57,7 @@ test('resilience settings save, undo, and hide on connections nobody waits for',
   await expect(page.getByLabel('Opens at failed calls (%)')).toHaveValue('30')
 
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Unsaved changes')).toHaveCount(0)
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
   await page.reload()
   await selectPaymentsConnection(page)
   await expect(page.getByLabel(/^Optional/)).toBeChecked()

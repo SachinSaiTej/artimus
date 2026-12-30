@@ -107,7 +107,7 @@ test('a decision note is saved, marked, undone, and shared only when asked', asy
   await page.keyboard.press('Escape')
 
   await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Saved')).toBeVisible()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
   await page.reload()
   await expect(mark).toBeVisible()
   await nodes(page).filter({ hasText: 'Orders DB' }).click()
