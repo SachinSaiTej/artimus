@@ -408,3 +408,23 @@ Start with a new, empty design.
 6. Take **catalog-service** down too: every request fails, because an order needs the price.
 7. Click a service, then **Simulation**: your settings are still there. **Add traffic** adds a second API.
 8. Open order-service itself: nothing in it has changed.
+
+## Sharing and learning
+
+**Mermaid and C4**
+
+1. Open the sample design and choose **Export** → **Mermaid flowchart**. Paste the file into a GitHub comment preview or mermaid.live: it is the same design.
+2. Back on the dashboard, click **Import Mermaid** and paste the same text: 9 components, and every type is right. Create it.
+3. Import `flowchart LR; u((User)) --> o[Orders] --> r[(Redis)]`: Orders is listed first because its type is unclear. Change a type and create the design.
+4. Paste a `sequenceDiagram`: it says that only flowcharts can be imported.
+5. Choose **Export** → **C4 (Structurizr DSL)** and paste the file into the [Structurizr playground](https://playground.structurizr.com): it draws a context and a container view.
+
+**AAL text**
+
+6. Open a design and click **{ }** at the top. Change a name in the text: the diagram follows. ⌘Z outside the text takes it back.
+7. Delete a comma: the problem is shown, and the diagram stays as it was. **Back to the diagram's text** drops your change.
+8. Delete a component on the diagram: it disappears from the text.
+
+**Walkthroughs**
+
+9. On the dashboard, click **Walkthroughs** and do all three. Each step ticks itself off when you have done it.

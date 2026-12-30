@@ -109,6 +109,8 @@ export type AalCommand =
   | { op: 'updateSystem'; patch: SystemPatch }
   /** Notes on the whole design, such as dismissed design checks. */
   | { op: 'updateMetadata'; patch: RecordPatch }
+  /** Everything at once, for a design edited as text. Parse it first: this only checks what every command checks. */
+  | { op: 'replaceDocument'; document: AalDocument }
   | { op: 'batch'; commands: AalCommand[] }
 
 export type AalCommandOp = AalCommand['op']
@@ -381,6 +383,9 @@ function reduce(doc: AalDocument, command: AalCommand): AalDocument {
 
     case 'updateMetadata':
       return { ...doc, metadata: patchRecord(doc.metadata, command.patch) }
+
+    case 'replaceDocument':
+      return command.document
 
     case 'batch':
       return command.commands.reduce(reduce, doc)

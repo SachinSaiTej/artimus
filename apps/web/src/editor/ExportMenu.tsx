@@ -1,13 +1,15 @@
-/** Top-bar Export dropdown: AAL JSON, PNG image, SVG image. */
+/** Top-bar Export dropdown: AAL JSON, images, Mermaid, and C4. */
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Download, FileJson, Image, Shapes } from 'lucide-react'
+import { ChevronDown, Download, FileCode, FileJson, Image, Shapes } from 'lucide-react'
 
-export type ExportFormat = 'json' | 'png' | 'svg'
+export type ExportFormat = 'json' | 'png' | 'svg' | 'mermaid' | 'c4'
 
 const ITEMS: { format: ExportFormat; label: string; hint: string; icon: typeof FileJson }[] = [
   { format: 'json', label: 'AAL JSON', hint: 'Re-importable; includes unsaved changes', icon: FileJson },
   { format: 'png', label: 'PNG image', hint: 'Whole diagram with the current overlay', icon: Image },
   { format: 'svg', label: 'SVG image', hint: 'Scalable; whole diagram with the current overlay', icon: Shapes },
+  { format: 'mermaid', label: 'Mermaid flowchart', hint: 'For GitHub, Notion, and Markdown; names and connections only', icon: FileCode },
+  { format: 'c4', label: 'C4 (Structurizr DSL)', hint: 'Context and container views; cannot be imported again', icon: FileCode },
 ]
 
 export function ExportMenu({
@@ -46,7 +48,7 @@ export function ExportMenu({
         disabled={!enabled}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="Export as AAL JSON, PNG, or SVG"
+        title="Export as AAL JSON, an image, Mermaid, or C4"
         style={{
           display: 'flex',
           alignItems: 'center',

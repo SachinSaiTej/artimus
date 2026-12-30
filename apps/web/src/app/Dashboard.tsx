@@ -22,6 +22,8 @@ import {
   Workflow,
   Download,
   RotateCcw,
+  FileCode,
+  GraduationCap,
 } from 'lucide-react'
 import { parseAalText } from '../persistence/io'
 import sampleAal from '../assets/ecommerce-checkout.aal.json'
@@ -38,6 +40,10 @@ import { existingFor, updateFromImport } from '../persistence/reimport'
 import type { AalDocument } from '@artimus/aal-spec'
 import { TemplateGallery } from './TemplateGallery'
 import { ChallengeGallery } from './ChallengeGallery'
+import { WalkthroughGallery } from './WalkthroughGallery'
+import { MermaidDialog } from './MermaidDialog'
+import type { Walkthrough } from '../walkthroughs/walkthroughs'
+import { arrange } from '../formats/arrange'
 import { CHALLENGES, challengeStart, type ChallengeInfo } from '../challenges/challenges'
 import type { Architecture, ArtimusRepository, Project } from '../persistence/repository'
 
@@ -62,6 +68,8 @@ export function Dashboard({
   const [error, setError] = useState<string | null>(null)
   const [showTemplates, setShowTemplates] = useState(false)
   const [showChallenges, setShowChallenges] = useState(false)
+  const [showWalkthroughs, setShowWalkthroughs] = useState(false)
+  const [importingMermaid, setImportingMermaid] = useState(false)
   /** Imported documents that wait for an answer, because some are already in the project. */
   const [waiting, setWaiting] = useState<{ projectId: string; imported: Imported[]; names: string[] } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -160,6 +168,24 @@ export function Dashboard({
     return createFromBundled(challengeStart(c), c.title, `Challenge "${c.title}"`)
   }
 
+  /** Works before there is a project, so it is the first thing a new user can do. */
+  const startWalkthrough = async (w: Walkthrough) => {
+    setShowWalkthroughs(false)
+    setError(null)
+    const projectId = selectedId ?? (await repo.createProject({ name: 'Walkthroughs' })).id
+    const arch = await repo.createArchitecture({ projectId, name: w.title, aal: w.start() })
+    onOpenArchitecture(arch.id)
+  }
+
+  /** Throws with the reason, which the dialog shows. */
+  const createFromMermaid = async (doc: AalDocument) => {
+    if (!selectedId) return
+    const result = parseAalText(JSON.stringify(await arrange(doc)))
+    if (!result.ok) throw new Error(result.errors.map((e) => e.message).join('; '))
+    const arch = await repo.createArchitecture({ projectId: selectedId, name: result.aal.system.name, aal: result.aal })
+    onOpenArchitecture(arch.id)
+  }
+
   const openSampleProject = async () => {
     setShowTemplates(false)
     setError(null)
@@ -245,8 +271,10 @@ export function Dashboard({
           { id: 'template', group: 'Do', label: 'Start from a template', hint: selected.name, run: () => setShowTemplates(true) },
           { id: 'challenge', group: 'Do', label: 'Start a challenge', hint: selected.name, run: () => setShowChallenges(true) },
           { id: 'import', group: 'Do', label: 'Import JSON', hint: selected.name, keywords: 'aal file', run: () => fileInputRef.current?.click() },
+          { id: 'mermaid', group: 'Do', label: 'Import a Mermaid flowchart', hint: selected.name, keywords: 'markdown diagram', run: () => setImportingMermaid(true) },
         ]
       : []),
+    { id: 'walkthrough', group: 'Do', label: 'Start a walkthrough', keywords: 'learn tutorial guide help', run: () => setShowWalkthroughs(true) },
     { id: 'backup', group: 'Do', label: 'Back up everything', keywords: 'download save export', run: () => void backUp().catch(backUpFailed) },
     { id: 'restore', group: 'Do', label: 'Restore a backup', run: pickBackup },
   ]
@@ -280,6 +308,9 @@ export function Dashboard({
         <span style={{ fontSize: 12, color: 'var(--color-subtle)' }}>System Design Studio</span>
         <div style={{ flex: 1 }} />
         <CommandButton />
+        <button type="button" onClick={() => setShowWalkthroughs(true)} title="Learn Artimus step by step" style={headerButton}>
+          <GraduationCap size={14} /> Walkthroughs
+        </button>
         <button type="button" onClick={() => void backUp().catch(backUpFailed)} title="Download everything in this browser as one file" style={headerButton}>
           <Download size={14} /> Back up
         </button>
@@ -332,6 +363,7 @@ export function Dashboard({
           onRename={renameArchitecture}
           onDelete={deleteArchitecture}
           onImportClick={() => fileInputRef.current?.click()}
+          onImportMermaid={() => setImportingMermaid(true)}
           onLoadSample={loadSample}
           onOpenTemplates={() => setShowTemplates(true)}
           onOpenChallenges={() => setShowChallenges(true)}
@@ -372,6 +404,8 @@ export function Dashboard({
       )}
       <CommandPalette commands={commands} more={() => openCommands(repo, { openArchitecture: onOpenArchitecture, openProject: onOpenProject })} />
       {restoring && <RestoreDialog backup={restoring.backup} plan={restoring.plan} onRestore={restore} onCancel={() => setRestoring(null)} />}
+      {showWalkthroughs && <WalkthroughGallery onPick={(w) => void startWalkthrough(w).catch((err) => setError(String(err)))} onClose={() => setShowWalkthroughs(false)} />}
+      {importingMermaid && <MermaidDialog onCreate={createFromMermaid} onClose={() => setImportingMermaid(false)} />}
       {showChallenges && (
         <ChallengeGallery
           challenges={CHALLENGES}
@@ -597,6 +631,7 @@ function ArchitecturesPanel({
   onRename,
   onDelete,
   onImportClick,
+  onImportMermaid,
   onLoadSample,
   onOpenTemplates,
   onOpenChallenges,
@@ -610,6 +645,7 @@ function ArchitecturesPanel({
   onRename: (id: string, name: string) => void
   onDelete: (id: string) => void
   onImportClick: () => void
+  onImportMermaid: () => void
   onLoadSample: () => void
   onOpenTemplates: () => void
   onOpenChallenges: () => void
@@ -637,7 +673,7 @@ function ArchitecturesPanel({
 
   return (
     <main style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '20px 24px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 18 }}>
         <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{project.name}</h1>
         {architectures.length >= 2 && (
           <SecondaryButton onClick={() => onOpenProject(project.id)} title="See how these architectures work together">
@@ -656,6 +692,9 @@ function ArchitecturesPanel({
         </SecondaryButton>
         <SecondaryButton onClick={onImportClick}>
           <Upload size={14} /> Import JSON
+        </SecondaryButton>
+        <SecondaryButton onClick={onImportMermaid}>
+          <FileCode size={14} /> Import Mermaid
         </SecondaryButton>
         <PrimaryButton onClick={() => setCreating(true)}>
           <Plus size={14} /> New Architecture

@@ -231,6 +231,21 @@ For designs made from Python or Java code. View-only, no AI.
 - Shows when the caller has its answer, and when everything the request set off is done.
 - Default numbers are marked. The designs themselves are only read. [How it is worked out](simulation/SIMULATION_MODEL.md#whole-project)
 
+## Sharing and learning
+
+- **Mermaid export**: a flowchart with the names, connections, regions, and zones, for GitHub, Notion, or
+  any Markdown page. Imported again, it keeps every type.
+- **Mermaid import** (**Import Mermaid** on the dashboard): paste a flowchart or open a file. A flowchart
+  has no component types, so each one is guessed from its name and shape. You see every guess with its
+  reason, and can change it, before the design is created. Lines that were not understood are listed.
+- **C4 export** as Structurizr DSL, with a context and a container view. Clients become people, and
+  outside systems stay outside. It cannot be imported again.
+- **AAL text beside the diagram** (the **{ }** button): edit the text and the diagram follows, as steps you
+  can undo. While the text has a mistake, the reason is shown and the diagram does not change. API paths and
+  classes read from code are left out of the text and kept. Read-only in share links.
+- **Walkthroughs** (on the dashboard): build your first design, break it and fix it, and survive losing a
+  zone. Steps tick themselves off when they are done, and each can be skipped.
+
 ## Platform / quality
 
 - Monorepo (npm workspaces): `apps/web`, `packages/aal-spec`,

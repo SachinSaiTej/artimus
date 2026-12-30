@@ -105,6 +105,9 @@ import { ImpactList } from '../project/ImpactList'
 import { panelNote } from '../project/panel-styles'
 import { DriftPanel } from './DriftPanel'
 import { SidePanel } from './SidePanel'
+import { TextPanel } from './TextPanel'
+import { WalkthroughPanel } from '../walkthroughs/WalkthroughPanel'
+import { walkthroughOf } from '../walkthroughs/walkthroughs'
 import { withNeighbours } from './neighbours'
 import { codeOf } from '../code/code-graph'
 import { CodeView } from '../code/CodeView'
@@ -209,6 +212,7 @@ export function EditorApp({
   /** What depends on this is shown. */
   const [impactTarget, setImpactTarget] = useState<ImpactTarget | null>(null)
   const [comparingCode, setComparingCode] = useState(false)
+  const [textOpen, setTextOpen] = useState(false)
 
   // The other services of this project, named around this one.
   const [siblings, setSiblings] = useState<{ architectures: Architecture[]; links: ProjectLinks } | null>(null)
@@ -231,7 +235,7 @@ export function EditorApp({
         }
         docRef.current = arch.aal
         projectIdRef.current = arch.projectId
-        setSimRate(challengeOf(arch.aal)?.requestsPerSecond ?? DEFAULT_ARRIVAL_RATE_RPS)
+        setSimRate(challengeOf(arch.aal)?.requestsPerSecond ?? walkthroughOf(arch.aal)?.rate ?? DEFAULT_ARRIVAL_RATE_RPS)
         const graph = documentToGraph(arch.aal)
         setNodes(graph.nodes)
         setEdges(graph.edges)
@@ -254,6 +258,7 @@ export function EditorApp({
         setFlowId(null)
         setImpactTarget(null)
         setComparingCode(false)
+        setTextOpen(false)
         setVersions([])
         setSiblings(null)
         Promise.all([repo.getProject(arch.projectId), repo.listArchitectures(arch.projectId)])
@@ -305,6 +310,7 @@ export function EditorApp({
       const graph = documentToGraph(doc)
       setNodes(graph.nodes)
       setEdges(graph.edges)
+      setSystemName(doc.system.name)
       bumpDoc()
       markDirty()
     },
@@ -569,6 +575,7 @@ export function EditorApp({
     setFlowId(null)
     setTypeId(null)
     setComparingCode(false)
+    setTextOpen(false)
     setMode('edit')
     setImpactTarget(target)
   }, [])
@@ -577,7 +584,15 @@ export function EditorApp({
     setFlowView((open) => (open === view ? null : view))
     setImpactTarget(null)
     setComparingCode(false)
+    setTextOpen(false)
     setFlowId(null)
+  }, [])
+  const toggleText = useCallback(() => {
+    setFlowView(null)
+    setFlowId(null)
+    setImpactTarget(null)
+    setComparingCode(false)
+    setTextOpen((open) => !open)
   }, [])
   useEffect(() => {
     if (!flowId && !typeId && !impactTarget) return
@@ -683,6 +698,7 @@ export function EditorApp({
     const graph = documentToGraph(next)
     setNodes(graph.nodes)
     setEdges(graph.edges)
+    setSystemName(next.system.name)
   }
   const applyFix = (fix: Fix) => applyAndRedraw(fix.commands)
   const shownResult: SimulationResult | null = simEngine === 'stochastic' ? stochResult : simResult
@@ -1043,6 +1059,9 @@ export function EditorApp({
     onOpenArchitecture(arch.id)
   }, [handleSave, repo, onOpenArchitecture])
 
+  // --- Walkthrough ---
+  const walkthrough = readOnly ? undefined : walkthroughOf(docRef.current)
+
   // --- Snapshots (version history) ---
   /** Export exactly what the user sees: current doc incl. unsaved edits + live node positions. */
   const [exporting, setExporting] = useState(false)
@@ -1054,6 +1073,13 @@ export function EditorApp({
       if (format === 'json') {
         const current = applyNodePositions(doc, nodes)
         downloadTextFile(exportFileName(current), exportArchitectureJson(current))
+        return
+      }
+      if (format === 'mermaid' || format === 'c4') {
+        const { toMermaid } = await import('../formats/mermaid')
+        const { toStructurizr } = await import('../formats/structurizr')
+        if (format === 'mermaid') downloadTextFile(exportFileName(doc, 'mmd'), toMermaid(doc), 'text/plain')
+        else downloadTextFile(exportFileName(doc, 'dsl'), toStructurizr(doc), 'text/plain')
         return
       }
       setExporting(true)
@@ -1255,6 +1281,9 @@ export function EditorApp({
       action('Export AAL JSON', () => void handleExport('json'), undefined, 'download file'),
       action('Export PNG image', () => void handleExport('png'), undefined, 'download picture'),
       action('Export SVG image', () => void handleExport('svg'), undefined, 'download picture'),
+      action('Export Mermaid flowchart', () => void handleExport('mermaid'), undefined, 'download markdown github'),
+      action('Export C4 (Structurizr DSL)', () => void handleExport('c4'), undefined, 'download model'),
+      action(textOpen ? 'Hide the AAL text' : 'Show the AAL text', toggleText, undefined, 'json code source edit'),
       ...away,
       ...doc.components.map((c): Command => ({
         id: `go:${c.id}`,
@@ -1272,6 +1301,7 @@ export function EditorApp({
         label: f.name,
         hint: inView('jobs')(f) ? 'Job' : 'API',
         run: () => {
+          setTextOpen(false)
           setFlowView(inView('jobs')(f) ? 'jobs' : 'apis')
           setFlowId(f.id)
         },
@@ -1290,6 +1320,7 @@ export function EditorApp({
     clearFlow()
     setFlowView(null)
     setMode('edit')
+    setTextOpen(false)
     setComparingCode(true)
   }
   const addInTheMiddle = (type: string) => {
@@ -1358,6 +1389,8 @@ export function EditorApp({
       onOpenProject={siblings && onOpenProject ? () => void leaveFor(() => onOpenProject(projectIdRef.current)) : undefined}
       snapshotsOpen={showVersions}
       onToggleSnapshots={toggleSnapshots}
+      textOpen={textOpen}
+      onToggleText={toggleText}
       flowCounts={flowCounts}
       flowView={flowView}
       onToggleFlows={toggleFlows}
@@ -1375,7 +1408,11 @@ export function EditorApp({
         />
       )}
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
-        {flowView ? (
+        {textOpen ? (
+          <SidePanel title="AAL text" width={430} onClose={toggleText}>
+            <TextPanel key={architectureId} doc={applyNodePositions(docRef.current!, nodes)} readOnly={readOnly} onApply={(document) => applyAndRedraw([{ op: 'replaceDocument', document }])} />
+          </SidePanel>
+        ) : flowView ? (
           <ApisPanel key={flowView} view={flowView} flows={flows.filter(inView(flowView))} selectedId={flowId} nameOf={componentName} onSelect={setFlowId} onSequence={onCode && ((flow) => onCode({ view: 'sequence', architecture: architectureId, flow: flow.id }))} onClose={() => toggleFlows(flowView)} />
         ) : impactTarget && mode === 'edit' ? (
           <SidePanel title="What a change affects" onClose={() => setImpactTarget(null)}>
@@ -1413,6 +1450,14 @@ export function EditorApp({
                     openSolution().catch((e) => console.error('[editor] sample solution failed', e))
                   }
             }
+          />
+        )}
+        {walkthrough && (
+          <WalkthroughPanel
+            key={`${architectureId}:${walkthrough.id}`}
+            walkthrough={walkthrough}
+            state={{ doc: docRef.current!, mode, rate: simRate, result: simResult, faults: simFaults }}
+            onEnd={() => dispatch({ op: 'updateMetadata', patch: { walkthrough: null } })}
           />
         )}
         <ReactFlowProvider>
@@ -1573,6 +1618,8 @@ function Frame({
   onOpenProject,
   snapshotsOpen,
   onToggleSnapshots,
+  textOpen,
+  onToggleText,
   flowCounts,
   flowView,
   onToggleFlows,
@@ -1598,6 +1645,8 @@ function Frame({
   onOpenProject?: () => void
   snapshotsOpen: boolean
   onToggleSnapshots: () => void
+  textOpen?: boolean
+  onToggleText?: () => void
   flowCounts: Record<FlowView, number>
   flowView: FlowView | null
   onToggleFlows: (view: FlowView) => void
@@ -1634,6 +1683,8 @@ function Frame({
         onOpenProject={onOpenProject}
         snapshotsOpen={snapshotsOpen}
         onToggleSnapshots={onToggleSnapshots}
+        textOpen={textOpen}
+        onToggleText={onToggleText}
         flowCounts={flowCounts}
         flowView={flowView}
         onToggleFlows={onToggleFlows}
