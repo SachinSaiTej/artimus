@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Infrastructure-manifest ingestion (docker-compose, Kubernetes, Terraform) into AAL. Reads files only; never executes repository code. Phase 2, no AI.",
+  "description": "Reads Python and Java code, docker-compose, Kubernetes, and Terraform into AAL. Reads files only; never executes repository code. No AI.",
   "main": "src/index.ts",
   "sideEffects": false,
   "types": "src/index.ts",

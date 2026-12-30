@@ -2,7 +2,7 @@
  * Component & connection catalogue — the **semantic**, vendor-neutral registry.
  *
  * This holds only meaning: a type's id, category, human label, default capacity /
- * latency, and the `simulationBehavior` id the simulation engine (M4) keys its
+ * latency, and the `simulationBehavior` id the simulation engine keys its
  * handlers off. It carries NO presentation (icons, colors, sizes) — those live in
  * the UI presentation registry in apps/web, mapped by `type`. Keeping AAL
  * asset-free is what lets any renderer or future provider mapping sit on top.
@@ -17,7 +17,7 @@ export const COMPONENT_CATEGORIES = [
 ] as const
 export type ComponentCategory = (typeof COMPONENT_CATEGORIES)[number]
 
-/** Abstract behavior a component plays in a simulation (handlers implemented in M4). */
+/** Abstract behavior a component plays in a simulation (handlers are in the simulation engine). */
 export const SIMULATION_BEHAVIORS = [
   'source', // originates traffic (client)
   'router', // forwards with little/no processing (dns, lb, gateway, cdn, firewall)

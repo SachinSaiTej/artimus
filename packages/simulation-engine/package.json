@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Deterministic analytical simulation of request flow over an AAL architecture (flow propagation + M/M/1 queueing). Phase 1, no AI.",
+  "description": "Deterministic analytical simulation of request flow over an AAL architecture (flow propagation + M/M/1 queueing). No AI.",
   "main": "src/index.ts",
   "sideEffects": false,
   "types": "src/index.ts",

@@ -6,7 +6,7 @@ It carries meaning only — **no presentation** (icons/colors/sizes live in the
 `apps/web` UI registry, mapped by `type`).
 
 Each type declares a `simulationBehavior` — the abstract role the simulation
-engine (M4) keys its handlers off — and a `defaultConfig` applied when a
+engine keys its handlers off — and a `defaultConfig` applied when a
 component of that type is created.
 
 ## Component types (19)

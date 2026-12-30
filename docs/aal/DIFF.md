@@ -1,7 +1,7 @@
 # AAL Diff
 
 `diffDocuments(before, after, { includeLayout? }) → AalDiff` in `@artimus/aal-spec`
-(`src/diff.ts`, tests `test/diff.test.ts`) — the §13 version/diff interface.
+(`src/diff.ts`, tests `test/diff.test.ts`) — the version/diff interface.
 
 ```ts
 { added: DiffEntityRef[], removed: DiffEntityRef[], changed: DiffEntityChange[], isEmpty }

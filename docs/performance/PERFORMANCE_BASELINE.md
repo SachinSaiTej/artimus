@@ -1,6 +1,6 @@
 # Performance Baseline
 
-Captured at the end of M7 (Phase 1). These are reference numbers, not hard
+Captured before code reading was added. These are reference numbers, not hard
 budgets — use them to catch regressions.
 
 ## Production bundle (`npm run build`)
@@ -15,13 +15,13 @@ budgets — use them to catch regressions.
 | JS — stochastic worker (lazy, on Run) | ~9 kB | ~3 kB |
 | JS — auto-layout (lazy, `elkjs`, on first click) | ~1.45 MB | ~445 kB |
 
-*Updated 2026-12-25 (M8 slice 7).* The editor (React Flow, simulation engine,
+*Updated 2026-12-25.* The editor (React Flow, simulation engine,
 panels) is loaded with `React.lazy` + dynamic `import()` only when an
 architecture is opened, so the dashboard paints from the smaller initial chunk.
 Only the ELK chunk exceeds Vite's 500 kB warning, and it never loads at startup, so `chunkSizeWarningLimit` is 1500 kB in `vite.config.ts`. Any *startup* chunk growing past 500 kB is still a regression to fix. Before the split: one ~593 kB chunk (~180 kB gzip). `sideEffects: false` on the workspace packages keeps Zod out of the worker (106 → 9 kB).
 
 ### Known regression risks / future wins
-- ~~Code-split the editor~~ — done (M8). Keep new heavy deps (elkjs, image export)
+- ~~Code-split the editor~~ — done. Keep new heavy deps (elkjs, image export)
   behind dynamic `import()` too.
 - **Tree-shake lucide** — already importing named icons (good); verify the
   bundler isn't pulling the full set.

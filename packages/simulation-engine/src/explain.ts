@@ -1,5 +1,5 @@
 /**
- * Explanation interface (master brief §13): metric definitions, model
+ * Explanation interface: metric definitions, model
  * assumptions, and per-component evidence for a simulation result — the same
  * structured data the UI renders today and a future AI will cite, so neither
  * has to reverse-engineer the model.

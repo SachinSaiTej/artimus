@@ -4,7 +4,7 @@
  * the editor surfaces and the future AI explanation interface will consume.
  *
  * Errors block (model is incoherent); warnings inform without blocking creative
- * designs (spec §3.5).
+ * designs.
  */
 import type { AalDocument } from './types'
 import { SUPPORTED_AAL_VERSIONS, isSupportedAalVersion } from './version'

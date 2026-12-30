@@ -1,5 +1,5 @@
 /**
- * Seeded PRNG (mulberry32) — deterministic and tiny. The Phase-1 analytical model
+ * Seeded PRNG (mulberry32) — deterministic and tiny. The analytical model
  * is fully deterministic and does not need randomness, but the engine carries a
  * seed so a future stochastic / discrete-event mode (bursty arrivals, jitter,
  * failure sampling) stays reproducible. Exposed + tested now so the seam exists.

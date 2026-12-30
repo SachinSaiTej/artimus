@@ -37,7 +37,7 @@ blocks (so creative/in-progress designs aren't obstructed).
   document authored against a newer catalogue still loads and round-trips.
 - Codes are **stable** — the editor surfaces them, and the future AI explanation
   interface will consume them, so renaming a code is a breaking change.
-- This is the structured output behind spec requirement §3.5 ("Return structured
+- This is the structured output behind the requirement ("Return structured
   validation issues" with severity, stable code, message, and affected entity ids).
 
 ## Full check & the command layer

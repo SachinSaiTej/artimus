@@ -88,14 +88,11 @@ Most system designs are drawings: they cannot tell you whether the system will h
 makes a design something you can test before building it, and keeps it connected to the real code
 afterwards.
 
-| Phase | Goal | Status |
-|---|---|---|
-| 1. Design and simulate | Draw a system, load it, break it, understand the result | Done |
-| 2. Understand code | Turn repositories into diagrams, and trace APIs and events across services | Done |
-| 4. Deep code view | Zoom from the whole system down to classes and methods | Done; showing what a change affects comes later |
-| 3. AI assistance | Generate, explain, and review designs, with every change checked and approved by you | Next |
+Today you can design and simulate systems, turn repositories into diagrams, and zoom from a whole
+company's services down to one method. One step is left, and it comes last: **AI integration**, to
+generate, explain, and review designs, with every change checked and approved by you.
 
-[The full vision and roadmap](docs/VISION_AND_ROADMAP.md)
+[The full vision](docs/VISION.md) · [What is planned for AI](docs/AI_INTEGRATION.md)
 
 ## Good to know
 
@@ -122,13 +119,15 @@ clicked, what you expected, and what happened. If a diagram made from code is wr
 |---|---|
 | Learn the language | [LEARNME.md](LEARNME.md) |
 | See every feature | [docs/FEATURES.md](docs/FEATURES.md) |
-| Know where this is going | [docs/VISION_AND_ROADMAP.md](docs/VISION_AND_ROADMAP.md) |
+| Know why it exists and where it is going | [docs/VISION.md](docs/VISION.md) |
+| Read the product requirements | [docs/PRD.md](docs/PRD.md) |
+| See what is left to build | [docs/AI_INTEGRATION.md](docs/AI_INTEGRATION.md) |
 | Turn code into diagrams | [docs/ingest/INGEST.md](docs/ingest/INGEST.md) |
 | Look up an AAL field, type, or rule | [Specification](docs/aal/AAL_SPECIFICATION.md) · [Component types](docs/aal/COMPONENT_CATALOGUE.md) · [Validation rules](docs/aal/VALIDATION_RULES.md) |
 | Understand the simulation | [docs/simulation/SIMULATION_MODEL.md](docs/simulation/SIMULATION_MODEL.md) |
 | Test features in detail | [docs/TESTING_GUIDE.md](docs/TESTING_GUIDE.md) |
 | Host it | [docs/DEPLOY.md](docs/DEPLOY.md) |
-| Work on the code | [AI_HANDOFF.md](AI_HANDOFF.md), then the [master checklist](ARTIMUS_MASTER_CHECKLIST.md) |
+| Work on the code | [AI_HANDOFF.md](AI_HANDOFF.md) |
 | Report a security problem | [SECURITY.md](SECURITY.md) |
 
 ## For developers

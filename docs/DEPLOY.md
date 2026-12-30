@@ -1,6 +1,6 @@
 # Deploying the public demo (Vercel)
 
-Status: **prepared, not yet deployed** (2026-12-23). Phase 1 is a static SPA —
+Status: **prepared, not yet deployed** (2026-12-23). It is a static SPA —
 no backend, no env vars, no secrets. Data stays in each visitor's IndexedDB.
 
 ## One-time setup
@@ -25,7 +25,6 @@ no backend, no env vars, no secrets. Data stays in each visitor's IndexedDB.
 
 ## Known
 
-- Main JS chunk is ~593 kB (180 kB gzip); Vite warns >500 kB. Addressed by the
-  legacy-code removal and editor code-splitting (PART L §34.1).
-- When the FastAPI backend lands (Phase 3), it deploys separately (Docker);
+- The editor and other heavy parts load on demand; sizes are in `docs/performance/PERFORMANCE_BASELINE.md`.
+- When the FastAPI backend lands, it deploys separately (Docker);
   the SPA reads its URL from a `VITE_API_BASE_URL` build-time env var.

@@ -11,4 +11,4 @@ bundle). **Not pixel-perfect requirements.**
   Simulation Results variant (Overview / Component Metrics / Request Flow /
   Events / Logs tabs, baseline-vs-fault comparison).
 
-Interaction intent informs the editor-library spike and Milestones 3/5/6.
+They informed the editor, the results, and the failure views.
