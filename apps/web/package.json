@@ -13,8 +13,9 @@
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "verify": "npm run check:boundaries && npm run typecheck && npm run typecheck:e2e && npm run test",
     "preview": "vite preview",
-    "typecheck:e2e": "tsc -p e2e",
-    "test:e2e": "playwright test"
+    "typecheck:e2e": "tsc -p e2e && tsc -p e2e-account",
+    "test:e2e": "playwright test",
+    "test:e2e:account": "playwright test --config playwright.account.config.ts"
   },
   "dependencies": {
     "@artimus/aal-spec": "*",

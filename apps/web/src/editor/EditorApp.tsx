@@ -41,11 +41,12 @@ import { downloadDataUrl, downloadTextFile } from './download'
 import { renderDiagramImage } from './image-export'
 import type { ExportFormat } from './ExportMenu'
 import { RejectionBanner } from './RejectionBanner'
-import type {
-  Architecture,
-  ArchitectureVersion,
-  ArtimusRepository,
-  SimulationRun,
+import {
+  ChangedElsewhereError,
+  type Architecture,
+  type ArchitectureVersion,
+  type ArtimusRepository,
+  type SimulationRun,
 } from '../persistence/repository'
 import { Canvas, type CanvasHandle } from './Canvas'
 import { Palette } from './Palette'
@@ -112,6 +113,7 @@ import { panelNote } from '../project/panel-styles'
 import { DriftPanel } from './DriftPanel'
 import { SidePanel } from './SidePanel'
 import { TextPanel } from './TextPanel'
+import { ConflictDialog, SaveProblem } from './SaveTrouble'
 import type { EditorState } from '../guides/types'
 import { withNeighbours } from './neighbours'
 import { codeOf } from '../code/code-graph'
@@ -160,6 +162,13 @@ export function EditorApp({
   const onGuideState = guide?.onState
   const docRef = useRef<AalDocument | null>(null)
   const projectIdRef = useRef('')
+  /** In an account: what the next save starts from. */
+  const revisionRef = useRef<number | undefined>(undefined)
+  /** Goes up with every edit, to notice the ones made while a save is on its way. */
+  const editsRef = useRef(0)
+  const savingRef = useRef<Promise<boolean> | null>(null)
+  const [saveProblem, setSaveProblem] = useState<string | null>(null)
+  const [conflict, setConflict] = useState<Architecture | null>(null)
 
   const [nodes, setNodes, onNodesChange] = useNodesState<ComponentNode>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
@@ -245,6 +254,9 @@ export function EditorApp({
         }
         docRef.current = arch.aal
         projectIdRef.current = arch.projectId
+        revisionRef.current = arch.revision
+        setSaveProblem(null)
+        setConflict(null)
         setSimRate(challengeOf(arch.aal)?.requestsPerSecond ?? guideRate ?? DEFAULT_ARRIVAL_RATE_RPS)
         const graph = documentToGraph(arch.aal)
         setNodes(graph.nodes)
@@ -297,6 +309,7 @@ export function EditorApp({
   }, [repo, architectureId, setNodes, setEdges, bumpDoc])
 
   const markDirty = useCallback(() => {
+    editsRef.current++
     setSaveState((s) => (s === 'saving' ? s : 'dirty'))
   }, [])
 
@@ -1029,22 +1042,38 @@ export function EditorApp({
     [setNodes, setEdges],
   )
 
+  const reportProblem = useCallback((what: string, error: unknown) => {
+    if (error instanceof ChangedElsewhereError) return setConflict(error.latest)
+    console.error(`[editor] ${what}`, error)
+    setSaveProblem(`${what}. ${error instanceof Error ? error.message : String(error)}`)
+  }, [])
+
+  /** One at a time: a second save has to start from what the first one stored. */
   const handleSave = useCallback(async (): Promise<boolean> => {
+    while (savingRef.current) await savingRef.current
     const doc = docRef.current
     if (!doc) return false
-    setSaveState('saving')
-    try {
-      const merged = applyNodePositions(doc, nodes)
-      const saved = await repo.saveArchitecture(architectureId, merged)
-      docRef.current = saved.aal
-      setSaveState('saved')
-      return true
-    } catch (error) {
-      console.error('[editor] save failed', error)
-      setSaveState('error')
-      return false
+    const save = async (): Promise<boolean> => {
+      setSaveState('saving')
+      setSaveProblem(null)
+      const edits = editsRef.current
+      try {
+        const saved = await repo.saveArchitecture(architectureId, applyNodePositions(doc, nodesRef.current), revisionRef.current)
+        revisionRef.current = saved.revision
+        // Edits made in the meantime are on screen, and still have to be saved.
+        if (docRef.current === doc && editsRef.current === edits) docRef.current = saved.aal
+        setSaveState(editsRef.current === edits ? 'saved' : 'dirty')
+        return true
+      } catch (error) {
+        reportProblem('Not saved', error)
+        setSaveState('error')
+        return false
+      }
     }
-  }, [repo, architectureId, nodes])
+    const running = save().finally(() => (savingRef.current = null))
+    savingRef.current = running
+    return running
+  }, [repo, architectureId, reportProblem])
 
   /** Unsaved edits are stored first: leaving would lose them. */
   const leaveFor = useCallback(
@@ -1134,50 +1163,70 @@ export function EditorApp({
       setVersionsBusy(true)
       try {
         // Snapshot what the user sees: persist current (position-folded) state first.
-        const merged = applyNodePositions(doc, nodesRef.current)
-        await repo.saveArchitecture(architectureId, merged)
-        docRef.current = merged
-        setSaveState('saved')
+        if (!(await handleSave())) return
         await repo.createVersion(architectureId, label)
         await refreshVersions()
       } catch (error) {
-        console.error('[editor] capture snapshot failed', error)
+        reportProblem('The snapshot was not made', error)
       } finally {
         setVersionsBusy(false)
       }
     },
-    [repo, architectureId, refreshVersions],
+    [repo, architectureId, refreshVersions, handleSave, reportProblem],
+  )
+
+  /** Replaces what is on screen with what is stored. */
+  const showStored = useCallback(
+    (stored: Architecture) => {
+      docRef.current = stored.aal
+      revisionRef.current = stored.revision
+      const graph = documentToGraph(stored.aal)
+      setNodes(graph.nodes)
+      setEdges(graph.edges)
+      setSystemName(stored.aal.system.name)
+      setSelIds({ nodes: [], edges: [] })
+      setCompareVersionId(null)
+      historyRef.current = emptyHistory()
+      setHistoryVersion((v) => v + 1)
+      setSimFaults([])
+      setSimHealthy(null)
+      setSimResult(null)
+      setSimBaseline(null)
+      setSimSweep(null)
+      setSaveState('saved')
+      setSaveProblem(null)
+      bumpDoc()
+    },
+    [setNodes, setEdges, bumpDoc],
   )
 
   const restoreVersion = useCallback(
     async (versionId: string) => {
       setVersionsBusy(true)
       try {
-        const restored = await repo.restoreVersion(versionId)
-        docRef.current = restored.aal
-        const graph = documentToGraph(restored.aal)
-        setNodes(graph.nodes)
-        setEdges(graph.edges)
-        setSystemName(restored.aal.system.name)
-        setSelIds({ nodes: [], edges: [] })
-        setCompareVersionId(null)
-        historyRef.current = emptyHistory()
-        setHistoryVersion((v) => v + 1)
-        setSimFaults([])
-        setSimHealthy(null)
-        setSimResult(null)
-        setSimBaseline(null)
-        setSimSweep(null)
-        setSaveState('saved')
-        bumpDoc()
+        showStored(await repo.restoreVersion(versionId, revisionRef.current))
       } catch (error) {
-        console.error('[editor] restore snapshot failed', error)
+        reportProblem('The snapshot was not restored', error)
       } finally {
         setVersionsBusy(false)
       }
     },
-    [repo, setNodes, setEdges, bumpDoc],
+    [repo, showStored, reportProblem],
   )
+
+  /** Someone else's save came first: what is on screen becomes a design of its own. */
+  const keepMineAsCopy = async () => {
+    const doc = docRef.current
+    if (!doc) return
+    try {
+      const copy = await repo.createArchitecture({ projectId: projectIdRef.current, name: `${archName} (my copy)`, aal: applyNodePositions(doc, nodesRef.current) })
+      setConflict(null)
+      onOpenArchitecture(copy.id)
+    } catch (error) {
+      setConflict(null)
+      reportProblem('The copy was not saved', error)
+    }
+  }
 
   // --- Derived views for the inspector ---
   const selection = useMemo<InspectorSelection>(() => {
@@ -1382,7 +1431,7 @@ export function EditorApp({
       >
         <CenterNote tone={status === 'error' ? 'error' : undefined}>
           {status === 'loading' && 'Loading architecture…'}
-          {status === 'missing' && 'Architecture not found. It may have been deleted.'}
+          {status === 'missing' && 'Architecture not found. It may have been deleted, or belong to an account that is not signed in here.'}
           {status === 'error' && 'Failed to load architecture.'}
         </CenterNote>
       </Frame>
@@ -1403,7 +1452,7 @@ export function EditorApp({
       onUndo={doUndo}
       onRedo={doRedo}
       onSave={handleSave}
-      onBack={onBack}
+      onBack={() => void leaveFor(onBack)}
       onOpenProject={siblings && onOpenProject ? () => void leaveFor(() => onOpenProject(projectIdRef.current)) : undefined}
       snapshotsOpen={showVersions}
       onToggleSnapshots={toggleSnapshots}
@@ -1417,6 +1466,19 @@ export function EditorApp({
       getDocument={currentDocument}
       onSaveCopy={shared?.onSaveCopy}
     >
+      {conflict && (
+        <ConflictDialog
+          name={archName}
+          savedAt={conflict.updatedAt}
+          onLoadNewer={() => {
+            showStored(conflict)
+            setConflict(null)
+          }}
+          onKeepMine={keepMineAsCopy}
+          onClose={() => setConflict(null)}
+        />
+      )}
+      {saveProblem && <SaveProblem message={saveProblem} onLeave={onBack} onDismiss={() => setSaveProblem(null)} />}
       {rejection && <RejectionBanner issues={rejection} onDismiss={() => setRejection(null)} />}
       {exportError && (
         <RejectionBanner

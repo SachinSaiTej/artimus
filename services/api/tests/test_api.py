@@ -87,7 +87,8 @@ def test_users_do_not_see_or_touch_each_others_work(sign_in):
         save(bob, 1, aal()),
         bob.delete("/api/architectures/a"),
         bob.post("/api/architectures/a/versions", json={"id": "v2", "label": "x"}),
-        bob.post("/api/versions/v/restore"),
+        bob.post("/api/versions/v/restore", json={"baseRevision": 1}),
+        bob.delete("/api/projects/p"),
         bob.post("/api/architectures/a/runs", json=run),
         bob.post("/api/architectures", json={"id": "b", "projectId": "p", "name": "B", "aal": aal()}),
     ]:
@@ -168,7 +169,9 @@ def test_snapshots(client):
     design(client, document=aal("first"))
     ok(client.post("/api/architectures/a/versions", json={"id": "v", "label": "v1"}), 201)
     ok(save(client, 1, aal("second")))
-    restored = ok(client.post("/api/versions/v/restore"))
+    stale = client.post("/api/versions/v/restore", json={"baseRevision": 1})
+    assert code(stale) == (409, "changed_elsewhere")
+    restored = ok(client.post("/api/versions/v/restore", json={"baseRevision": 2}))
     assert restored["aal"] == aal("first") and restored["revision"] == 3
     assert code(save(client, 2, aal("stale"))) == (409, "changed_elsewhere")
     assert [v["label"] for v in ok(client.get("/api/architectures/a/versions"))] == ["v1"]
@@ -188,6 +191,25 @@ def test_runs_and_deleting(client):
     ok(client.delete("/api/architectures/a"), 204)
     assert code(client.get("/api/architectures/a")) == (404, "not_found")
     assert ok(client.get("/api/workspace"))["versions"] == []
+
+
+def test_deleting_a_project_takes_its_designs_along(client):
+    design(client)
+    design(client, project="q", id="b")
+    ok(client.post("/api/architectures/a/versions", json={"id": "v", "label": "v1"}), 201)
+    ok(client.delete("/api/projects/p"), 204)
+    left = ok(client.get("/api/workspace"))
+    assert [p["id"] for p in left["projects"]] == ["q"]
+    assert [a["id"] for a in left["architectures"]] == ["b"] and left["versions"] == []
+    assert code(client.delete("/api/projects/p")) == (404, "not_found")
+
+
+def test_a_page_of_one_user_does_not_write_into_the_account_of_another(client):
+    me = ok(client.get("/api/session"))["user"]["id"]
+    body = {"id": "p", "name": "P"}
+    refused = client.post("/api/projects", json=body, headers={"X-Artimus-User": "user_other"})
+    assert code(refused) == (401, "not_signed_in")
+    ok(client.post("/api/projects", json=body, headers={"X-Artimus-User": me}), 201)
 
 
 # --- Everything at once ---

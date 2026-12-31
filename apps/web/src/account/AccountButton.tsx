@@ -2,6 +2,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { LogIn, UserRound, X } from 'lucide-react'
 import { useAccount } from './account-context'
+import { repository } from '../app/repository'
+import { downloadTextFile } from '../editor/download'
+import { backupFileName, writeBackup } from '../persistence/backup'
 import { signInUrl, takeSignInResult, type SignInResult, type User } from './api'
 
 const PROBLEMS: Record<Exclude<SignInResult, 'ok'>, string> = {
@@ -40,8 +43,8 @@ function SignIn({ onClose }: { onClose: () => void }) {
   const { providers } = useAccount()
   return (
     <Dialog title="Sign in" onClose={onClose}>
-      <p style={text}>An account is optional. It remembers which live examples you have finished, on every computer.</p>
-      <p style={text}>Your designs stay in this browser for now. Keeping them with your account comes next.</p>
+      <p style={text}>An account is optional. It keeps the projects you choose, and the live examples you have finished, on every computer.</p>
+      <p style={text}>Your designs stay in this browser until you copy them to the account.</p>
       <div style={{ display: 'grid', gap: 8, marginTop: 16 }}>
         {providers.map((p) => (
           <a key={p.id} href={signInUrl(p.id)} style={{ ...button, textAlign: 'center', textDecoration: 'none' }}>Continue with {p.label}</a>
@@ -58,6 +61,11 @@ function Settings({ user, onClose }: { user: User; onClose: () => void }) {
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const provider = providers.find((p) => p.id === user.provider)?.label
+
+  const downloadAccount = async () => {
+    const workspace = await repository.readWorkspace('account')
+    downloadTextFile(backupFileName(new Date(), 'account'), writeBackup(workspace, undefined, { account: { name: user.name, provider: user.provider, photo: user.avatarUrl, ...user.learning } }))
+  }
 
   const run = (action: () => Promise<void>) => () => {
     setBusy(true)
@@ -77,11 +85,12 @@ function Settings({ user, onClose }: { user: User; onClose: () => void }) {
           {provider && <div style={{ fontSize: 12, color: 'var(--color-muted)' }}>Signed in with {provider}. Name and photo come from there.</div>}
         </div>
       </div>
-      <p style={text}>Your designs stay in this browser for now. The account holds the live examples you have finished.</p>
+      <button type="button" disabled={busy} onClick={run(downloadAccount)} style={{ ...button, width: '100%', marginTop: 16 }}>Download all my data</button>
+      <p style={{ ...text, fontSize: 12 }}>One file with everything in the account. <b>Restore</b> on the projects page can read it.</p>
       {failed && <p role="alert" style={{ ...text, color: '#f87171' }}>That did not work. Please try again.</p>}
       {asking ? (
         <div style={{ marginTop: 16, padding: 12, borderRadius: 9, border: '1px solid #f87171' }}>
-          <p style={{ ...text, margin: 0 }}>Delete the account and everything in it? This cannot be undone. Designs in this browser are not touched.</p>
+          <p style={{ ...text, margin: 0 }}>Delete the account, with every project in it? This cannot be undone. Projects in this browser are not touched.</p>
           <div style={actions}>
             <button type="button" autoFocus disabled={busy} onClick={() => setAsking(false)} style={button}>Keep it</button>
             <button type="button" disabled={busy} onClick={run(deleteAccount)} style={{ ...button, borderColor: '#f87171', color: '#f87171' }}>Delete my account</button>

@@ -1,5 +1,5 @@
 /**
- * Backup file: everything stored in this browser as one JSON file, and the way
+ * Backup file: everything in this browser and the account as one JSON file, and the way
  * back. The file is untrusted input, so all of it is checked before anything is
  * written. Restoring only ever adds: it never replaces or deletes existing work.
  */
@@ -43,7 +43,7 @@ const faultSchema = z.discriminatedUnion('kind', [
 const aalSchema = aalDocumentSchema.refine((doc) => isSupportedAalVersion(doc.aalVersion), 'unsupported AAL version')
 
 const workspaceSchema = z.object({
-  projects: z.array(z.object({ id, name: z.string(), archived: z.boolean(), view: viewSchema.optional(), createdAt: date, updatedAt: date })),
+  projects: z.array(z.object({ id, name: z.string(), archived: z.boolean(), place: z.enum(['browser', 'account']).optional(), view: viewSchema.optional(), createdAt: date, updatedAt: date })),
   architectures: z.array(z.object({ id, projectId: id, name: z.string(), aal: aalSchema, createdAt: date, updatedAt: date })),
   versions: z.array(z.object({ id, architectureId: id, label: z.string(), aal: aalSchema, createdAt: date })),
   simulationRuns: z.array(
@@ -73,13 +73,14 @@ export interface Backup {
   workspace: Workspace
 }
 
-export function writeBackup(workspace: Workspace, createdAt = nowIso()): string {
-  return JSON.stringify({ format: FORMAT, version: FORMAT_VERSION, createdAt, ...withoutOrphans(workspace) })
+/** `more`: for people to read. Restoring ignores it. */
+export function writeBackup(workspace: Workspace, createdAt = nowIso(), more: Record<string, unknown> = {}): string {
+  return JSON.stringify({ ...more, format: FORMAT, version: FORMAT_VERSION, createdAt, ...withoutOrphans(workspace) })
 }
 
-export function backupFileName(createdAt = new Date()): string {
+export function backupFileName(createdAt = new Date(), what = 'backup'): string {
   const two = (n: number) => String(n).padStart(2, '0')
-  return `artimus-backup-${createdAt.getFullYear()}-${two(createdAt.getMonth() + 1)}-${two(createdAt.getDate())}.json`
+  return `artimus-${what}-${createdAt.getFullYear()}-${two(createdAt.getMonth() + 1)}-${two(createdAt.getDate())}.json`
 }
 
 export type BackupReadResult = { ok: true; backup: Backup } | { ok: false; error: string }
@@ -128,7 +129,7 @@ function withoutOrphans(workspace: Workspace): Workspace {
   return pickProjects(workspace, projectIds)
 }
 
-function pickProjects({ projects, architectures, versions, simulationRuns }: Workspace, projectIds: ReadonlySet<string>): Workspace {
+export function pickProjects({ projects, architectures, versions, simulationRuns }: Workspace, projectIds: ReadonlySet<string>): Workspace {
   const kept = architectures.filter((a) => projectIds.has(a.projectId))
   const architectureIds = new Set(kept.map((a) => a.id))
   return {
@@ -140,11 +141,11 @@ function pickProjects({ projects, architectures, versions, simulationRuns }: Wor
 }
 
 export interface RestorePlan {
-  /** Not in this browser: come back exactly as they were. */
+  /** Not here: come back as they were. */
   missing: Project[]
-  /** In this browser with other content than in the backup: can only be added as copies. */
+  /** Here, with other content than in the backup: can only be added as copies. */
   different: Project[]
-  /** In this browser and the same: nothing to do. */
+  /** Here, and the same: nothing to do. */
   same: Project[]
 }
 
@@ -185,9 +186,16 @@ function sorted(value: unknown): unknown {
 
 /** What to add for a plan. Copies get new ids, so the originals stay as they are. */
 export function workspaceToAdd(backup: Workspace, plan: RestorePlan, includeCopies: boolean): Workspace {
-  const back = pickProjects(backup, new Set(plan.missing.map((p) => p.id)))
-  if (!includeCopies) return back
-  const copies = asCopies(pickProjects(backup, new Set(plan.different.map((p) => p.id))))
+  const pick = (projects: Project[]) => pickProjects(backup, new Set(projects.map((p) => p.id)))
+  const back = join(
+    pick(plan.missing.filter((p) => p.place !== 'account')),
+    // It comes back into this browser. Under its old id, the one in the account could not be told apart from it.
+    asCopies(pick(plan.missing.filter((p) => p.place === 'account'))),
+  )
+  return includeCopies ? join(back, asCopies(pick(plan.different), (name) => `${name} (from backup)`)) : back
+}
+
+function join(back: Workspace, copies: Workspace): Workspace {
   return {
     projects: [...back.projects, ...copies.projects],
     architectures: [...back.architectures, ...copies.architectures],
@@ -196,14 +204,15 @@ export function workspaceToAdd(backup: Workspace, plan: RestorePlan, includeCopi
   }
 }
 
-function asCopies(workspace: Workspace): Workspace {
+/** The same projects under new ids. */
+export function asCopies(workspace: Workspace, rename = (name: string) => name): Workspace {
   const projectIds = new Map(workspace.projects.map((p) => [p.id, newId(PROJECT_PREFIX)]))
   const architectureIds = new Map(workspace.architectures.map((a) => [a.id, newId(ARCHITECTURE_PREFIX)]))
   return {
     projects: workspace.projects.map((p) => ({
       ...p,
       id: projectIds.get(p.id)!,
-      name: `${p.name} (from backup)`,
+      name: rename(p.name),
       ...(p.view ? { view: remapView(p.view, architectureIds) } : {}),
     })),
     architectures: workspace.architectures.map((a): Architecture => ({ ...a, id: architectureIds.get(a.id)!, projectId: projectIds.get(a.projectId)! })),

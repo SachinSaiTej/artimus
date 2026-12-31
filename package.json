@@ -13,6 +13,7 @@
     "verify": "npm run verify --workspace apps/web && npm run typecheck --workspace packages/aal-spec && npm run test --workspace packages/aal-spec && npm run typecheck --workspace packages/simulation-engine && npm run test --workspace packages/simulation-engine && npm run typecheck --workspace packages/layout && npm run test --workspace packages/layout && npm run typecheck --workspace packages/ingest && npm run test --workspace packages/ingest",
     "verify:web": "npm run verify --workspace apps/web",
     "e2e": "npm run test:e2e --workspace apps/web",
+    "e2e:account": "npm run test:e2e:account --workspace apps/web",
     "ingest": "npm run cli --silent --workspace packages/ingest --"
   },
   "engines": {

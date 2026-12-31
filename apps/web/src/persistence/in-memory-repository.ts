@@ -87,6 +87,12 @@ export class InMemoryRepository implements ArtimusRepository {
     return clone(project)
   }
 
+  async deleteProject(id: string): Promise<void> {
+    this.requireProject(id)
+    for (const a of [...this.architectures.values()]) if (a.projectId === id) await this.deleteArchitecture(a.id)
+    this.projects.delete(id)
+  }
+
   async saveProjectView(id: string, view: ProjectViewSettings): Promise<Project> {
     const project = this.requireProject(id)
     project.view = clone(view)

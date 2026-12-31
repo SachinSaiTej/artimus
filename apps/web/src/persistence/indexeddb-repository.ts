@@ -112,6 +112,20 @@ export class IndexedDbRepository implements ArtimusRepository {
     })
   }
 
+  async deleteProject(id: string): Promise<void> {
+    await this.requireProject(id)
+    const db = await this.dbPromise
+    const tx = db.transaction(['projects', 'architectures', 'versions', 'simulationRuns'], 'readwrite')
+    for (const architectureId of await tx.objectStore('architectures').index('byProject').getAllKeys(id)) {
+      for (const store of ['versions', 'simulationRuns'] as const) {
+        for (const key of await tx.objectStore(store).index('byArchitecture').getAllKeys(architectureId)) await tx.objectStore(store).delete(key)
+      }
+      await tx.objectStore('architectures').delete(architectureId)
+    }
+    await tx.objectStore('projects').delete(id)
+    await tx.done
+  }
+
   async saveProjectView(id: string, view: ProjectViewSettings): Promise<Project> {
     return this.updateProject(id, (p) => {
       p.view = view

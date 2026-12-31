@@ -1,9 +1,8 @@
 /**
  * The persistence seam. Everything above persistence talks to this interface,
- * never to IndexedDB or (later) the HTTP API directly. Swapping the local-first
- * IndexedDB implementation for a FastAPI-backed one once there is a backend
- * means writing one new class that implements `ArtimusRepository` — no caller
- * changes. This is the same decoupling discipline as the canvas adapter.
+ * never to IndexedDB or the server directly. IndexedDbRepository keeps designs in
+ * this browser, AccountRepository in the account, and PlacesRepository is both in
+ * one. This is the same decoupling discipline as the canvas adapter.
  */
 import type { AalDocument } from '@artimus/aal-spec'
 import type { Fault, SimulationSummary } from '@artimus/simulation-engine'
@@ -27,11 +26,16 @@ export interface ProjectViewSettings {
   neighbours?: boolean
 }
 
+/** Where a project is kept. */
+export type Place = 'browser' | 'account'
+
 export interface Project {
   id: string
   name: string
   archived: boolean
   view?: ProjectViewSettings
+  /** Only known where there can be both: see PlacesRepository. */
+  place?: Place
   /** ISO-8601 timestamps. */
   createdAt: string
   updatedAt: string
@@ -43,6 +47,8 @@ export interface Architecture {
   name: string
   /** The canonical AAL document — the source of truth for this architecture. */
   aal: AalDocument
+  /** In an account: goes up with every save, so that a save can say what it started from. */
+  revision?: number
   createdAt: string
   updatedAt: string
 }
@@ -81,6 +87,7 @@ export interface SaveSimulationRunInput {
 
 export interface CreateProjectInput {
   name: string
+  place?: Place
 }
 
 export interface CreateArchitectureInput {
@@ -110,6 +117,16 @@ export class NotFoundError extends Error {
   }
 }
 
+/** Someone saved this design since it was opened here. Nothing was overwritten. */
+export class ChangedElsewhereError extends Error {
+  readonly latest: Architecture
+  constructor(latest: Architecture) {
+    super('This design was changed somewhere else')
+    this.name = 'ChangedElsewhereError'
+    this.latest = latest
+  }
+}
+
 export interface ArtimusRepository {
   // --- Projects ---
   createProject(input: CreateProjectInput): Promise<Project>
@@ -119,6 +136,8 @@ export interface ArtimusRepository {
   /** Deep-copies the project and its architectures (latest state) under new ids. */
   duplicateProject(id: string): Promise<Project>
   setProjectArchived(id: string, archived: boolean): Promise<Project>
+  /** Its architectures, their snapshots, and their runs go with it. */
+  deleteProject(id: string): Promise<void>
   /** Stores the arrangement of the project view. Not an edit: `updatedAt` stays. */
   saveProjectView(id: string, view: ProjectViewSettings): Promise<Project>
 
@@ -126,8 +145,12 @@ export interface ArtimusRepository {
   createArchitecture(input: CreateArchitectureInput): Promise<Architecture>
   getArchitecture(id: string): Promise<Architecture | null>
   listArchitectures(projectId: string): Promise<Architecture[]>
-  /** Persists a new AAL document for the architecture and bumps `updatedAt`. */
-  saveArchitecture(id: string, aal: AalDocument): Promise<Architecture>
+  /**
+   * Persists a new AAL document for the architecture and bumps `updatedAt`.
+   * `baseRevision`: the `revision` of the architecture that was edited. In an account, a newer one
+   * is not overwritten: throws ChangedElsewhereError.
+   */
+  saveArchitecture(id: string, aal: AalDocument, baseRevision?: number): Promise<Architecture>
   renameArchitecture(id: string, name: string): Promise<Architecture>
   deleteArchitecture(id: string): Promise<void>
 
@@ -136,7 +159,7 @@ export interface ArtimusRepository {
   createVersion(architectureId: string, label: string): Promise<ArchitectureVersion>
   listVersions(architectureId: string): Promise<ArchitectureVersion[]>
   /** Copies a snapshot back onto its architecture. The snapshot is left unchanged. */
-  restoreVersion(versionId: string): Promise<Architecture>
+  restoreVersion(versionId: string, baseRevision?: number): Promise<Architecture>
 
   // --- Simulation run history ---
   /** Records one simulation run (config + summary) for an architecture. */

@@ -213,6 +213,10 @@ class CreateVersion(Model):
     label: Name
 
 
+class RestoreVersion(Model):
+    base_revision: int = Field(ge=1, le=2**31 - 1)
+
+
 class CreateRun(Model):
     id: Id
     label: Name

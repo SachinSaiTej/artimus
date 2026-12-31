@@ -64,6 +64,12 @@ def save_view(project_id: Id, body: SaveView, db: Database, user: CurrentUser) -
     return project
 
 
+@router.delete("/{project_id}", status_code=204)
+def delete_project(project_id: Id, db: Database, user: CurrentUser) -> None:
+    """Its designs, their snapshots, and their runs go with it."""
+    db.delete(require_project(db, user, project_id, change=True))
+
+
 @router.get("/{project_id}/architectures", response_model=list[ArchitectureOut])
 def list_architectures(project_id: Id, db: Database, user: CurrentUser) -> Sequence[object]:
     return db.scalars(

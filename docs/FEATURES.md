@@ -1,7 +1,7 @@
 # Artimus: Current Features
 
 A snapshot of what the application does today. All features are **local-first**
-(browser IndexedDB), and **no AI**. A server is only needed for the optional account.
+(browser IndexedDB, or your account), and **no AI**. A server is only needed for the optional account.
 
 ## Workspace management (Dashboard)
 
@@ -200,7 +200,16 @@ A snapshot of what the application does today. All features are **local-first**
 - **Sign in** with Google or GitHub, at the bottom left of the projects page. It is offered when the
   [server](../services/api/README.md) is running and has values for at least one of them.
 - The account remembers finished live examples, and that the hint about them was shown, on every computer.
-- **Settings:** name and photo, sign out, delete the account. Designs still stay in the browser.
+- **Projects are kept in one of two places:** "My account", the same on every computer, or "This browser". The
+  list shows them apart, each with its own **+**, and an open project says where it is kept.
+- **At the first sign-in** it offers to copy the projects in this browser to the account. The browser copies
+  stay. Projects made from code are not ticked, because they describe that code.
+- **Copy to my account** and **Copy to this browser** copy a project at any time, with its snapshots and saved runs.
+- **Changed on two computers:** the later save is stopped. Load the newer one, keep yours as a copy, or decide later.
+- **When the account cannot be reached**, the design stays open with your changes until you save again or leave
+  without saving. Projects in this browser keep working.
+- **Settings:** name and photo, sign out, download all my data, delete the account. The download can be restored like a backup.
+- **Delete project…** deletes a project with its designs, in either place.
 
 ## Jobs, resilience, cost, challenges, sharing
 

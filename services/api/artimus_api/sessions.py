@@ -5,7 +5,7 @@ import secrets
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import Cookie, Depends, Response
+from fastapi import Cookie, Depends, Header, Response
 from sqlalchemy import delete, select
 
 from . import tables
@@ -58,9 +58,14 @@ def find_user(db: Database, token: str | None) -> tables.User | None:
     )
 
 
-def signed_in_user(db: Database, token: Annotated[str | None, Cookie(alias=COOKIE)] = None) -> tables.User:
+def signed_in_user(
+    db: Database,
+    token: Annotated[str | None, Cookie(alias=COOKIE)] = None,
+    expected: Annotated[str | None, Header(alias="X-Artimus-User")] = None,
+) -> tables.User:
+    """`expected`: who the page belongs to. Someone else may have signed in from another tab since it was opened."""
     user = find_user(db, token)
-    if user is None:
+    if user is None or (expected is not None and expected != user.id):
         raise ApiError(401, "not_signed_in", "Sign in first")
     return user
 

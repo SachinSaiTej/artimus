@@ -58,7 +58,7 @@ export function repositoryContract(label: string, makeRepo: Factory): void {
       const repo = await makeRepo()
       const project = await repo.createProject({ name: 'P' })
       const arch = await repo.createArchitecture({ projectId: project.id, name: 'A1' })
-      await repo.saveArchitecture(arch.id, sampleAal('A1', ['svc', 'db']))
+      await repo.saveArchitecture(arch.id, sampleAal('A1', ['svc', 'db']), arch.revision)
 
       const reopened = await repo.getArchitecture(arch.id)
       expect(reopened?.aal.components.map((c) => c.id)).toEqual(['svc', 'db'])
@@ -89,10 +89,10 @@ export function repositoryContract(label: string, makeRepo: Factory): void {
       const arch = await repo.createArchitecture({ projectId: project.id, name: 'A1', aal: sampleAal('A1') })
 
       const version = await repo.createVersion(arch.id, 'v1')
-      await repo.saveArchitecture(arch.id, sampleAal('A1', ['svc', 'db']))
+      const changed = await repo.saveArchitecture(arch.id, sampleAal('A1', ['svc', 'db']), arch.revision)
       expect((await repo.getArchitecture(arch.id))?.aal.components).toHaveLength(2)
 
-      const restored = await repo.restoreVersion(version.id)
+      const restored = await repo.restoreVersion(version.id, changed.revision)
       expect(restored.aal.components).toHaveLength(1)
 
       // The snapshot itself is untouched by the restore.
@@ -179,6 +179,22 @@ export function repositoryContract(label: string, makeRepo: Factory): void {
       expect(await repo.listSimulationRuns(arch.id)).toHaveLength(0)
     })
 
+    it('deletes a project with everything in it, and nothing else', async () => {
+      const repo = await makeRepo()
+      const gone = await repo.createProject({ name: 'Gone' })
+      const kept = await repo.createProject({ name: 'Kept' })
+      const inGone = await repo.createArchitecture({ projectId: gone.id, name: 'A' })
+      const inKept = await repo.createArchitecture({ projectId: kept.id, name: 'B' })
+      await repo.createVersion(inGone.id, 'v1')
+      await repo.createVersion(inKept.id, 'v1')
+      await repo.deleteProject(gone.id)
+      const left = await repo.readWorkspace()
+      expect(left.projects.map((p) => p.id)).toEqual([kept.id])
+      expect(left.architectures.map((x) => x.id)).toEqual([inKept.id])
+      expect(left.versions.map((v) => v.architectureId)).toEqual([inKept.id])
+      await expect(repo.deleteProject(gone.id)).rejects.toBeInstanceOf(NotFoundError)
+    })
+
     it('duplicates a project with its architectures', async () => {
       const repo = await makeRepo()
       const project = await repo.createProject({ name: 'Source' })
@@ -260,9 +276,9 @@ export function repositoryContract(label: string, makeRepo: Factory): void {
     it('returns null for a missing architecture and throws for missing writes', async () => {
       const repo = await makeRepo()
       expect(await repo.getArchitecture('nope')).toBeNull()
-      await expect(repo.saveArchitecture('nope', sampleAal('x'))).rejects.toBeInstanceOf(NotFoundError)
+      await expect(repo.saveArchitecture('nope', sampleAal('x'), 1)).rejects.toBeInstanceOf(NotFoundError)
       await expect(repo.renameProject('nope', 'x')).rejects.toBeInstanceOf(NotFoundError)
-      await expect(repo.restoreVersion('nope')).rejects.toBeInstanceOf(NotFoundError)
+      await expect(repo.restoreVersion('nope', 1)).rejects.toBeInstanceOf(NotFoundError)
     })
   })
 }

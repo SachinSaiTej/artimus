@@ -70,6 +70,9 @@ def running(port: int = 0) -> Iterator[FakeProvider]:
 
         def do_POST(self) -> None:
             text = self.rfile.read(int(self.headers["Content-Length"])).decode()
+            if self.path == "/next-user":
+                fake.user = json.loads(text)
+                return self.answer(lambda: {})
             form = {k: v[0] for k, v in parse_qs(text).items()}
             self.answer(lambda: fake.token(form, self.headers.get("Authorization", "")))
 

@@ -24,7 +24,7 @@ function withoutAccounts(): Plugin {
     void isRunning(API_URL).then((up) => {
       if (up) return next()
       res.setHeader('Content-Type', 'application/json')
-      res.end(JSON.stringify({ user: null, providers: [] }))
+      res.end(JSON.stringify({ user: null, providers: [], unreachable: true }))
     })
   }
   return {

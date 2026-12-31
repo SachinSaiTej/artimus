@@ -17,7 +17,7 @@ jobs:
   api:
     name: Server
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: services/api
@@ -46,6 +46,23 @@ jobs:
 
       - name: Tests (against PostgreSQL)
         run: uv run pytest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build the app
+        working-directory: .
+        run: npm ci --no-audit --no-fund && npm run build
+
+      - name: Install Playwright browser
+        working-directory: apps/web
+        run: npx playwright install --with-deps chromium
+
+      - name: The app with the server (accounts, two computers)
+        working-directory: .
+        run: npm run e2e:account
 
       - name: The container starts and answers
         working-directory: .

@@ -46,7 +46,7 @@ In this order. AI is last.
 | **8. Users and authentication** | Sign in, and designs kept with your account. [Details](#users-and-authentication) |
 | **Last. AI** | Generate, explain, review, and improve designs in plain language. The AI proposes changes, the same checks as for your own edits apply, and you approve them. Notes about the product, kept with the project, tell it what to design for. You bring your own API key. [What is planned](AI_INTEGRATION.md) |
 
-Steps 1 to 7 are built. Step 8 is next.
+Steps 1 to 8 are built, on your own computer. Going online comes next, then AI.
 
 ### Users and authentication
 
@@ -64,8 +64,7 @@ Steps 1 to 7 are built. Step 8 is next.
 - **Server:** FastAPI and PostgreSQL in [`services/api`](../services/api/README.md), on your own computer with one
   Docker Compose command. Going online is a separate step, and so are teams and shared projects.
 
-Order: server and database (built), signing in (built, with the hint, finished examples, signing out, and
-deleting the account), then saving to the account.
+All of it is built.
 
 ### Products and clouds
 

@@ -3,8 +3,8 @@
 Keeps the designs of signed-in users. Python 3.13, FastAPI, SQLAlchemy, and PostgreSQL. The editor and the
 simulator stay in the browser and work without it.
 
-**So far:** signing in, finished examples, and the hint that is shown once. It can store designs too, but the app
-does not send them yet.
+It holds the projects a user puts in their account, with designs, snapshots, and saved runs, and also finished
+examples and the hint that is shown once.
 
 ## Run it
 
@@ -35,6 +35,9 @@ uv run pytest                    # makes its own database and drops it afterward
 uv run ruff check . && uv run ruff format . && uv run mypy
 ```
 
+The app together with the server, from the root: `npm run build && npm run e2e:account`. It uses a database of its
+own and a pretend sign-in provider, so it needs no `.env`.
+
 After changing `tables.py`, write the migration, read it, and run the tests, which compare the two:
 
 ```sh
@@ -52,6 +55,7 @@ ARTIMUS_DATABASE_URL=postgresql+psycopg://artimus:local-only@localhost:54329/art
 | **Two addresses** | `localhost` and `127.0.0.1` have separate cookies and designs. A sign-in ends on the one it started from |
 | **Two computers** | A save says which revision it started from (`baseRevision`). If the design has changed since, the answer is `409 changed_elsewhere` and nothing is overwritten |
 | **Designs** | Checked against the AAL JSON Schema and kept as `json`, so they come back exactly as saved. `aal_schema.json` is generated: `npm run emit:schema -w packages/aal-spec` |
+| **Two tabs** | The app sends the user it is showing in `X-Artimus-User`. If the cookie belongs to someone else by now, the answer is `401` |
 | **Everything at once** | `POST /api/workspace` adds all or nothing and never replaces |
 | **Other websites** | A change whose `Origin` is not an address of the app is refused |
 | **Errors** | `{"error": {"code", "message"}}`, never with what was sent |

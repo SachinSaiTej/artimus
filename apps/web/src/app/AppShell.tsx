@@ -1,13 +1,12 @@
 /**
- * Application root. Owns the single repository instance and routes between the
+ * Application root. Routes between the
  * dashboard and the editor. Both views are deep-linkable via the hash router, so
  * a refresh restores the current view (dashboard, or the open architecture).
  */
-import { lazy, Suspense, useRef } from 'react'
+import { lazy, Suspense } from 'react'
 import { Dashboard } from './Dashboard'
-import { createRepository } from './repository'
+import { repository as repo } from './repository'
 import { navigate, toDashboard, toEditor, toFeatures, toProject, useRoute } from './router'
-import type { ArtimusRepository } from '../persistence/repository'
 
 // The editor (React Flow, simulation engine, panels) is the heavy part of the app;
 // load it on demand so the dashboard paints from a small initial bundle.
@@ -20,10 +19,6 @@ const FeaturesPage = lazy(() => import('../guides/FeaturesPage').then((m) => ({ 
 const LearnView = lazy(() => import('../guides/LearnView').then((m) => ({ default: m.LearnView })))
 
 export function AppShell() {
-  const repoRef = useRef<ArtimusRepository | null>(null)
-  if (!repoRef.current) repoRef.current = createRepository()
-  const repo = repoRef.current
-
   const route = useRoute()
 
   if (route.name === 'editor') {

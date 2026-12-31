@@ -13,6 +13,7 @@ from ..schemas import (
     CreateVersion,
     Id,
     RenameArchitecture,
+    RestoreVersion,
     SaveDocument,
     SimulationRunOut,
     VersionOut,
@@ -30,6 +31,15 @@ def require_architecture(
     architecture = db.get(tables.Architecture, (user.id, architecture_id), with_for_update=change)
     if architecture is None:
         raise not_found("Architecture")
+    return architecture
+
+
+def require_revision(db: Database, user: tables.User, architecture_id: str, base_revision: int) -> tables.Architecture:
+    architecture = require_architecture(db, user, architecture_id, change=True)
+    if architecture.revision != base_revision:
+        raise ApiError(
+            409, "changed_elsewhere", "This design was changed somewhere else", revision=architecture.revision
+        )
     return architecture
 
 
@@ -67,11 +77,7 @@ def rename_architecture(architecture_id: Id, body: RenameArchitecture, db: Datab
 @router.put("/architectures/{architecture_id}/document", response_model=ArchitectureOut)
 def save_document(architecture_id: Id, body: SaveDocument, db: Database, user: CurrentUser) -> object:
     """Refused when the design was changed elsewhere since `baseRevision`, so nothing is overwritten unseen."""
-    architecture = require_architecture(db, user, architecture_id, change=True)
-    if architecture.revision != body.base_revision:
-        raise ApiError(
-            409, "changed_elsewhere", "This design was changed somewhere else", revision=architecture.revision
-        )
+    architecture = require_revision(db, user, architecture_id, body.base_revision)
     architecture.aal = body.aal
     architecture.revision += 1
     architecture.updated_at = now()
@@ -112,11 +118,11 @@ def create_version(architecture_id: Id, body: CreateVersion, db: Database, user:
 
 
 @router.post("/versions/{version_id}/restore", response_model=ArchitectureOut)
-def restore_version(version_id: Id, db: Database, user: CurrentUser) -> object:
+def restore_version(version_id: Id, body: RestoreVersion, db: Database, user: CurrentUser) -> object:
     version = db.get(tables.Version, (user.id, version_id))
     if version is None:
         raise not_found("Snapshot")
-    architecture = require_architecture(db, user, version.architecture_id, change=True)
+    architecture = require_revision(db, user, version.architecture_id, body.base_revision)
     architecture.aal = version.aal
     architecture.revision += 1
     architecture.updated_at = now()

@@ -438,6 +438,22 @@ Needs Docker Desktop running, and the values of Google or GitHub in `.env`.
 6. Click your name, **Delete account…**, **Delete my account**: you are signed out, and your projects are still there.
 7. Run `docker compose stop` and refresh: no **Sign in**, and everything else works.
 
+## Designs in the account
+
+Signed in as above. A private window with the same account plays the second computer.
+
+1. Before signing in, have a project or two in this browser. Sign in: it offers to copy them. Untick one and copy. The list
+   now has **My account** and **This browser**, and the originals are still in the browser. Refresh: it does not ask again.
+2. Sign in on the second computer: the project is there. Open the design on both.
+3. Rename a component on the second and save. Rename another on the first and save: "Changed somewhere else".
+   Choose **Keep mine as a copy**: both designs exist. Do it again and choose **Load the newer one**.
+4. Use the **+** next to **This browser**: that project does not appear on the second computer.
+5. Open a project and try **Copy to this browser**, **Copy to my account**, and **Delete project…**. Only the one you chose is deleted.
+6. Open a design in the account, change it, run `docker compose stop api`, and save: "Not saved", and your change is
+   still there. Run `docker compose start api` and save again: "Saved".
+7. Click your name, **Download all my data**: a file with everything in the account.
+8. Sign out: only the projects of this browser are left. Sign in again: the others are back.
+
 ## Failures in Analytical mode
 
 1. Open order-service of the sample project, click **Simulate**, and take order-db down: the results say **Failing** and "Every request fails: order-db is down."

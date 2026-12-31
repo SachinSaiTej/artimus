@@ -35,16 +35,21 @@ import { CommandButton, CommandPalette } from '../commands/CommandPalette'
 import { openCommands, type Command } from '../commands/commands'
 import { backupFileName, planRestore, readBackup, workspaceToAdd, writeBackup, type Backup, type RestorePlan } from '../persistence/backup'
 import { downloadTextFile } from '../editor/download'
-import { existingFor, updateFromImport } from '../persistence/reimport'
+import { existingFor, fromCode, updateFromImport } from '../persistence/reimport'
 import type { AalDocument } from '@artimus/aal-spec'
 import { TemplateGallery } from './TemplateGallery'
 import { ChallengeGallery } from './ChallengeGallery'
 import { FeaturesButton } from './FeaturesButton'
+import { textButton } from '../project/panel-styles'
 import { MermaidDialog } from './MermaidDialog'
 import { navigate, toFeatures } from './router'
 import { arrange } from '../formats/arrange'
 import { CHALLENGES, challengeStart, type ChallengeInfo } from '../challenges/challenges'
-import type { Architecture, ArtimusRepository, Project } from '../persistence/repository'
+import type { Architecture, Place, Project } from '../persistence/repository'
+import type { PlacesRepository } from '../persistence/places-repository'
+import { useAccount } from '../account/account-context'
+import { rememberCopyOffered, wasCopyOffered } from '../account/api'
+import { CopyToAccountDialog, type Copyable } from '../account/CopyToAccountDialog'
 
 interface Imported {
   name: string
@@ -56,7 +61,7 @@ export function Dashboard({
   onOpenArchitecture,
   onOpenProject,
 }: {
-  repo: ArtimusRepository
+  repo: PlacesRepository
   onOpenArchitecture: (architectureId: string) => void
   onOpenProject: (projectId: string) => void
 }) {
@@ -70,6 +75,9 @@ export function Dashboard({
   const [importingMermaid, setImportingMermaid] = useState(false)
   /** Imported documents that wait for an answer, because some are already in the project. */
   const [waiting, setWaiting] = useState<{ projectId: string; imported: Imported[]; names: string[] } | null>(null)
+  const { ready, user, problem, refresh } = useAccount()
+  const userId = user?.id ?? null
+  const [offer, setOffer] = useState<Copyable[] | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   /** A backup file that was read and waits for an answer. */
   const [restoring, setRestoring] = useState<{ backup: Backup; plan: RestorePlan } | null>(null)
@@ -97,9 +105,32 @@ export function Dashboard({
     [repo],
   )
 
+  // Again when someone signs in or out: other projects are there then.
   useEffect(() => {
     loadProjects().catch((e) => setError(String(e)))
-  }, [loadProjects])
+  }, [loadProjects, ready, userId])
+
+  useEffect(() => {
+    if (!userId || wasCopyOffered(userId)) return
+    let cancelled = false
+    repo
+      .readWorkspace('browser')
+      .then(({ projects: here, architectures: designs }) => {
+        if (cancelled || here.length === 0) return
+        setOffer(here.map((project) => {
+          const inside = designs.filter((a) => a.projectId === project.id)
+          return { project, designs: inside.length, fromCode: inside.some((a) => fromCode(a.aal)) }
+        }))
+      })
+      .catch((e) => setError(String(e)))
+    return () => {
+      cancelled = true
+    }
+  }, [repo, userId])
+  const closeOffer = () => {
+    if (userId) rememberCopyOffered(userId)
+    setOffer(null)
+  }
 
   useEffect(() => {
     if (selectedId) loadArchitectures(selectedId).catch((e) => setError(String(e)))
@@ -107,8 +138,22 @@ export function Dashboard({
   }, [selectedId, loadArchitectures])
 
   // --- Project actions ---
-  const createProject = async (name: string) => {
-    const project = await repo.createProject({ name })
+  const copyProjects = async (ids: string[], to: Place) => {
+    setError(null)
+    setNotice(null)
+    const copies = await repo.copyProjects(ids, to)
+    await loadProjects(copies.find((p) => !p.archived)?.id)
+    const [where, from] = to === 'account' ? ['your account', 'this browser'] : ['this browser', 'your account']
+    setNotice(`Copied ${count(copies.length, 'project')} to ${where}. From now on, a change in one place does not change the other. What is in ${from} stays there until you delete it.`)
+  }
+  const deleteProject = async (p: Project) => {
+    const designs = (await repo.listArchitectures(p.id)).length
+    if (!confirm(`Delete "${p.name}" and its ${count(designs, 'design')}${userId ? ` from ${p.place === 'account' ? 'your account' : 'this browser'}` : ''}? This cannot be undone.`)) return
+    await repo.deleteProject(p.id)
+    await loadProjects()
+  }
+  const createProject = async (name: string, place: Place) => {
+    const project = await repo.createProject({ name, place })
     await loadProjects(project.id)
   }
   const renameProject = async (id: string, name: string) => {
@@ -227,7 +272,7 @@ export function Dashboard({
     setNotice(null)
     const workspace = await repo.readWorkspace()
     downloadTextFile(backupFileName(), writeBackup(workspace))
-    setNotice(`Backed up ${count(workspace.projects.length, 'project')} and ${count(workspace.architectures.length, 'design')}. Keep the file somewhere safe: it holds everything, including code details.`)
+    setNotice(`Backed up ${count(workspace.projects.length, 'project')} and ${count(workspace.architectures.length, 'design')}${problem ? ' of this browser, without your account' : userId ? ', from this browser and your account' : ''}. Keep the file somewhere safe: it holds everything, including code details.`)
   }
   const openBackup = async (file: File) => {
     setError(null)
@@ -297,7 +342,7 @@ export function Dashboard({
         <span style={{ fontSize: 12, color: 'var(--color-subtle)' }}>System Design Studio</span>
         <div style={{ flex: 1 }} />
         <CommandButton />
-        <button type="button" onClick={() => void backUp().catch(backUpFailed)} title="Download everything in this browser as one file" style={headerButton}>
+        <button type="button" onClick={() => void backUp().catch(backUpFailed)} title="Download all your projects as one file" style={headerButton}>
           <Download size={14} /> Back up
         </button>
         <button type="button" onClick={pickBackup} title="Add the projects from a backup file" style={headerButton}>
@@ -319,6 +364,13 @@ export function Dashboard({
         </div>
       )}
 
+      {problem && (
+        <div role="alert" style={{ padding: '8px 18px', background: 'rgba(251,191,36,.1)', color: '#fbbf24', fontSize: 12.5, borderBottom: '1px solid var(--color-line)' }}>
+          {problem} The projects in it are not shown. Those in this browser are.{' '}
+          <button type="button" onClick={() => void refresh().then(() => loadProjects()).catch((e) => setError(String(e)))} style={{ padding: 0, border: 0, background: 'transparent', color: 'inherit', font: 'inherit', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}>Try again</button>
+        </div>
+      )}
+
       {notice && (
         <div role="status" style={{ padding: '8px 18px', background: 'rgba(52,211,153,.1)', color: '#34d399', fontSize: 12.5, borderBottom: '1px solid var(--color-line)' }}>
           {notice}
@@ -328,6 +380,7 @@ export function Dashboard({
       <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
         <ProjectsPanel
           projects={projects}
+          signedIn={userId !== null}
           selectedId={selectedId}
           showArchived={showArchived}
           onSelect={setSelectedId}
@@ -339,6 +392,9 @@ export function Dashboard({
         />
         <ArchitecturesPanel
           project={selected}
+          signedIn={userId !== null}
+          onCopyTo={(p, to) => copyProjects([p.id], to).catch((e) => setError(`Nothing was copied. ${e instanceof Error ? e.message : String(e)}`))}
+          onDeleteProject={(p) => void deleteProject(p).catch((e) => setError(String(e)))}
           architectures={architectures}
           onOpen={onOpenArchitecture}
           onOpenProject={onOpenProject}
@@ -389,6 +445,7 @@ export function Dashboard({
         />
       )}
       <CommandPalette commands={commands} more={() => openCommands(repo, { openArchitecture: onOpenArchitecture, openProject: onOpenProject })} />
+      {offer && <CopyToAccountDialog choices={offer} onCopy={(ids) => copyProjects(ids, 'account').then(closeOffer)} onClose={closeOffer} />}
       {restoring && <RestoreDialog backup={restoring.backup} plan={restoring.plan} onRestore={restore} onCancel={() => setRestoring(null)} />}
       {importingMermaid && <MermaidDialog onCreate={createFromMermaid} onClose={() => setImportingMermaid(false)} />}
       {showChallenges && (
@@ -423,6 +480,7 @@ const headerButton: React.CSSProperties = {
 
 function ProjectsPanel({
   projects,
+  signedIn,
   selectedId,
   showArchived,
   onSelect,
@@ -433,17 +491,129 @@ function ProjectsPanel({
   onToggleArchive,
 }: {
   projects: Project[]
+  /** Then there are two places, and each has its own list. */
+  signedIn: boolean
   selectedId: string | null
   showArchived: boolean
   onSelect: (id: string) => void
   onToggleShowArchived: () => void
-  onCreate: (name: string) => void
+  onCreate: (name: string, place: Place) => void
   onRename: (id: string, name: string) => void
   onDuplicate: (id: string) => void
   onToggleArchive: (p: Project) => void
 }) {
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState<Place | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
+
+  const section = (title: string, place: Place, shown: Project[], empty: string) => (
+    <section key={place} aria-label={title}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 6px 8px' }}>
+        <span style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.6, color: 'var(--color-subtle)' }}>{title}</span>
+        <IconButton title={signedIn ? `New project in ${place === 'account' ? 'my account' : 'this browser'}` : 'New project'} onClick={() => setCreating(place)}>
+          <Plus size={15} />
+        </IconButton>
+      </div>
+      {creating === place && (
+        <div style={{ padding: '2px 1px 6px' }}>
+          <InlineEdit
+            initial=""
+            placeholder="Project name"
+            onCommit={(name) => {
+              setCreating(null)
+              if (name) onCreate(name, place)
+            }}
+            onCancel={() => setCreating(null)}
+          />
+        </div>
+      )}
+      {shown.length === 0 && creating !== place && <div style={{ padding: '10px 8px 14px', fontSize: 12.5, lineHeight: 1.5, color: 'var(--color-subtle)' }}>{empty}</div>}
+      {shown.map(projectRow)}
+    </section>
+  )
+
+  const projectRow = (p: Project) => {
+    const active = p.id === selectedId
+    if (editingId === p.id) {
+      return (
+        <InlineEdit
+          key={p.id}
+          initial={p.name}
+          onCommit={(name) => {
+            if (name && name !== p.name) onRename(p.id, name)
+            setEditingId(null)
+          }}
+          onCancel={() => setEditingId(null)}
+        />
+      )
+    }
+    return (
+      <div
+        key={p.id}
+        onClick={() => onSelect(p.id)}
+        className="dash-row"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          padding: '8px 9px',
+          borderRadius: 8,
+          cursor: 'pointer',
+          background: active ? 'var(--color-accent-muted)' : 'transparent',
+          border: `1px solid ${active ? 'var(--color-line)' : 'transparent'}`,
+          marginBottom: 2,
+        }}
+      >
+        <FolderOpen
+          size={15}
+          color={active ? 'var(--color-accent)' : 'var(--color-subtle)'}
+        />
+        <span
+          style={{
+            flex: 1,
+            fontSize: 13,
+            color: p.archived ? 'var(--color-subtle)' : 'var(--color-foreground)',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {p.name}
+          {p.archived && (
+            <span style={{ marginLeft: 6, fontSize: 10.5 }}>(archived)</span>
+          )}
+        </span>
+        <span className="dash-row-actions" style={{ display: 'flex', gap: 2 }}>
+          <IconButton
+            title="Rename"
+            onClick={(e) => {
+              e.stopPropagation()
+              setEditingId(p.id)
+            }}
+          >
+            <Pencil size={13} />
+          </IconButton>
+          <IconButton
+            title="Duplicate"
+            onClick={(e) => {
+              e.stopPropagation()
+              onDuplicate(p.id)
+            }}
+          >
+            <Copy size={13} />
+          </IconButton>
+          <IconButton
+            title={p.archived ? 'Unarchive' : 'Archive'}
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggleArchive(p)
+            }}
+          >
+            {p.archived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
+          </IconButton>
+        </span>
+      </div>
+    )
+  }
 
   return (
     <aside
@@ -456,133 +626,15 @@ function ProjectsPanel({
         background: 'var(--color-background)',
       }}
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '14px 14px 8px',
-        }}
-      >
-        <span
-          style={{
-            fontSize: 11,
-            textTransform: 'uppercase',
-            letterSpacing: 0.6,
-            color: 'var(--color-subtle)',
-          }}
-        >
-          Projects
-        </span>
-        <IconButton title="New project" onClick={() => setCreating(true)}>
-          <Plus size={15} />
-        </IconButton>
-      </div>
-
       <div style={{ flex: 1, overflowY: 'auto', padding: '0 8px' }}>
-        {creating && (
-          <div style={{ padding: '2px 1px 6px' }}>
-            <InlineEdit
-              initial=""
-              placeholder="Project name"
-              onCommit={(name) => {
-                setCreating(false)
-                if (name) onCreate(name)
-              }}
-              onCancel={() => setCreating(false)}
-            />
-          </div>
+        {signedIn ? (
+          <>
+            {section('My account', 'account', projects.filter((p) => p.place === 'account'), 'Nothing here yet. Create a project, or copy one from this browser.')}
+            {section('This browser', 'browser', projects.filter((p) => p.place !== 'account'), 'Nothing here.')}
+          </>
+        ) : (
+          section('Projects', 'browser', projects, 'No projects yet. Create one to get started.')
         )}
-
-        {projects.length === 0 && !creating && (
-          <div style={{ padding: '18px 8px', fontSize: 12.5, color: 'var(--color-subtle)' }}>
-            No projects yet. Create one to get started.
-          </div>
-        )}
-
-        {projects.map((p) => {
-          const active = p.id === selectedId
-          if (editingId === p.id) {
-            return (
-              <InlineEdit
-                key={p.id}
-                initial={p.name}
-                onCommit={(name) => {
-                  if (name && name !== p.name) onRename(p.id, name)
-                  setEditingId(null)
-                }}
-                onCancel={() => setEditingId(null)}
-              />
-            )
-          }
-          return (
-            <div
-              key={p.id}
-              onClick={() => onSelect(p.id)}
-              className="dash-row"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '8px 9px',
-                borderRadius: 8,
-                cursor: 'pointer',
-                background: active ? 'var(--color-accent-muted)' : 'transparent',
-                border: `1px solid ${active ? 'var(--color-line)' : 'transparent'}`,
-                marginBottom: 2,
-              }}
-            >
-              <FolderOpen
-                size={15}
-                color={active ? 'var(--color-accent)' : 'var(--color-subtle)'}
-              />
-              <span
-                style={{
-                  flex: 1,
-                  fontSize: 13,
-                  color: p.archived ? 'var(--color-subtle)' : 'var(--color-foreground)',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {p.name}
-                {p.archived && (
-                  <span style={{ marginLeft: 6, fontSize: 10.5 }}>(archived)</span>
-                )}
-              </span>
-              <span className="dash-row-actions" style={{ display: 'flex', gap: 2 }}>
-                <IconButton
-                  title="Rename"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setEditingId(p.id)
-                  }}
-                >
-                  <Pencil size={13} />
-                </IconButton>
-                <IconButton
-                  title="Duplicate"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onDuplicate(p.id)
-                  }}
-                >
-                  <Copy size={13} />
-                </IconButton>
-                <IconButton
-                  title={p.archived ? 'Unarchive' : 'Archive'}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onToggleArchive(p)
-                  }}
-                >
-                  {p.archived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
-                </IconButton>
-              </span>
-            </div>
-          )
-        })}
       </div>
 
       <label
@@ -609,6 +661,9 @@ function ProjectsPanel({
 
 function ArchitecturesPanel({
   project,
+  signedIn,
+  onCopyTo,
+  onDeleteProject,
   architectures,
   onOpen,
   onOpenProject,
@@ -623,6 +678,9 @@ function ArchitecturesPanel({
   onOpenChallenges,
 }: {
   project: Project | null
+  signedIn: boolean
+  onCopyTo: (project: Project, to: Place) => Promise<void>
+  onDeleteProject: (project: Project) => void
   architectures: Architecture[]
   onOpen: (id: string) => void
   onOpenProject: (id: string) => void
@@ -638,6 +696,7 @@ function ArchitecturesPanel({
 }) {
   const [creating, setCreating] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [copying, setCopying] = useState(false)
 
   if (!project) {
     return (
@@ -657,9 +716,15 @@ function ArchitecturesPanel({
     )
   }
 
+  const other: Place = project.place === 'account' ? 'browser' : 'account'
+  const copy = () => {
+    setCopying(true)
+    void onCopyTo(project, other).finally(() => setCopying(false))
+  }
+
   return (
     <main style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '20px 24px' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 18 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 6 }}>
         <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{project.name}</h1>
         {architectures.length >= 2 && (
           <SecondaryButton onClick={() => onOpenProject(project.id)} title="See how these architectures work together">
@@ -685,6 +750,11 @@ function ArchitecturesPanel({
         <PrimaryButton onClick={() => setCreating(true)}>
           <Plus size={14} /> New Architecture
         </PrimaryButton>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 14px', marginBottom: 18, fontSize: 12.5, color: 'var(--color-muted)' }}>
+        {signedIn && <span data-testid="project-place">{project.place === 'account' ? 'Kept in your account' : 'Kept in this browser only'}</span>}
+        {signedIn && <button type="button" disabled={copying} onClick={copy} style={textButton}>{copying ? 'Copying…' : other === 'account' ? 'Copy to my account' : 'Copy to this browser'}</button>}
+        <button type="button" onClick={() => onDeleteProject(project)} style={{ ...textButton, color: 'var(--color-muted)' }}>Delete project…</button>
       </div>
 
       <div

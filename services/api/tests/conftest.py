@@ -18,6 +18,7 @@ from artimus_api.schemas import now
 from artimus_api.sessions import COOKIE, start_session
 from artimus_api.settings import Settings
 
+API = Path(__file__).parent.parent
 # The database of compose.yaml unless told otherwise.
 SERVER = make_url(
     os.environ.get("ARTIMUS_TEST_DATABASE_URL", "postgresql+psycopg://artimus:local-only@127.0.0.1:54329/artimus")
@@ -42,7 +43,7 @@ def settings() -> Iterator[Settings]:
 
 @pytest.fixture(scope="session")
 def alembic_config(settings: Settings) -> Config:
-    config = Config(Path(__file__).parent.parent / "alembic.ini")
+    config = Config(API / "alembic.ini")
     config.attributes["settings"] = settings
     command.upgrade(config, "head")
     return config

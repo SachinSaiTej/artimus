@@ -9,7 +9,7 @@ and why. It can also read an existing Python or Java codebase, draw the system f
 zoom from the whole system down to a single method.
 
 Everything runs on your computer, and no AI is used. Your designs are stored in your browser. No
-account is needed; [signing in](services/api/README.md) is optional and needs a small server of your own.
+account is needed. [Signing in](services/api/README.md) is optional, needs a small server of your own, and can keep designs there.
 
 ![Six services of a sample shop, and everything that placing an order sets off](docs/images/project-view.png)
 
@@ -102,8 +102,8 @@ change checked and approved by you.
 - Simulation results are estimates for comparing designs, not predictions for production.
   [How it calculates](docs/simulation/SIMULATION_MODEL.md)
 - Costs are rough, based on AWS list prices.
-- Designs live in one browser. Clearing its site data deletes them; use **Back up** on the start page to
-  keep a copy of everything, and **Restore** to bring it back, also in another browser.
+- Without an account, designs live in one browser. Clearing its site data deletes them; use **Back up** on the
+  start page to keep a copy of everything, and **Restore** to bring it back, also in another browser.
 - Press **⌘K** (Ctrl K) anywhere to find a component, run an action, or open another design.
 - Share links only open on your own computer until Artimus is hosted somewhere.
 
@@ -150,6 +150,7 @@ npm run verify   # type checks and unit tests
 npm run build    # production build
 npx playwright install chromium   # once, before the first browser tests
 npm run e2e      # browser tests, against the production build
+npm run e2e:account   # the app with the server; see services/api/README.md
 ```
 
 No license has been chosen yet, so please ask before reusing the code.

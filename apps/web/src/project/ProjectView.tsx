@@ -228,7 +228,7 @@ function ProjectCanvas({ repo, projectId, code, onCode, onBack, onOpenArchitectu
     return (
       <Page name="" onBack={onBack}>
         <div role="status" style={{ margin: 'auto', fontSize: 13, color: 'var(--color-subtle)' }}>
-          {status === 'loading' ? 'Loading project…' : status === 'missing' ? 'Project not found. It may have been deleted.' : 'This project could not be shown.'}
+          {status === 'loading' ? 'Loading project…' : status === 'missing' ? 'Project not found. It may have been deleted, or belong to an account that is not signed in here.' : 'This project could not be shown.'}
         </div>
       </Page>
     )
