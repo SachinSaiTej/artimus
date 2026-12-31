@@ -26,7 +26,19 @@ class User(Base):
     id: Mapped[str] = mapped_column(primary_key=True)
     name: Mapped[str]
     avatar_url: Mapped[str | None]
+    hint_seen: Mapped[bool]
+    guides_done: Mapped[list[str]] = mapped_column(JSON)
     created_at: Mapped[datetime]
+
+
+class Identity(Base):
+    """Who someone is at Google or GitHub."""
+
+    __tablename__ = "identities"
+
+    provider: Mapped[str] = mapped_column(primary_key=True)
+    subject: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
 
 
 class Session(Base):

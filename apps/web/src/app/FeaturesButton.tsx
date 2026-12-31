@@ -1,13 +1,23 @@
-/** Bottom left of the projects page. The account and settings will sit next to it. */
-import { useEffect, useState } from 'react'
+/** Bottom left of the projects page, above the account. */
+import { useEffect, useRef, useState } from 'react'
 import { GraduationCap, X } from 'lucide-react'
+import { AccountButton } from '../account/AccountButton'
+import { useAccount } from '../account/account-context'
 import { markHintSeen, readLearning } from '../persistence/learning'
 import { toFeatures } from './router'
 
 export function FeaturesButton() {
-  const [hint, setHint] = useState(() => !readLearning().hintSeen)
-  // Once shown it counts as seen, so a refresh does not bring it back.
-  useEffect(markHintSeen, [])
+  const { ready } = useAccount()
+  const [hint, setHint] = useState(false)
+  const decided = useRef(false)
+  useEffect(() => {
+    // The account may know that the hint was seen on another computer.
+    if (!ready || decided.current) return
+    decided.current = true
+    setHint(!readLearning().hintSeen)
+    // Once shown it counts as seen, so a refresh does not bring it back.
+    markHintSeen()
+  }, [ready])
   return (
     <div style={{ padding: 10, borderTop: '1px solid var(--color-line)' }}>
       {hint && (
@@ -20,6 +30,7 @@ export function FeaturesButton() {
       <a href={toFeatures()} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '8px 9px', borderRadius: 8, color: 'var(--color-foreground)', fontSize: 13, fontWeight: 600, textDecoration: 'none' }} className="dash-row">
         <GraduationCap size={16} color="var(--color-accent)" /> Features
       </a>
+      <AccountButton />
     </div>
   )
 }

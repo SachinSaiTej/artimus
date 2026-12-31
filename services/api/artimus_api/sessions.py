@@ -5,13 +5,14 @@ import secrets
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import Cookie, Depends
-from sqlalchemy import select
+from fastapi import Cookie, Depends, Response
+from sqlalchemy import delete, select
 
 from . import tables
 from .database import Database
 from .errors import ApiError
 from .schemas import now
+from .settings import Settings
 
 COOKIE = "artimus_session"
 LIFETIME = timedelta(days=30)
@@ -30,14 +31,35 @@ def start_session(db: Database, user_id: str) -> str:
     return token
 
 
-def signed_in_user(db: Database, token: Annotated[str | None, Cookie(alias=COOKIE)] = None) -> tables.User:
-    user = None
+def end_session(db: Database, token: str | None) -> None:
     if token:
-        user = db.scalar(
-            select(tables.User)
-            .join(tables.Session, tables.Session.user_id == tables.User.id)
-            .where(tables.Session.token_hash == hash_token(token), tables.Session.expires_at > now())
-        )
+        db.execute(delete(tables.Session).where(tables.Session.token_hash == hash_token(token)))
+
+
+def set_session_cookie(response: Response, settings: Settings, token: str) -> None:
+    response.set_cookie(
+        COOKIE,
+        token,
+        max_age=int(LIFETIME.total_seconds()),
+        path="/",
+        httponly=True,
+        secure=settings.secure_cookies,
+        samesite="lax",
+    )
+
+
+def find_user(db: Database, token: str | None) -> tables.User | None:
+    if not token:
+        return None
+    return db.scalar(
+        select(tables.User)
+        .join(tables.Session, tables.Session.user_id == tables.User.id)
+        .where(tables.Session.token_hash == hash_token(token), tables.Session.expires_at > now())
+    )
+
+
+def signed_in_user(db: Database, token: Annotated[str | None, Cookie(alias=COOKIE)] = None) -> tables.User:
+    user = find_user(db, token)
     if user is None:
         raise ApiError(401, "not_signed_in", "Sign in first")
     return user

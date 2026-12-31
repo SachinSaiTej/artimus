@@ -1,6 +1,7 @@
 /**
  * Which guides someone has finished, and whether they have seen the hint about them.
- * Kept in this browser. Once there are accounts, this belongs to the account.
+ * Kept in this browser. When someone is signed in, account/AccountProvider.tsx keeps it in
+ * step with the account.
  */
 const KEY = 'artimus.learning'
 
@@ -20,22 +21,36 @@ export function readLearning(): Learning {
   }
 }
 
+const listeners = new Set<() => void>()
+
 function save(change: Partial<Learning>): void {
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...readLearning(), ...change }))
+    listeners.forEach((listener) => listener())
   } catch {
     // Not remembered; nothing else depends on it.
   }
 }
 
 export const markHintSeen = (): void => save({ hintSeen: true })
-export const markGuideDone = (id: string): void => save({ done: [...new Set([...readLearning().done, id])] })
+export const markGuideDone = (id: string): void => addLearning({ done: [id], hintSeen: false })
 
-/** Calls back when another tab, such as a live example, changes it. */
+/** Adds what is known from elsewhere. Nothing becomes unfinished or unseen. */
+export function addLearning(more: Learning): void {
+  const { done, hintSeen } = readLearning()
+  if ((hintSeen || !more.hintSeen) && more.done.every((id) => done.includes(id))) return
+  save({ done: [...new Set([...done, ...more.done])], hintSeen: hintSeen || more.hintSeen })
+}
+
+/** Calls back when it changes, here or in another tab, such as a live example. */
 export function onLearningChange(listener: () => void): () => void {
   const onStorage = (e: StorageEvent) => {
     if (e.key === KEY || e.key === null) listener()
   }
+  listeners.add(listener)
   window.addEventListener('storage', onStorage)
-  return () => window.removeEventListener('storage', onStorage)
+  return () => {
+    listeners.delete(listener)
+    window.removeEventListener('storage', onStorage)
+  }
 }

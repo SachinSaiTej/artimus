@@ -425,15 +425,18 @@ Start with a new, empty design.
 7. Delete a comma: the problem is shown, and the diagram stays as it was. **Back to the diagram's text** drops your change.
 8. Delete a component on the diagram: it disappears from the text.
 
-## The server and its database
+## Signing in
 
-Needs Docker Desktop running. The app does not use the server yet, so nothing changes there.
+Needs Docker Desktop running, and the values of Google or GitHub in `.env`.
 
-1. In the root of the repository, run `docker compose up --build`. It ends with the server running on port 8000.
-2. Open <http://localhost:8000/api/health>: `{"status":"ok"}`.
-3. Open <http://localhost:8000/api/docs>: the list of requests it knows.
-4. Open <http://localhost:8000/api/projects>: "Sign in first", because there is no sign-in yet.
-5. Stop it with Ctrl+C. `docker compose down` removes the containers and keeps the data.
+1. Run `docker compose up --build --detach`, then `npm run dev`. **Sign in** appears at the bottom left.
+2. Sign in with GitHub, then sign out and sign in with Google. You come back to the same address, with your
+   projects still there, and your name and photo at the bottom left.
+3. Refresh: you are still signed in, and the "New here?" hint does not come back.
+4. Finish a live example, then sign in from another browser: it is ticked there too, and no hint is shown.
+5. Start to sign in and cancel: a message says so, and a refresh removes it.
+6. Click your name, **Delete account…**, **Delete my account**: you are signed out, and your projects are still there.
+7. Run `docker compose stop` and refresh: no **Sign in**, and everything else works.
 
 ## Failures in Analytical mode
 

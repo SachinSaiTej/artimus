@@ -8,8 +8,8 @@ Artimus lets you draw a system, send traffic through it, break parts of it, and 
 and why. It can also read an existing Python or Java codebase, draw the system for you, and let you
 zoom from the whole system down to a single method.
 
-Everything runs on your computer. There is no account and no server, and no AI is used. Your
-designs are stored in your browser.
+Everything runs on your computer, and no AI is used. Your designs are stored in your browser. No
+account is needed; [signing in](services/api/README.md) is optional and needs a small server of your own.
 
 ![Six services of a sample shop, and everything that placing an order sets off](docs/images/project-view.png)
 

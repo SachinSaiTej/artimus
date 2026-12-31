@@ -4,6 +4,7 @@ name: artimus
 
 x-api: &api
   build: services/api
+  env_file: [{ path: .env, required: false }]
   environment: &api-env
     ARTIMUS_DATABASE_URL: postgresql+psycopg://artimus:${POSTGRES_PASSWORD:-local-only}@db:5432/artimus
 

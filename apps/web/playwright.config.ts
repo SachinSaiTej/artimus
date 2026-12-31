@@ -23,6 +23,8 @@ export default defineConfig({
   webServer: {
     command: `npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
     url: BASE_URL,
+    // Tests answer for the server themselves, whether or not one is running here.
+    env: { ARTIMUS_API_URL: 'http://127.0.0.1:1' },
     reuseExistingServer: !process.env.CI,
     timeout: 30_000,
   },

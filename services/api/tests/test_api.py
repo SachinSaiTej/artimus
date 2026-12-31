@@ -49,7 +49,7 @@ def test_everything_but_health_needs_a_session(app, anonymous):
     assert ok(anonymous.get("/api/health")) == {"status": "ok"}
     checked = 0
     for path, operations in app.openapi()["paths"].items():
-        if path == "/api/health":
+        if path in ("/api/health", "/api/session") or path.startswith("/api/auth/"):
             continue
         for method in operations:
             url = path.replace("{", "").replace("}", "")
@@ -60,13 +60,14 @@ def test_everything_but_health_needs_a_session(app, anonymous):
 
 
 def test_a_session_ends(app, client):
-    assert ok(client.get("/api/me"))["name"] == "Someone"
-    user_id = ok(client.get("/api/me"))["id"]
+    user = ok(client.get("/api/session"))["user"]
+    assert user["name"] == "Someone"
     with app.state.engine.begin() as db:
         db.execute(
-            update(tables.Session).where(tables.Session.user_id == user_id).values(expires_at=now() - timedelta(1))
+            update(tables.Session).where(tables.Session.user_id == user["id"]).values(expires_at=now() - timedelta(1))
         )
-    assert code(client.get("/api/me")) == (401, "not_signed_in")
+    assert ok(client.get("/api/session"))["user"] is None
+    assert code(client.get("/api/projects")) == (401, "not_signed_in")
 
 
 def test_users_do_not_see_or_touch_each_others_work(sign_in):
