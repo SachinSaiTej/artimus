@@ -1,0 +1,44 @@
+# The server and its database, for this computer only: docker compose up --build
+# Both ports are open to this computer and not to the network. Going online needs its own password.
+name: artimus
+
+x-api: &api
+  build: services/api
+  environment: &api-env
+    ARTIMUS_DATABASE_URL: postgresql+psycopg://artimus:${POSTGRES_PASSWORD:-local-only}@db:5432/artimus
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: artimus
+      POSTGRES_DB: artimus
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only}
+    ports: ["127.0.0.1:54329:5432"]
+    volumes: ["db:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "artimus", "-h", "127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *api
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *api
+    ports: ["127.0.0.1:8000:8000"]
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db:

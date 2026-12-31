@@ -26,5 +26,4 @@ no backend, no env vars, no secrets. Data stays in each visitor's IndexedDB.
 ## Known
 
 - The editor and other heavy parts load on demand; sizes are in `docs/performance/PERFORMANCE_BASELINE.md`.
-- When the FastAPI backend lands, it deploys separately (Docker);
-  the SPA reads its URL from a `VITE_API_BASE_URL` build-time env var.
+- The server in `services/api` is not part of this. The demo does not use it.

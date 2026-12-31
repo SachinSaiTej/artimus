@@ -425,6 +425,16 @@ Start with a new, empty design.
 7. Delete a comma: the problem is shown, and the diagram stays as it was. **Back to the diagram's text** drops your change.
 8. Delete a component on the diagram: it disappears from the text.
 
+## The server and its database
+
+Needs Docker Desktop running. The app does not use the server yet, so nothing changes there.
+
+1. In the root of the repository, run `docker compose up --build`. It ends with the server running on port 8000.
+2. Open <http://localhost:8000/api/health>: `{"status":"ok"}`.
+3. Open <http://localhost:8000/api/docs>: the list of requests it knows.
+4. Open <http://localhost:8000/api/projects>: "Sign in first", because there is no sign-in yet.
+5. Stop it with Ctrl+C. `docker compose down` removes the containers and keeps the data.
+
 ## Failures in Analytical mode
 
 1. Open order-service of the sample project, click **Simulate**, and take order-db down: the results say **Failing** and "Every request fails: order-db is down."

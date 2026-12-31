@@ -5,8 +5,14 @@
   "type": "object",
   "properties": {
     "aalVersion": {
-      "type": "string",
-      "minLength": 1
+      "enum": [
+        "1.0",
+        "1.1",
+        "1.2",
+        "1.3",
+        "1.4",
+        "1.5"
+      ]
     },
     "system": {
       "type": "object",
@@ -163,10 +169,7 @@
         "required": [
           "id",
           "type",
-          "name",
-          "position",
-          "config",
-          "metadata"
+          "name"
         ],
         "additionalProperties": false
       }
@@ -276,10 +279,7 @@
         "required": [
           "id",
           "from",
-          "to",
-          "type",
-          "config",
-          "metadata"
+          "to"
         ],
         "additionalProperties": false
       }
@@ -369,9 +369,7 @@
         },
         "required": [
           "id",
-          "name",
-          "componentIds",
-          "metadata"
+          "name"
         ],
         "additionalProperties": false
       }
@@ -488,10 +486,7 @@
         },
         "required": [
           "id",
-          "name",
-          "faults",
-          "overrides",
-          "metadata"
+          "name"
         ],
         "additionalProperties": false
       }
@@ -524,8 +519,7 @@
         "required": [
           "id",
           "name",
-          "share",
-          "connectionIds"
+          "share"
         ],
         "additionalProperties": false
       }
@@ -563,12 +557,7 @@
   },
   "required": [
     "aalVersion",
-    "system",
-    "components",
-    "connections",
-    "groups",
-    "scenarios",
-    "metadata"
+    "system"
   ],
   "additionalProperties": false
 }

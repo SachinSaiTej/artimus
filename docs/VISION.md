@@ -55,6 +55,16 @@ Steps 1 to 7 are built. Step 8 is next.
 - **Finished live examples belong to the account** too, instead of the browser.
 - **Account and settings** go to the bottom left of the projects page, next to Features.
 - Designs are kept with the account and are the same on every computer.
+- **An account is optional.** Without one, everything works and stays in the browser, as today.
+- **Sign in with Google or GitHub.** No passwords. Our own server does it, with a cookie that page scripts cannot read.
+- **At the first sign-in** it offers to copy the designs in this browser to the account. The browser copies stay.
+- **Each project says where it is kept**, and can stay in this browser only. Nothing moves to the server unasked.
+- **Changed on two computers:** the later save is stopped, with a choice to load the newer one or keep yours as a copy.
+- **Settings:** name and photo, sign out, download all my data, delete my account.
+- **Server:** FastAPI and PostgreSQL in [`services/api`](../services/api/README.md), on your own computer with one
+  Docker Compose command. Going online is a separate step, and so are teams and shared projects.
+
+Order: server and database (built), then signing in, then saving to the account.
 
 ### Products and clouds
 

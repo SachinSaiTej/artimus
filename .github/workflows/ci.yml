@@ -14,6 +14,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  api:
+    name: Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/api
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: artimus
+          POSTGRES_PASSWORD: ci-only
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U artimus -h 127.0.0.1" --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      ARTIMUS_TEST_DATABASE_URL: postgresql+psycopg://artimus:ci-only@127.0.0.1:5432/artimus
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install (lockfile must be in sync)
+        run: pip install --quiet uv==0.14.0 && uv sync --locked
+
+      - name: Lint and types
+        run: uv run ruff check . && uv run ruff format --check . && uv run mypy
+
+      - name: Tests (against PostgreSQL)
+        run: uv run pytest
+
+      - name: The container starts and answers
+        working-directory: .
+        run: docker compose up --build --detach --wait --wait-timeout 120 api && curl --fail --silent --show-error http://127.0.0.1:8000/api/health
+
   verify:
     name: Verify & build
     runs-on: ubuntu-latest

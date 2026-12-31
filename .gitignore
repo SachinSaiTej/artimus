@@ -8,13 +8,14 @@ dist/
 build/
 *.tsbuildinfo
 
-# Python (future services/api, packages/simulation-engine)
+# Python
 __pycache__/
 *.py[cod]
 .venv/
 venv/
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 
 # Env & secrets
 .env

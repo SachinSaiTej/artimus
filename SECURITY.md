@@ -1,8 +1,8 @@
 # Security
 
-Artimus is a **fully client-side, local-first** application. There is no
-backend, no authentication, no network API, and no AI/LLM service. Understanding
-that shape is the key to its security posture.
+Artimus is a **client-side, local-first** application: the app sends nothing anywhere, and there is no
+AI/LLM service. A server for accounts exists in `services/api`, but the app does not use it yet
+([The server](#the-server)).
 
 ## Threat model 
 
@@ -33,12 +33,17 @@ that shape is the key to its security posture.
   classes and methods always, and code locations, queries, and decision notes unless you tick the box.
 - **The folder used for VS Code links** stays in this browser's local storage. It is never exported or shared.
 
+## The server
+
+- Everything but the health check needs a session. The cookie holds a random token, and the database only its hash.
+- Users are kept apart by primary and foreign keys that include the user, and a test tries every route as someone else.
+- Queries are parameterized. Requests are checked before they are used: size, shape, and designs against the AAL schema.
+- A change that comes from a page of another website is refused.
+- Logs and error messages leave out what users wrote. The container does not run as root.
+- `compose.yaml` is for one computer: both ports are bound to it, and its database password is public.
+
 ## Reserved for later
 
-- A FastAPI + Postgres backend sits behind the unchanged `ArtimusRepository`
-  seam. When introduced it must add: authn/authz, parameterized queries
-  (no string-built SQL), per-user data isolation, and input validation at the
-  HTTP boundary (reuse the AAL Zod schema server-side).
 - AI features enter only through reserved interface boundaries and
   must treat model output as untrusted.
 
