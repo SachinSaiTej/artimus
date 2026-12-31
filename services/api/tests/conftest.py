@@ -64,7 +64,14 @@ def sign_in(app) -> Callable[[], TestClient]:
 
     def make() -> TestClient:
         with Session(app.state.engine) as db, db.begin():
-            user = tables.User(id=f"user_{uuid.uuid4().hex}", name="Someone", avatar_url=None, created_at=now())
+            user = tables.User(
+                id=f"user_{uuid.uuid4().hex}",
+                name="Someone",
+                avatar_url=None,
+                hint_seen=False,
+                guides_done=[],
+                created_at=now(),
+            )
             db.add(user)
             db.flush()
             token = start_session(db, user.id)

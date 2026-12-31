@@ -1,19 +1,18 @@
 # Security
 
-Artimus is a **client-side, local-first** application: the app sends nothing anywhere, and there is no
-AI/LLM service. A server for accounts exists in `services/api`, but the app does not use it yet
-([The server](#the-server)).
+Artimus is a **client-side, local-first** application: designs stay in the browser, and there is no
+AI/LLM service. Signing in is optional and needs the server in `services/api` ([The server](#the-server)).
 
 ## Threat model 
 
 | Concern | Status | Notes |
 |---|---|---|
-| Server-side data breach | **N/A** | No server. All data lives in the browser's IndexedDB, per-origin. |
-| Secrets / credentials | **None in code** | The app stores no secrets. No API keys, tokens, or env-based secrets are bundled. |
+| Server-side data breach | **Low** | Designs live in the browser's IndexedDB, per-origin. The server holds a name, a photo address, an id from Google or GitHub, and finished examples. |
+| Secrets / credentials | **None in code** | Nothing secret is in the app or the repository. The server reads its secrets from `.env`, which git ignores. |
 | Untrusted input (imported `.aal.json`) | **Validated at the boundary** | Every import is parsed and schema-validated via `@artimus/aal-spec` (Zod) in `parseAalText` before it touches state or storage. Malformed/hostile JSON is rejected with errors, never partially applied. |
 | XSS | **Low** | No `dangerouslySetInnerHTML`, no `eval`, no runtime HTML injection. Imported document strings are rendered as React text nodes (auto-escaped), never as markup. |
 | Supply chain | **Pinned lockfile** | Dependencies are locked via `package-lock.json`. Run `npm audit` in CI; see Dependency policy below. |
-| Data exfiltration | **No network egress** | The app makes no outbound requests with user data. Nothing leaves the browser. |
+| Data exfiltration | **Designs never leave** | The app only talks to its own address: who is signed in, and finished examples when someone is. The photo of a signed-in user is loaded from Google or GitHub. |
 
 ## Boundaries
 
@@ -35,7 +34,10 @@ AI/LLM service. A server for accounts exists in `services/api`, but the app does
 
 ## The server
 
-- Everything but the health check needs a session. The cookie holds a random token, and the database only its hash.
+- Signing in uses OAuth with PKCE. Only the browser that started it can finish it, and it only ever returns to a known address.
+- It asks Google and GitHub for a name and a photo: no email address, no repositories. Their tokens are not kept.
+- Accounts are not joined by email address, so an account at one provider cannot open that of the other.
+- Everything but the health check, signing in, and asking who is signed in needs a session. The cookie holds a random token, and the database only its hash.
 - Users are kept apart by primary and foreign keys that include the user, and a test tries every route as someone else.
 - Queries are parameterized. Requests are checked before they are used: size, shape, and designs against the AAL schema.
 - A change that comes from a page of another website is refused.

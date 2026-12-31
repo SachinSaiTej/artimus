@@ -5,8 +5,6 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..errors import ApiError
-from ..schemas import UserOut
-from ..sessions import CurrentUser
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -21,8 +19,3 @@ def health(request: Request) -> dict[str, str]:
         log.exception("database unreachable")
         raise ApiError(503, "database_unavailable", "The database does not answer") from None
     return {"status": "ok"}
-
-
-@router.get("/me", response_model=UserOut)
-def me(user: CurrentUser) -> object:
-    return user

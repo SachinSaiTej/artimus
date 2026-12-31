@@ -64,7 +64,8 @@ Steps 1 to 7 are built. Step 8 is next.
 - **Server:** FastAPI and PostgreSQL in [`services/api`](../services/api/README.md), on your own computer with one
   Docker Compose command. Going online is a separate step, and so are teams and shared projects.
 
-Order: server and database (built), then signing in, then saving to the account.
+Order: server and database (built), signing in (built, with the hint, finished examples, signing out, and
+deleting the account), then saving to the account.
 
 ### Products and clouds
 

@@ -64,10 +64,27 @@ class Model(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, validate_by_name=True, from_attributes=True)
 
 
+class Learning(Model):
+    hint_seen: bool
+    done: list[Annotated[str, Field(pattern=r"^[a-z0-9-]{1,100}$")]] = Field(max_length=500)
+
+
 class UserOut(Model):
     id: str
     name: str
     avatar_url: str | None
+    provider: str | None
+    learning: Learning
+
+
+class ProviderOut(Model):
+    id: str
+    label: str
+
+
+class SessionOut(Model):
+    user: UserOut | None
+    providers: list[ProviderOut]
 
 
 class Project(Model):

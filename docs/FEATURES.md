@@ -1,7 +1,7 @@
 # Artimus: Current Features
 
 A snapshot of what the application does today. All features are **local-first**
-(browser IndexedDB), **no backend**, and **no AI**.
+(browser IndexedDB), and **no AI**. A server is only needed for the optional account.
 
 ## Workspace management (Dashboard)
 
@@ -194,6 +194,13 @@ A snapshot of what the application does today. All features are **local-first**
 - Canvas overlay: outaged = dimmed + red dashed + **DOWN**; **impacted** nodes
   (diffed healthy-vs-degraded) get an amber border.
 - Panel compares **degraded vs healthy**. When requests need something that is down, it says **Failing** in Analytical mode, with the share of requests that fail and what is down. Stochastic mode counts them as errors.
+
+## Account (optional)
+
+- **Sign in** with Google or GitHub, at the bottom left of the projects page. It is offered when the
+  [server](../services/api/README.md) is running and has values for at least one of them.
+- The account remembers finished live examples, and that the hint about them was shown, on every computer.
+- **Settings:** name and photo, sign out, delete the account. Designs still stay in the browser.
 
 ## Jobs, resilience, cost, challenges, sharing
 
