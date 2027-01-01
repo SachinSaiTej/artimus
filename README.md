@@ -95,7 +95,7 @@ see how long recovery takes. You can turn repositories into diagrams, zoom from 
 services down to one method, and see what a change affects. **AI integration** comes last, with every
 change checked and approved by you.
 
-[The full vision](docs/VISION.md) · [What is planned for AI](docs/AI_INTEGRATION.md)
+[The full vision](docs/VISION.md) · [AI product roadmap and engineering guardrails](ARTIMUS_PRODUCT_AI_ROADMAP.md) · [AI technical integration plan](docs/AI_INTEGRATION.md)
 
 ## Good to know
 
