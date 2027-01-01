@@ -1,5 +1,7 @@
 # To do: AI integration
 
+> **Read first:** Before implementing or integrating any AI feature, read [`ARTIMUS_PRODUCT_AI_ROADMAP.md`](../ARTIMUS_PRODUCT_AI_ROADMAP.md) in full. It defines the product direction, AI feature priorities, non-negotiable guardrails, evaluation requirements, platform prerequisites, and readiness checklist. This file is the detailed technical implementation plan and must remain aligned with that roadmap.
+
 The last open part of Artimus. Nothing here is built yet. Everything else works without AI and must
 keep doing so.
 
