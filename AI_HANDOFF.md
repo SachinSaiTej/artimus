@@ -2,7 +2,7 @@
 
 Read this first if you are an AI assistant or engineer picking up Artimus: the rules to respect, how
 the code is laid out, and how to run and verify it. What the product must do is in `docs/PRD.md`,
-what it does today in `docs/FEATURES.md`, and the one open task in `docs/AI_INTEGRATION.md`.
+what it does today in `docs/FEATURES.md`. Before planning, implementing, or integrating any AI feature, read `ARTIMUS_PRODUCT_AI_ROADMAP.md` in full; it is the product-direction and engineering-guardrails reference. Then use `docs/AI_INTEGRATION.md` as the detailed technical integration plan.
 
 Written for: an AI coding assistant (or engineer) new to this repo.
 
@@ -17,17 +17,18 @@ latency, and failures. It can also read Python and Java code and infrastructure 
 
 ## 2. Hard invariants (do not break)
 
-1. **The core works without AI.** Editing, simulation, and reading code use no LLM, AI API, or
+1. **Read the AI roadmap before any AI work.** `ARTIMUS_PRODUCT_AI_ROADMAP.md` is the source of truth for AI product direction, feature priorities, safety rules, evaluation, and readiness criteria. Read it before proposing or implementing AI integration; keep `docs/AI_INTEGRATION.md` aligned with it.
+2. **The core works without AI.** Editing, simulation, and reading code use no LLM, AI API, or
    embeddings. AI comes only as described in `docs/AI_INTEGRATION.md`, once the owner starts it.
-2. **`main` is a known-good restore point.** Work on a branch
+3. **`main` is a known-good restore point.** Work on a branch
    (`feat/<name>`), verify, then merge with `--no-ff`.
-3. **Only call a feature done when the user confirms** it works. You may
+4. **Only call a feature done when the user confirms** it works. You may
    implement and test, but the user owns "done".
-4. **Push only when the user asks.** Commit/merge locally; do not `git push`
+5. **Push only when the user asks.** Commit/merge locally; do not `git push`
    unprompted.
-5. **Persistence goes through the `ArtimusRepository` seam** — never hit
+6. **Persistence goes through the `ArtimusRepository` seam** — never hit
    IndexedDB or a future backend directly from UI code.
-6. **Untrusted input is validated at the boundary** via the AAL Zod schema
+7. **Untrusted input is validated at the boundary** via the AAL Zod schema
    (`parseAalText`). Never partially apply an invalid document.
 
 ## 3. Conventions
